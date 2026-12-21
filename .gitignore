@@ -1,0 +1,25 @@
+# Local databases
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# OS / IDE
+.DS_Store
+.idea/
+
+# Build output
+/friends-football
+*.exe
+
+# Secrets / local config
+.env
+.env.*
+
+# Personal data: WhatsApp chat exports and player seed (phone numbers).
+# Existing tracked copies are not removed by this file; do not add new ones.
+_chat*.txt
+*.zip
+players_seed.json

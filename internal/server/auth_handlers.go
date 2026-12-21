@@ -1,18 +1,23 @@
 package server
 
 import (
+	"crypto"
 	"crypto/hmac"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
+	"math/big"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"friends-football/internal/database"
@@ -26,18 +31,55 @@ func getSessionSecret() []byte {
 	if secret := os.Getenv("SESSION_SECRET"); secret != "" {
 		return []byte(secret)
 	}
-	// Fallback to a stable default for local development
+	// Fallback for local development only. This value is public in the repo,
+	// so production MUST set SESSION_SECRET; otherwise anyone can forge a
+	// session cookie. We keep the fallback (instead of failing startup) so a
+	// deploy without the env var does not take the site down, but warn loudly.
+	log.Printf("WARNING: SESSION_SECRET is not set - using the public development fallback secret. Set SESSION_SECRET in production!")
 	return []byte("friends-football-local-dev-secret-2024")
 }
 
+// sessionTokenMaxAge is how long a session token stays valid after issue.
+// The cookie is renewed on every successful /api/auth/me, so an active user
+// effectively never gets logged out.
+const sessionTokenMaxAge = 180 * 24 * time.Hour
+
+// normalizePhoneNumber converts an Israeli phone number to canonical local
+// form (05XXXXXXXX). Accepts +972..., 972..., 05... with spaces/dashes.
+func normalizePhoneNumber(raw string) (string, error) {
+	phone := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "").Replace(strings.TrimSpace(raw))
+	switch {
+	case strings.HasPrefix(phone, "+972"):
+		phone = "0" + phone[len("+972"):]
+	case strings.HasPrefix(phone, "972") && len(phone) == 12:
+		phone = "0" + phone[len("972"):]
+	}
+	if len(phone) != 10 || phone[0] != '0' {
+		return "", fmt.Errorf("phone number must be 10 digits")
+	}
+	for _, c := range phone {
+		if c < '0' || c > '9' {
+			return "", fmt.Errorf("phone number must contain only digits")
+		}
+	}
+	return phone, nil
+}
+
 // getPlayerByPhone retrieves a player from the database by phone number.
-func getPlayerByPhone(phone string) (*database.Player, error) {
+// Numbers may be stored in local (05...) or international (+972...) form,
+// so both variants are matched.
+func getPlayerByPhone(rawPhone string) (*database.Player, error) {
+	phone, err := normalizePhoneNumber(rawPhone)
+	if err != nil {
+		return nil, err
+	}
+	intlPhone := "+972" + phone[1:]
 	var player database.Player
 	query := fmt.Sprintf(`
 		SELECT id, name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
-		FROM players WHERE phone = %s
-	`, database.Placeholder(1))
-	err := database.DB.QueryRow(query, phone).Scan(&player.ID, &player.Name, &player.Phone, &player.Email, &player.NicknameAliases,
+		FROM players WHERE phone IN (%s, %s)
+	`, database.Placeholder(1), database.Placeholder(2))
+	err = database.DB.QueryRow(query, phone, intlPhone).Scan(&player.ID, &player.Name, &player.Phone, &player.Email, &player.NicknameAliases,
 		&player.BaseSkillRating, &player.BaseFitnessRating, &player.IsAdmin, &player.Tier)
 	if err != nil {
 		return nil, err
@@ -58,9 +100,29 @@ func getPlayerName(playerID int) string {
 
 // createSessionToken creates a signed session token containing the player ID.
 func createSessionToken(playerID int) string {
-	data := fmt.Sprintf("%d:%d", playerID, time.Now().Unix())
+	return createSessionTokenAt(playerID, time.Now())
+}
+
+func createSessionTokenAt(playerID int, issuedAt time.Time) string {
+	data := fmt.Sprintf("%d:%d", playerID, issuedAt.Unix())
 	signature := signData(data)
 	return base64.URLEncoding.EncodeToString([]byte(data + "." + signature))
+}
+
+// setSessionCookie issues a fresh session cookie for the player. It is the
+// single place that defines cookie attributes, and is also used to renew
+// (roll) the session on every successful /api/auth/me.
+func setSessionCookie(w http.ResponseWriter, r *http.Request, playerID int) {
+	secure := r.TLS != nil || strings.EqualFold(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]), "https")
+	http.SetCookie(w, &http.Cookie{
+		Name:     sessionCookieName,
+		Value:    createSessionToken(playerID),
+		Path:     "/",
+		MaxAge:   cookieMaxAge,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   secure,
+	})
 }
 
 // signData creates an HMAC signature for the data.
@@ -99,6 +161,19 @@ func validateSessionToken(token string) (int, error) {
 	playerID, err := strconv.Atoi(dataParts[0])
 	if err != nil {
 		return 0, fmt.Errorf("invalid player ID")
+	}
+
+	issuedAtUnix, err := strconv.ParseInt(dataParts[1], 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid issue time")
+	}
+	issuedAt := time.Unix(issuedAtUnix, 0)
+	now := time.Now()
+	if issuedAt.After(now.Add(5 * time.Minute)) {
+		return 0, fmt.Errorf("token issued in the future")
+	}
+	if now.Sub(issuedAt) > sessionTokenMaxAge {
+		return 0, fmt.Errorf("session expired")
 	}
 
 	return playerID, nil
@@ -142,6 +217,10 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "Player not found")
 		return
 	}
+
+	// Rolling renewal: every successful session check extends the session,
+	// so active users stay signed in indefinitely.
+	setSessionCookie(w, r, playerID)
 
 	writeJSON(w, http.StatusOK, AuthMeResponse{
 		PlayerID: playerID,
@@ -403,6 +482,26 @@ var googleClientID = os.Getenv("GOOGLE_CLIENT_ID")
 // claimTokens stores temporary claim tokens (email -> token -> expiry).
 // In production, consider using Redis or a database table.
 var claimTokens = make(map[string]claimTokenData)
+var claimTokensMu sync.Mutex
+
+func storeClaimToken(token string, data claimTokenData) {
+	claimTokensMu.Lock()
+	defer claimTokensMu.Unlock()
+	claimTokens[token] = data
+}
+
+func lookupClaimToken(token string) (claimTokenData, bool) {
+	claimTokensMu.Lock()
+	defer claimTokensMu.Unlock()
+	data, exists := claimTokens[token]
+	return data, exists
+}
+
+func deleteClaimToken(token string) {
+	claimTokensMu.Lock()
+	defer claimTokensMu.Unlock()
+	delete(claimTokens, token)
+}
 
 type claimTokenData struct {
 	Email      string
@@ -450,15 +549,7 @@ func (s *Server) handleGoogleAuth(w http.ResponseWriter, r *http.Request) {
 	player, err := getPlayerByEmail(email)
 	if err == nil && player != nil {
 		// Email already linked - log them in
-		sessionValue := createSessionToken(player.ID)
-		http.SetCookie(w, &http.Cookie{
-			Name:     sessionCookieName,
-			Value:    sessionValue,
-			Path:     "/",
-			MaxAge:   cookieMaxAge,
-			HttpOnly: true,
-			SameSite: http.SameSiteLaxMode,
-		})
+		setSessionCookie(w, r, player.ID)
 
 		log.Printf("[GoogleAuth] %s logged in via Google", player.Name)
 
@@ -473,13 +564,13 @@ func (s *Server) handleGoogleAuth(w http.ResponseWriter, r *http.Request) {
 
 	// Email not linked - generate a claim token for the linking flow
 	claimToken := generateClaimToken()
-	claimTokens[claimToken] = claimTokenData{
+	storeClaimToken(claimToken, claimTokenData{
 		Email:      email,
 		Name:       claims.Name,
 		GivenName:  claims.GivenName,
 		FamilyName: claims.FamilyName,
 		ExpiresAt:  time.Now().Add(10 * time.Minute), // Token valid for 10 minutes
-	}
+	})
 
 	// Clean up expired tokens periodically
 	cleanExpiredClaimTokens()
@@ -517,81 +608,33 @@ func (s *Server) handleClaimAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate claim token
-	tokenData, exists := claimTokens[req.ClaimToken]
+	tokenData, exists := lookupClaimToken(req.ClaimToken)
 	if !exists {
 		writeError(w, http.StatusUnauthorized, "Invalid or expired claim token")
 		return
 	}
 
 	if time.Now().After(tokenData.ExpiresAt) {
-		delete(claimTokens, req.ClaimToken)
+		deleteClaimToken(req.ClaimToken)
 		writeError(w, http.StatusUnauthorized, "Claim token expired")
 		return
 	}
 
-	// Normalize phone number (remove dashes and spaces)
-	phone := strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(req.Phone), "-", ""), " ", "")
-
-	// Validate phone number is exactly 10 digits
-	if len(phone) != 10 {
+	// Normalize phone number to canonical local form (05XXXXXXXX),
+	// accepting +972 / 972 prefixes and dashes/spaces.
+	phone, err := normalizePhoneNumber(req.Phone)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, "Phone number must be 10 digits")
 		return
 	}
-	for _, c := range phone {
-		if c < '0' || c > '9' {
-			writeError(w, http.StatusBadRequest, "Phone number must contain only digits")
-			return
-		}
-	}
 
-	// Find player by phone
+	// Find player by phone. Registration is closed: only numbers the admin
+	// added in advance can be claimed. An unknown number is rejected and
+	// never creates a new player.
 	player, err := getPlayerByPhone(phone)
 	if err != nil {
-		// Phone not found - create a new player using Google profile data
-		log.Printf("[ClaimAccount] Phone %s not found, creating new player from Google profile", phone)
-
-		// Build player name: given_name + first letter of family_name
-		playerName := buildPlayerName(tokenData.GivenName, tokenData.FamilyName)
-		if playerName == "" {
-			// Fallback to full name if given/family names are missing
-			playerName = tokenData.Name
-		}
-		if playerName == "" {
-			writeError(w, http.StatusBadRequest, "Unable to determine name from Google profile")
-			return
-		}
-
-		// Create new player with tier 3, default ratings
-		newPlayer, err := createNewPlayer(playerName, phone, tokenData.Email, tokenData.Name)
-		if err != nil {
-			log.Printf("[ClaimAccount] Failed to create new player: %v", err)
-			writeError(w, http.StatusInternalServerError, "Failed to create account")
-			return
-		}
-		player = newPlayer
-
-		// Delete the claim token (one-time use)
-		delete(claimTokens, req.ClaimToken)
-
-		// Create session
-		sessionValue := createSessionToken(player.ID)
-		http.SetCookie(w, &http.Cookie{
-			Name:     sessionCookieName,
-			Value:    sessionValue,
-			Path:     "/",
-			MaxAge:   cookieMaxAge,
-			HttpOnly: true,
-			SameSite: http.SameSiteLaxMode,
-		})
-
-		log.Printf("[ClaimAccount] Created new player %s (ID: %d) with Google: %s", player.Name, player.ID, tokenData.Email)
-
-		writeJSON(w, http.StatusOK, GoogleAuthResponse{
-			Status:   "claimed",
-			PlayerID: player.ID,
-			Name:     player.Name,
-			IsAdmin:  player.IsAdmin,
-		})
+		log.Printf("[ClaimAccount] Rejected claim for unknown phone %s (Google: %s)", phone, tokenData.Email)
+		writeError(w, http.StatusNotFound, "המספר לא מוכר, פנה לאדמין")
 		return
 	}
 
@@ -611,18 +654,10 @@ func (s *Server) handleClaimAccount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Delete the claim token (one-time use)
-	delete(claimTokens, req.ClaimToken)
+	deleteClaimToken(req.ClaimToken)
 
 	// Create session
-	sessionValue := createSessionToken(player.ID)
-	http.SetCookie(w, &http.Cookie{
-		Name:     sessionCookieName,
-		Value:    sessionValue,
-		Path:     "/",
-		MaxAge:   cookieMaxAge,
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-	})
+	setSessionCookie(w, r, player.ID)
 
 	log.Printf("[ClaimAccount] %s claimed account with Google: %s", player.Name, tokenData.Email)
 
@@ -656,79 +691,6 @@ func updatePlayerEmail(playerID int, email string) error {
 	return err
 }
 
-// buildPlayerName creates a display name from Google profile: "GivenName F" format.
-func buildPlayerName(givenName, familyName string) string {
-	givenName = strings.TrimSpace(givenName)
-	familyName = strings.TrimSpace(familyName)
-
-	if givenName == "" {
-		return ""
-	}
-
-	if familyName == "" {
-		return givenName
-	}
-
-	// Get first letter of family name
-	firstLetter := string([]rune(familyName)[0])
-	return fmt.Sprintf("%s %s", givenName, firstLetter)
-}
-
-// createNewPlayer creates a new player with tier 3 and default ratings.
-// Uses Google profile name as nickname alias for future matching.
-func createNewPlayer(name, phone, email, fullName string) (*database.Player, error) {
-	// Prepare nickname aliases as JSON array with full name
-	var nicknameAliases string
-	if fullName != "" && fullName != name {
-		aliasesJSON, _ := json.Marshal([]string{fullName})
-		nicknameAliases = string(aliasesJSON)
-	}
-
-	// Insert new player with tier 3, default ratings (5.0 skill, 2.0 fitness), not admin
-	var query string
-	if database.ActiveDriver == database.DriverPostgres {
-		query = `
-			INSERT INTO players (name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier)
-			VALUES ($1, $2, $3, $4, 5.0, 2.0, FALSE, 3)
-			RETURNING id
-		`
-	} else {
-		query = `
-			INSERT INTO players (name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier)
-			VALUES (?, ?, ?, ?, 5.0, 2.0, 0, 3)
-		`
-	}
-
-	var playerID int
-	if database.ActiveDriver == database.DriverPostgres {
-		err := database.DB.QueryRow(query, name, phone, email, nicknameAliases).Scan(&playerID)
-		if err != nil {
-			return nil, fmt.Errorf("failed to insert player: %w", err)
-		}
-	} else {
-		result, err := database.DB.Exec(query, name, phone, email, nicknameAliases)
-		if err != nil {
-			return nil, fmt.Errorf("failed to insert player: %w", err)
-		}
-		id, err := result.LastInsertId()
-		if err != nil {
-			return nil, fmt.Errorf("failed to get player ID: %w", err)
-		}
-		playerID = int(id)
-	}
-
-	// Return the newly created player
-	return &database.Player{
-		ID:                playerID,
-		Name:              name,
-		Phone:             phone,
-		BaseSkillRating:   5.0,
-		BaseFitnessRating: 2.0,
-		IsAdmin:           false,
-		Tier:              3,
-	}, nil
-}
-
 // generateClaimToken creates a random token for the claim flow.
 func generateClaimToken() string {
 	b := make([]byte, 32)
@@ -741,6 +703,8 @@ func generateClaimToken() string {
 
 // cleanExpiredClaimTokens removes expired tokens from memory.
 func cleanExpiredClaimTokens() {
+	claimTokensMu.Lock()
+	defer claimTokensMu.Unlock()
 	now := time.Now()
 	for token, data := range claimTokens {
 		if now.After(data.ExpiresAt) {
@@ -749,8 +713,104 @@ func cleanExpiredClaimTokens() {
 	}
 }
 
+// googleCertsURL is Google's JWKS endpoint for ID token signing keys.
+const googleCertsURL = "https://www.googleapis.com/oauth2/v3/certs"
+
+var (
+	googleKeysMu     sync.Mutex
+	googleKeysCache  = make(map[string]*rsa.PublicKey)
+	googleKeysExpiry time.Time
+)
+
+// googlePublicKeyForKid resolves a Google signing key by kid. It is a var
+// so tests can inject a test key instead of calling Google.
+var googlePublicKeyForKid = fetchGooglePublicKey
+
+func fetchGooglePublicKey(kid string) (*rsa.PublicKey, error) {
+	googleKeysMu.Lock()
+	defer googleKeysMu.Unlock()
+
+	if key, ok := googleKeysCache[kid]; ok && time.Now().Before(googleKeysExpiry) {
+		return key, nil
+	}
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Get(googleCertsURL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch Google signing keys: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to fetch Google signing keys: status %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read Google signing keys: %w", err)
+	}
+
+	var jwks struct {
+		Keys []struct {
+			Kid string `json:"kid"`
+			Kty string `json:"kty"`
+			Alg string `json:"alg"`
+			N   string `json:"n"`
+			E   string `json:"e"`
+		} `json:"keys"`
+	}
+	if err := json.Unmarshal(body, &jwks); err != nil {
+		return nil, fmt.Errorf("failed to parse Google signing keys: %w", err)
+	}
+
+	keys := make(map[string]*rsa.PublicKey, len(jwks.Keys))
+	for _, k := range jwks.Keys {
+		if k.Kty != "RSA" || k.Kid == "" {
+			continue
+		}
+		nBytes, err := base64.RawURLEncoding.DecodeString(k.N)
+		if err != nil {
+			continue
+		}
+		eBytes, err := base64.RawURLEncoding.DecodeString(k.E)
+		if err != nil {
+			continue
+		}
+		e := 0
+		for _, b := range eBytes {
+			e = e<<8 | int(b)
+		}
+		if e == 0 {
+			continue
+		}
+		keys[k.Kid] = &rsa.PublicKey{N: new(big.Int).SetBytes(nBytes), E: e}
+	}
+	if len(keys) == 0 {
+		return nil, fmt.Errorf("no usable Google signing keys")
+	}
+	googleKeysCache = keys
+	googleKeysExpiry = time.Now().Add(googleKeysCacheTTL(resp.Header.Get("Cache-Control")))
+
+	key, ok := googleKeysCache[kid]
+	if !ok {
+		return nil, fmt.Errorf("unknown Google signing key %q", kid)
+	}
+	return key, nil
+}
+
+func googleKeysCacheTTL(cacheControl string) time.Duration {
+	for _, part := range strings.Split(cacheControl, ",") {
+		part = strings.TrimSpace(part)
+		if strings.HasPrefix(part, "max-age=") {
+			if secs, err := strconv.Atoi(strings.TrimPrefix(part, "max-age=")); err == nil && secs > 0 {
+				return time.Duration(secs) * time.Second
+			}
+		}
+	}
+	return time.Hour
+}
+
 // verifyGoogleIDToken verifies and decodes a Google ID token.
-// Validates audience (client ID), issuer, and expiration to prevent confused deputy attacks.
+// It verifies the RS256 signature against Google's JWKS, then validates
+// audience (client ID), issuer, and expiration.
 func verifyGoogleIDToken(idToken string) (*GoogleClaims, error) {
 	// Check that GOOGLE_CLIENT_ID is configured
 	if googleClientID == "" {
@@ -761,6 +821,41 @@ func verifyGoogleIDToken(idToken string) (*GoogleClaims, error) {
 	parts := strings.Split(idToken, ".")
 	if len(parts) != 3 {
 		return nil, fmt.Errorf("invalid token format")
+	}
+
+	// Parse the header to find the signing key
+	headerJSON, err := base64.RawURLEncoding.DecodeString(parts[0])
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode header: %w", err)
+	}
+	var header struct {
+		Alg string `json:"alg"`
+		Kid string `json:"kid"`
+		Typ string `json:"typ"`
+	}
+	if err := json.Unmarshal(headerJSON, &header); err != nil {
+		return nil, fmt.Errorf("failed to parse header: %w", err)
+	}
+	if header.Alg != "RS256" {
+		return nil, fmt.Errorf("unexpected signing algorithm: %s", header.Alg)
+	}
+	if header.Kid == "" {
+		return nil, fmt.Errorf("missing key id in token header")
+	}
+
+	// Verify the signature before trusting any claim
+	publicKey, err := googlePublicKeyForKid(header.Kid)
+	if err != nil {
+		return nil, err
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(parts[2])
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode signature: %w", err)
+	}
+	signingInput := parts[0] + "." + parts[1]
+	hashed := sha256.Sum256([]byte(signingInput))
+	if err := rsa.VerifyPKCS1v15(publicKey, crypto.SHA256, hashed[:], signature); err != nil {
+		return nil, fmt.Errorf("invalid token signature")
 	}
 
 	// Decode the payload (middle part) - it's base64url encoded
@@ -794,11 +889,6 @@ func verifyGoogleIDToken(idToken string) (*GoogleClaims, error) {
 	if claims.Email == "" {
 		return nil, fmt.Errorf("no email in token")
 	}
-
-	// Note: For full security, you should also verify the JWT signature using Google's
-	// public keys from https://www.googleapis.com/oauth2/v3/certs
-	// However, with audience validation, the attack surface is significantly reduced
-	// since only tokens issued specifically for our app are accepted.
 
 	return &claims, nil
 }

@@ -80,6 +80,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	_ "friends-football/internal/database" // Used in requireAdmin (temporarily disabled)
@@ -88,7 +89,7 @@ import (
 const (
 	defaultPort       = ":8080"
 	sessionCookieName = "ff_session"
-	cookieMaxAge      = 86400 * 7 // 7 days
+	cookieMaxAge      = 86400 * 180 // 180 days, renewed on every /api/auth/me
 )
 
 // Server represents the HTTP server for Friends Football.
@@ -149,8 +150,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/admin/recalculate-base-ratings", s.requireAdmin(s.handleRecalculateBaseRatings))
 	s.mux.HandleFunc("POST /api/admin/resolve-aliases", s.requireAdmin(s.handleResolveAliases))
 
-	// Health check
+	// Health check and deployed-version identification
 	s.mux.HandleFunc("GET /health", s.handleHealth)
+	s.mux.HandleFunc("GET /version", s.handleVersion)
 
 	// Static files (frontend SPA)
 	s.registerStaticFiles()
@@ -233,6 +235,19 @@ func (s *Server) Shutdown(ctx context.Context) error {
 // ServeHTTP implements http.Handler for testing.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
+}
+
+// handleVersion reports which commit is deployed. Render provides
+// RENDER_GIT_COMMIT for services deployed from Git.
+func (s *Server) handleVersion(w http.ResponseWriter, r *http.Request) {
+	commit := os.Getenv("RENDER_GIT_COMMIT")
+	if commit == "" {
+		commit = "unknown"
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"service": "friends-football",
+		"commit":  commit,
+	})
 }
 
 // handleHealth returns server health status.
