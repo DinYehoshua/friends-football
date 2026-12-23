@@ -52,12 +52,6 @@ func main() {
 	// Start self-ping worker to keep Render free tier awake
 	stopPing := startSelfPing()
 
-	// Match History job: on Saturday 19:30 Israel time the last saved
-	// teams enter history automatically. Checking every minute is
-	// idempotent and also catches up after a late wake-up (requests do
-	// the same via the server's catch-up check).
-	stopHistory := startHistoryJob()
-
 	// Set up graceful shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
@@ -72,7 +66,6 @@ func main() {
 
 	// Stop background workers
 	close(stopPing)
-	close(stopHistory)
 
 	// Graceful shutdown with timeout
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -87,34 +80,6 @@ func main() {
 	}
 
 	log.Println("Friends Football stopped")
-}
-
-// startHistoryJob materializes due Saturdays into Match History: once
-// at startup (catch-up if the server was down at the Saturday 19:30
-// Israel-time cutoff), then every minute. Idempotent; Saturdays with no
-// saved teams are skipped.
-func startHistoryJob() chan struct{} {
-	stop := make(chan struct{})
-	run := func() {
-		if _, err := database.MaterializeDueMatches(time.Now()); err != nil {
-			log.Printf("Match history materialization failed: %v", err)
-		}
-	}
-	go func() {
-		run()
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				run()
-			case <-stop:
-				log.Println("Match history job stopped")
-				return
-			}
-		}
-	}()
-	return stop
 }
 
 // getEnv returns the value of an environment variable or a default value.

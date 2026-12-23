@@ -12,13 +12,13 @@ import (
 	"friends-football/internal/database"
 )
 
-// Match History API. Teams saved during the week live in the weekly
-// draft; the last saved teams for a Saturday materialize into history
-// automatically on Saturday 19:30 Israel time (see
-// database.MaterializeDueMatches). Any signed-in player may edit a
-// result and enter their own goals; only admins may edit teams.
-// Statistics cover the last 365 days of matches that already happened.
-// Per-player ratings are never stored in or returned from history.
+// Match History API. Admin Save/Share writes the weekly draft and the
+// normalized history snapshot immediately; Saturday 19:30 Israel time is
+// the cutoff after which the match is visible, counts in statistics, and
+// can receive a result/goals. Any signed-in player may edit a due result
+// and enter their own goals; only admins may edit teams. Statistics cover
+// due matches from the last 365 days. Per-player ratings are never stored
+// in or returned from history.
 
 type historyPlayerResponse struct {
 	PlayerID int    `json:"player_id,omitempty"`
@@ -124,6 +124,10 @@ func (s *Server) handleSetMatchScore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := database.SetMatchScore(matchDate, *req.ScoreBlue, *req.ScoreWhite, playerID); err != nil {
+		if errors.Is(err, database.ErrMatchNotDue) {
+			writeError(w, http.StatusConflict, "This match enters history after Saturday 19:30")
+			return
+		}
 		if err == sql.ErrNoRows {
 			writeError(w, http.StatusNotFound, "No match in history for that date")
 			return
@@ -178,6 +182,10 @@ func (s *Server) handleEditMatchTeams(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "No match in history for that date")
 		return
 	}
+	if !database.IsMatchDueAt(matchDate, time.Now()) {
+		writeError(w, http.StatusConflict, "This match enters history after Saturday 19:30; edit it through Generate Save/Share until then")
+		return
+	}
 	if err := database.SaveMatchTeams(matchDate,
 		teamMembers(req.BlueTeam, req.BlueTeamIDs),
 		teamMembers(req.WhiteTeam, req.WhiteTeamIDs), playerID); err != nil {
@@ -223,6 +231,10 @@ func (s *Server) handleSetMyGoals(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := database.SetMyGoals(matchDate, playerID, req.Goals); err != nil {
+		if errors.Is(err, database.ErrMatchNotDue) {
+			writeError(w, http.StatusConflict, "This match enters history after Saturday 19:30")
+			return
+		}
 		if errors.Is(err, database.ErrNotParticipant) {
 			writeError(w, http.StatusForbidden, "You did not play in that match")
 			return

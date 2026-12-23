@@ -4074,8 +4074,9 @@
             btn.innerHTML = '<span class="btn-spinner"></span>';
             btn.disabled = true;
 
-            // Sharing saves the draft too, so the shared teams are the
-            // ones that enter history on Saturday 19:30. Only admins
+            // Sharing saves the teams too (draft + history snapshot),
+            // so the shared teams become history after Saturday 19:30.
+            // Only admins
             // may save teams; for anyone else Share is image-only and
             // the last admin-saved teams stand.
             let teamsSaved = true;

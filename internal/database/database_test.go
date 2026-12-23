@@ -362,18 +362,20 @@ var _ = Describe("Database", func() {
 				INSERT INTO players (name, phone) VALUES
 					('Omer', '+972501111111'), ('Dan', '+972502222222'), ('Dan', '+972503333333');
 				INSERT INTO weekly_drafts (match_date, blue_team, white_team, score_blue, score_white) VALUES
+					('2027-01-02', '["Omer"]', '["Stranger"]', NULL, NULL),
 					('2026-12-05', '["Omer", "Dan"]', '["Stranger"]', 4, 2),
 					('2026-11-28', '["Omer"]', '["Dan"]', NULL, NULL),
-					('2026-11-21', NULL, NULL, NULL, NULL);
+					('2026-11-21', NULL, NULL, NULL, NULL),
+					('2026-11-14', '["Omer"]', NULL, NULL, NULL);
 			`)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(raw.Close()).To(Succeed())
 
 			Expect(database.Init(dbPath)).To(Succeed())
 
-			matches, err := database.GetHistory(20, "")
+			matches, err := database.GetHistoryAt(20, "", israelTime(2026, 12, 30, 9, 0))
 			Expect(err).NotTo(HaveOccurred())
-			Expect(matches).To(HaveLen(2)) // draft without teams is skipped
+			Expect(matches).To(HaveLen(2)) // team-less/one-sided skipped; upcoming hidden until cutoff
 
 			dec5 := matches[0]
 			Expect(dec5.MatchDate).To(Equal("2026-12-05"))
@@ -390,9 +392,13 @@ var _ = Describe("Database", func() {
 			// Re-running Init (next deploy) does not duplicate the backfill.
 			database.Close()
 			Expect(database.Init(dbPath)).To(Succeed())
-			matches, err = database.GetHistory(20, "")
+			matches, err = database.GetHistoryAt(20, "", israelTime(2026, 12, 30, 9, 0))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(matches).To(HaveLen(2))
+			matches, err = database.GetHistoryAt(20, "", israelTime(2027, 1, 2, 19, 30))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches).To(HaveLen(3)) // backfilled upcoming draft appears at cutoff
+			Expect(matches[0].MatchDate).To(Equal("2027-01-02"))
 			var applied int
 			err = database.DB.QueryRow(
 				`SELECT COUNT(*) FROM schema_migrations WHERE version = 2`).Scan(&applied)

@@ -57,8 +57,8 @@
 // ## Match History
 //
 //	GET /api/history?limit=20&before=YYYY-MM-DD
-//	  - Saturday feed, newest first. Teams saved during the week enter
-//	    history automatically on Saturday 19:30 Israel time.
+//	  - Saturday feed, newest first. Admin Save/Share writes the match
+//	    immediately; it appears after Saturday 19:30 Israel time.
 //	PUT /api/history/{match_date}/score
 //	  - Edit a result (any signed-in player)
 //	  - Body: {"score_blue": 5, "score_white": 3}
@@ -105,7 +105,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"sync"
 	"time"
 
 	"friends-football/internal/database"
@@ -122,10 +121,6 @@ type Server struct {
 	httpServer  *http.Server
 	mux         *http.ServeMux
 	staticFiles embed.FS
-
-	// Throttles the history materialization catch-up check.
-	materializeMu        sync.Mutex
-	lastMaterializeCheck time.Time
 }
 
 // Config holds server configuration.
@@ -287,25 +282,7 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 // ServeHTTP implements http.Handler for testing.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	s.catchUpHistory()
 	s.mux.ServeHTTP(w, r)
-}
-
-// catchUpHistory materializes any Saturday whose 19:30 Israel-time
-// cutoff has passed, at most once a minute. This is the catch-up path:
-// if the server was asleep at the cutoff, the first request afterwards
-// records the match with the correct date and last saved teams. The
-// in-server job in main covers the on-time path.
-func (s *Server) catchUpHistory() {
-	s.materializeMu.Lock()
-	defer s.materializeMu.Unlock()
-	if time.Since(s.lastMaterializeCheck) < time.Minute {
-		return
-	}
-	s.lastMaterializeCheck = time.Now()
-	if _, err := database.MaterializeDueMatches(time.Now()); err != nil {
-		log.Printf("[History] Materialization catch-up failed: %v", err)
-	}
 }
 
 // handleVersion reports which commit is deployed. Render provides

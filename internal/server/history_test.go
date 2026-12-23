@@ -33,8 +33,8 @@ func seedMatch(daysAgo int, blue, white []database.TeamMember, scoreBlue, scoreW
 func intPtr(v int) *int { return &v }
 
 var _ = Describe("Match History", func() {
-	Describe("POST /api/draft/teams (admin-only, draft only)", func() {
-		It("rejects non-admins; admin save updates the draft, not history", func() {
+	Describe("POST /api/draft/teams (admin-only, draft + history snapshot)", func() {
+		It("rejects non-admins; admin save updates draft and scheduled match", func() {
 			body := map[string]interface{}{
 				"blue_team":      []string{"Omer", "Niv"},
 				"white_team":     []string{"Dan", "Guest Guy"},
@@ -65,22 +65,23 @@ var _ = Describe("Match History", func() {
 			Expect(draft["blue_team"]).To(Equal([]interface{}{"Omer", "Niv"}))
 			Expect(draft["white_team"]).To(Equal([]interface{}{"Dan", "Guest Guy"}))
 
-			// ...but history only gets them at the Saturday 19:30
-			// cutoff. Unless that cutoff already passed for the
-			// upcoming Saturday, there is no history entry yet.
-			loc, _ := time.LoadLocation("Asia/Jerusalem")
-			upcoming, _ := time.ParseInLocation("2006-01-02", database.GetUpcomingSaturday(), loc)
-			cutoff := time.Date(upcoming.Year(), upcoming.Month(), upcoming.Day(), 19, 30, 0, 0, loc)
+			// The normalized match exists immediately, but GetHistory
+			// hides it until Saturday 19:30.
+			upcoming := database.GetUpcomingSaturday()
+			exists, err := database.MatchExists(upcoming)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(exists).To(BeTrue())
 			matches, err := database.GetHistory(20, "")
 			Expect(err).NotTo(HaveOccurred())
-			if time.Now().In(loc).Before(cutoff) {
-				Expect(matches).To(BeEmpty())
-			} else {
+			if database.IsMatchDueAt(upcoming, time.Now()) {
 				Expect(matches).To(HaveLen(1))
-				Expect(matches[0].MatchDate).To(Equal(database.GetUpcomingSaturday()))
+				Expect(matches[0].MatchDate).To(Equal(upcoming))
+			} else {
+				Expect(matches).To(BeEmpty())
 			}
 
-			// Re-saving replaces the draft teams (last saved wins).
+			// Re-saving through the same endpoint admin Share uses
+			// replaces both stores (last saved wins).
 			req = makeJSONRequest("POST", "/api/draft/teams", map[string]interface{}{
 				"blue_team":  []string{"Dan"},
 				"white_team": []string{"Omer"},
@@ -93,6 +94,55 @@ var _ = Describe("Match History", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(d.BlueTeam).To(Equal([]string{"Dan"}))
 			Expect(d.WhiteTeam).To(Equal([]string{"Omer"}))
+			rows, err := database.DB.Query(
+				`SELECT mp.team, COALESCE(p.name, mp.guest_name)
+				 FROM match_players mp JOIN matches m ON m.id = mp.match_id LEFT JOIN players p ON p.id = mp.player_id
+				 WHERE m.match_date = ? ORDER BY mp.team, mp.id`, upcoming)
+			Expect(err).NotTo(HaveOccurred())
+			defer rows.Close()
+			split := []string{}
+			for rows.Next() {
+				var team, name string
+				Expect(rows.Scan(&team, &name)).To(Succeed())
+				split = append(split, team+":"+name)
+			}
+			Expect(rows.Err()).NotTo(HaveOccurred())
+			Expect(split).To(Equal([]string{"blue:Dan", "white:Omer"}))
+		})
+
+		It("rejects one-sided teams; empty save cancels only before cutoff", func() {
+			admin := loginAsPlayer("+972509090909")
+			save := func(body map[string]interface{}) int {
+				req := makeJSONRequest("POST", "/api/draft/teams", body)
+				req.AddCookie(admin)
+				w := httptest.NewRecorder()
+				testServer.ServeHTTP(w, req)
+				return w.Code
+			}
+			Expect(save(map[string]interface{}{
+				"blue_team": []string{"Omer"}, "white_team": []string{"Dan"},
+			})).To(Equal(http.StatusOK))
+			Expect(save(map[string]interface{}{
+				"blue_team": []string{"Dan"}, "white_team": []string{},
+			})).To(Equal(http.StatusBadRequest))
+			d, err := database.GetCurrentDraft()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(d.BlueTeam).To(Equal([]string{"Omer"}))
+			Expect(d.WhiteTeam).To(Equal([]string{"Dan"}))
+
+			upcoming := database.GetUpcomingSaturday()
+			code := save(map[string]interface{}{
+				"blue_team": []string{}, "white_team": []string{},
+			})
+			exists, err := database.MatchExists(upcoming)
+			Expect(err).NotTo(HaveOccurred())
+			if database.IsMatchDueAt(upcoming, time.Now()) {
+				Expect(code).To(Equal(http.StatusBadRequest))
+				Expect(exists).To(BeTrue()) // due history cannot be deleted
+			} else {
+				Expect(code).To(Equal(http.StatusOK))
+				Expect(exists).To(BeFalse()) // cancelled before cutoff
+			}
 		})
 	})
 
@@ -339,6 +389,46 @@ var _ = Describe("Match History", func() {
 		})
 	})
 
+	Describe("Saturday 19:30 cutoff gates", func() {
+		It("hides a future match and rejects score/goals/team edits", func() {
+			date := seedMatch(-7, // next week: saved, not due
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
+			omer := loginAsPlayer("+972501111111")
+			admin := loginAsPlayer("+972509090909")
+
+			req := httptest.NewRequest("GET", "/api/history", nil)
+			req.AddCookie(omer)
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			var history []map[string]interface{}
+			decodeResponse(w, &history)
+			Expect(history).To(BeEmpty())
+
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/score",
+				map[string]int{"score_blue": 5, "score_white": 3})
+			req.AddCookie(omer)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusConflict))
+
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+				map[string]int{"goals": 2})
+			req.AddCookie(omer)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusConflict))
+
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/teams",
+				map[string]interface{}{"blue_team": []string{"Dan"}, "white_team": []string{"Omer"}})
+			req.AddCookie(admin)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusConflict))
+		})
+	})
+
 	Describe("ratings privacy", func() {
 		It("history and stats responses contain no per-player ratings", func() {
 			seedMatch(7,
@@ -461,7 +551,10 @@ var _ = Describe("Match History", func() {
 	})
 
 	Describe("GET /api/history pagination", func() {
-		It("pages with before cursor, newest first", func() {
+		It("pages with before cursor, newest first, excluding future matches", func() {
+			seedMatch(-7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
 			for _, daysAgo := range []int{7, 14, 21} {
 				seedMatch(daysAgo,
 					[]database.TeamMember{{ID: 1, Name: "Omer"}},

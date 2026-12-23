@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"log"
 	"net/http"
 
@@ -132,9 +133,10 @@ func (s *Server) handleSaveCurrentDraft(w http.ResponseWriter, r *http.Request) 
 }
 
 // handleSaveTeams saves the final team assignments for the upcoming
-// Saturday into the weekly draft. Admin-only (requireAdmin): only admins
-// save teams. This does not write Match History directly — the last
-// saved teams materialize into history on Saturday 19:30 Israel time.
+// Saturday. Admin-only (requireAdmin): only admins save teams. Save and
+// admin Share use this endpoint, which atomically updates both the
+// weekly draft and the normalized history snapshot; the match becomes
+// visible/countable after Saturday 19:30 Israel time.
 //
 //	POST /api/draft/teams
 //	Requires: admin session cookie
@@ -153,8 +155,14 @@ func (s *Server) handleSaveTeams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = database.SaveTeams(req.BlueTeam, req.WhiteTeam)
+	err = database.SaveTeams(
+		teamMembers(req.BlueTeam, req.BlueTeamIDs),
+		teamMembers(req.WhiteTeam, req.WhiteTeamIDs), playerID)
 	if err != nil {
+		if errors.Is(err, database.ErrInvalidTeams) {
+			writeError(w, http.StatusBadRequest, "Both teams need at least one player, or both must be empty to cancel before Saturday 19:30")
+			return
+		}
 		log.Printf("[Draft] Error saving teams: %v", err)
 		writeError(w, http.StatusInternalServerError, "Failed to save teams")
 		return
