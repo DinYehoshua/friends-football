@@ -115,7 +115,7 @@ var _ = Describe("Match History materialization and seed", func() {
 		Expect(created).To(Equal(2))
 	})
 
-	It("seeds the five recorded Saturdays once, linking unique names only", func() {
+	It("seeds the six recorded Saturdays once, linking unique names only", func() {
 		database.Close()
 		dbPath := filepath.Join(GinkgoT().TempDir(), "seed.db")
 		raw, err := sql.Open("sqlite3", dbPath)
@@ -146,7 +146,7 @@ var _ = Describe("Match History materialization and seed", func() {
 		Expect(database.Init(dbPath)).To(Succeed())
 		matches, err := database.GetHistory(20, "")
 		Expect(err).NotTo(HaveOccurred())
-		Expect(matches).To(HaveLen(5))
+		Expect(matches).To(HaveLen(6))
 		dates := []string{}
 		for _, m := range matches {
 			dates = append(dates, m.MatchDate)
@@ -155,13 +155,16 @@ var _ = Describe("Match History materialization and seed", func() {
 			Expect(m.Blue).To(HaveLen(6))
 		}
 		Expect(dates).To(Equal([]string{
-			"2026-12-19", "2026-12-12", "2026-11-28", "2026-10-31", "2026-10-24"}))
+			"2026-12-19", "2026-12-12", "2026-11-28", "2026-11-14", "2026-10-31", "2026-10-24"}))
 		// 19.12: Whites 10-9 Blues.
 		Expect(*matches[0].ScoreWhite).To(Equal(10))
 		Expect(*matches[0].ScoreBlue).To(Equal(9))
-		// 31.10: Blues 10-7 Whites.
+		// 14.11: Blues 11-7 Whites.
 		Expect(*matches[3].ScoreWhite).To(Equal(7))
-		Expect(*matches[3].ScoreBlue).To(Equal(10))
+		Expect(*matches[3].ScoreBlue).To(Equal(11))
+		// 31.10: Blues 10-7 Whites.
+		Expect(*matches[4].ScoreWhite).To(Equal(7))
+		Expect(*matches[4].ScoreBlue).To(Equal(10))
 
 		byName := map[string]database.MatchPlayer{}
 		for _, p := range append(matches[0].White, matches[0].Blue...) {
@@ -180,7 +183,7 @@ var _ = Describe("Match History materialization and seed", func() {
 		Expect(database.Init(dbPath)).To(Succeed())
 		matches, err = database.GetHistory(20, "")
 		Expect(err).NotTo(HaveOccurred())
-		Expect(matches).To(HaveLen(5))
+		Expect(matches).To(HaveLen(6))
 		var applied int
 		err = database.DB.QueryRow(
 			`SELECT COUNT(*) FROM schema_migrations WHERE version = 3`).Scan(&applied)

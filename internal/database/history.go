@@ -15,7 +15,7 @@ import (
 // or sharing teams only updates the draft, and the last saved teams for a
 // Saturday materialize into history automatically on Saturday 19:30
 // Israel time (in-server job plus catch-up; see MaterializeDueMatches).
-// Migration 2 backfilled past drafts; migration 3 seeds the five past
+// Migration 2 backfilled past drafts; migration 3 seeds the six past
 // Saturdays Din recorded. Attendance/statistics count only matches that
 // already happened (match_date <= today, Israel time) within the last
 // 365 days. Per-player ratings are sensitive: they are never stored in,
@@ -207,7 +207,7 @@ func materializeSaturday(matchDate string) (bool, error) {
 	return true, nil
 }
 
-// seedMatch is one of the five past Saturdays Din recorded on 2026-12-23,
+// seedMatch is one of the six past Saturdays Din recorded on 2026-12-23,
 // seeded automatically by migration 3 so the feed starts with real
 // matches. First names only; guests stay name-only.
 type seedMatch struct {
@@ -228,6 +228,9 @@ var seedMatches = []seedMatch{
 	{"2026-11-28", 12, 10,
 		[]string{"Farhi", "Din", "Yarden Knafo", "Stav", "Liran", "Omri"},
 		[]string{"Nir", "Omer C", "Yona", "Hirsh", "Alkabets", "Ido"}},
+	{"2026-11-14", 7, 11,
+		[]string{"Farhi", "Liran", "Omer K", "Omer C", "Ben", "Yarden Knafo"},
+		[]string{"Ido", "Hirsh", "Omri", "Stav", "Tamir", "Moti"}},
 	{"2026-10-31", 7, 10,
 		[]string{"Farhi", "Michelle", "Yarden Knafo", "Tamir", "Omer C", "Ido"},
 		[]string{"Liran", "Omer K", "Chen", "Yoni", "Daniel", "Stav"}},
@@ -236,7 +239,7 @@ var seedMatches = []seedMatch{
 		[]string{"Farhi", "Ohad", "Omri", "Ido", "Yarden Knafo", "Tamir"}},
 }
 
-// seedPastMatches inserts the five recorded Saturdays (migration 3).
+// seedPastMatches inserts the six recorded Saturdays (migration 3).
 // Idempotent: dates that already have a match are skipped, so a Saturday
 // already backfilled from drafts is never overwritten. Names link to a
 // player only on a unique match; guests and ambiguous names stay
