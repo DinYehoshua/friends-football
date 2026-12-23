@@ -3,6 +3,7 @@ package database
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -10,11 +11,15 @@ import (
 )
 
 // Match History: one row per Saturday in matches, one row per participant
-// in match_players. weekly_drafts stays the current-week workspace; saving
-// teams upserts the match for that Saturday (last saved teams win), and
-// migration 2 backfills past drafts. Attendance/statistics count only
-// matches that already happened (match_date <= today, Israel time) within
-// the last 365 days.
+// in match_players. weekly_drafts stays the current-week workspace: saving
+// or sharing teams only updates the draft, and the last saved teams for a
+// Saturday materialize into history automatically on Saturday 19:30
+// Israel time (in-server job plus catch-up; see MaterializeDueMatches).
+// Migration 2 backfilled past drafts; migration 3 seeds the five past
+// Saturdays Din recorded. Attendance/statistics count only matches that
+// already happened (match_date <= today, Israel time) within the last
+// 365 days. Per-player ratings are sensitive: they are never stored in,
+// or returned from, match history.
 
 // Match is one Saturday game.
 type Match struct {
@@ -54,15 +59,247 @@ type PlayerStats struct {
 	Losses     int
 	Scored     int // appearances in matches that have a result
 	WinPercent float64
+	Goals      int // self-entered goals, last 365 days
 }
 
-// TodayIsrael returns today's date (YYYY-MM-DD) in Asia/Jerusalem.
-func TodayIsrael() string {
+// israelLocation returns the Asia/Jerusalem timezone.
+func israelLocation() *time.Location {
 	loc, err := time.LoadLocation("Asia/Jerusalem")
 	if err != nil {
 		loc = time.FixedZone("IDT", 3*60*60)
 	}
-	return time.Now().In(loc).Format("2006-01-02")
+	return loc
+}
+
+// TodayIsrael returns today's date (YYYY-MM-DD) in Asia/Jerusalem.
+func TodayIsrael() string {
+	return time.Now().In(israelLocation()).Format("2006-01-02")
+}
+
+// History materialization cutoff: Saturday 19:30 Israel time. The last
+// teams saved for that Saturday enter history then, initially with no
+// result; a Saturday with no saved teams (no match) is skipped.
+const (
+	historyCutoffHour   = 19
+	historyCutoffMinute = 30
+	// How many past Saturdays each materialization pass considers, so a
+	// server that was down for a few weeks still catches up.
+	historyCatchUpSaturdays = 8
+)
+
+// dueSaturdayDates returns the Saturday dates (newest first) whose 19:30
+// Israel-time cutoff has passed at now.
+func dueSaturdayDates(now time.Time) []string {
+	loc := israelLocation()
+	local := now.In(loc)
+	offset := (int(local.Weekday()) - int(time.Saturday) + 7) % 7
+	saturday := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc).
+		AddDate(0, 0, -offset)
+	cutoff := time.Date(saturday.Year(), saturday.Month(), saturday.Day(),
+		historyCutoffHour, historyCutoffMinute, 0, 0, loc)
+	if local.Before(cutoff) {
+		saturday = saturday.AddDate(0, 0, -7)
+	}
+	dates := make([]string, 0, historyCatchUpSaturdays)
+	for i := 0; i < historyCatchUpSaturdays; i++ {
+		dates = append(dates, saturday.AddDate(0, 0, -7*i).Format("2006-01-02"))
+	}
+	return dates
+}
+
+// MaterializeDueMatches creates history entries for every Saturday whose
+// 19:30 cutoff has passed and that has saved teams in weekly_drafts.
+// Idempotent (one entry per Saturday; existing entries are untouched, so
+// scores and self-entered goals survive), and Saturdays without saved
+// teams are skipped. Returns how many entries were created. Called by
+// the in-server Saturday job and as catch-up on requests after the
+// cutoff, so a server that wakes up late still records the match.
+func MaterializeDueMatches(now time.Time) (int, error) {
+	created := 0
+	for _, date := range dueSaturdayDates(now) {
+		made, err := materializeSaturday(date)
+		if err != nil {
+			return created, err
+		}
+		if made {
+			created++
+			log.Printf("Match history: materialized Saturday %s from saved teams", date)
+		}
+	}
+	return created, nil
+}
+
+func materializeSaturday(matchDate string) (bool, error) {
+	tx, err := DB.Begin()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+
+	var existing int
+	q := fmt.Sprintf(`SELECT COUNT(*) FROM matches WHERE match_date = %s`, Placeholder(1))
+	if err := tx.QueryRow(q, matchDate).Scan(&existing); err != nil {
+		return false, err
+	}
+	if existing > 0 {
+		return false, nil
+	}
+
+	var blueJSON, whiteJSON sql.NullString
+	var createdBy sql.NullInt64
+	dq := fmt.Sprintf(`SELECT blue_team, white_team, created_by FROM weekly_drafts WHERE match_date = %s`, Placeholder(1))
+	err = tx.QueryRow(dq, matchDate).Scan(&blueJSON, &whiteJSON, &createdBy)
+	if err == sql.ErrNoRows {
+		return false, nil // no draft that week: no match, skip
+	}
+	if err != nil {
+		return false, err
+	}
+	var blue, white []string
+	if blueJSON.Valid {
+		_ = json.Unmarshal([]byte(blueJSON.String), &blue)
+	}
+	if whiteJSON.Valid {
+		_ = json.Unmarshal([]byte(whiteJSON.String), &white)
+	}
+	if len(blue) == 0 && len(white) == 0 {
+		return false, nil // draft exists but no teams were saved: skip
+	}
+
+	nameToIDs, err := playerNameIndex(tx)
+	if err != nil {
+		return false, err
+	}
+	var creator interface{}
+	if createdBy.Valid {
+		creator = createdBy.Int64
+	}
+	// Initially no result, even if the draft somehow carries a score.
+	matchID, err := insertMatch(tx, matchDate, nil, nil, "draft", creator)
+	if err != nil {
+		return false, err
+	}
+	seen := make(map[int]bool)
+	for _, side := range []struct {
+		team  string
+		names []string
+	}{{"blue", blue}, {"white", white}} {
+		for _, name := range side.names {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				continue
+			}
+			member := resolveMember(nameToIDs, TeamMember{Name: name})
+			if member.ID > 0 {
+				if seen[member.ID] {
+					continue
+				}
+				seen[member.ID] = true
+			}
+			if err := insertMatchPlayer(tx, matchID, member, side.team); err != nil {
+				return false, err
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// seedMatch is one of the five past Saturdays Din recorded on 2026-12-23,
+// seeded automatically by migration 3 so the feed starts with real
+// matches. First names only; guests stay name-only.
+type seedMatch struct {
+	date       string
+	scoreWhite int
+	scoreBlue  int
+	white      []string
+	blue       []string
+}
+
+var seedMatches = []seedMatch{
+	{"2026-12-19", 10, 9,
+		[]string{"Omri", "Din", "Alkabets", "Friend Yoav", "Omer C", "Farhi"},
+		[]string{"Moti", "Friend Daniel", "Yona", "Liran", "Stav", "Ido"}},
+	{"2026-12-12", 9, 7,
+		[]string{"Alkabets", "Nir", "Din", "Stav", "Oded", "Hirsh"},
+		[]string{"Moti", "Omer C", "Farhi", "Yona", "Liran", "Omri"}},
+	{"2026-11-28", 12, 10,
+		[]string{"Farhi", "Din", "Yarden Knafo", "Stav", "Liran", "Omri"},
+		[]string{"Nir", "Omer C", "Yona", "Hirsh", "Alkabets", "Ido"}},
+	{"2026-10-31", 7, 10,
+		[]string{"Farhi", "Michelle", "Yarden Knafo", "Tamir", "Omer C", "Ido"},
+		[]string{"Liran", "Omer K", "Chen", "Yoni", "Daniel", "Stav"}},
+	{"2026-10-24", 8, 8,
+		[]string{"Stav", "Liran", "Yona", "Hirsh", "Omer K", "Moti"},
+		[]string{"Farhi", "Ohad", "Omri", "Ido", "Yarden Knafo", "Tamir"}},
+}
+
+// seedPastMatches inserts the five recorded Saturdays (migration 3).
+// Idempotent: dates that already have a match are skipped, so a Saturday
+// already backfilled from drafts is never overwritten. Names link to a
+// player only on a unique match; guests and ambiguous names stay
+// name-only and are never linked later. If none of the seed names match
+// a registered player this is not the group's database (fresh install
+// or tests), so nothing is seeded.
+func seedPastMatches(tx *sql.Tx) error {
+	nameToIDs, err := playerNameIndex(tx)
+	if err != nil {
+		return err
+	}
+	recognised := 0
+	for _, m := range seedMatches {
+		for _, name := range append(append([]string{}, m.white...), m.blue...) {
+			if len(nameToIDs[strings.ToLower(strings.TrimSpace(name))]) == 1 {
+				recognised++
+			}
+		}
+	}
+	if recognised == 0 {
+		log.Println("Match history seed: no seed names match registered players, skipping")
+		return nil
+	}
+
+	created, linked, guests := 0, 0, 0
+	for _, m := range seedMatches {
+		var existing int
+		q := fmt.Sprintf(`SELECT COUNT(*) FROM matches WHERE match_date = %s`, Placeholder(1))
+		if err := tx.QueryRow(q, m.date).Scan(&existing); err != nil {
+			return err
+		}
+		if existing > 0 {
+			continue
+		}
+		matchID, err := insertMatch(tx, m.date, m.scoreBlue, m.scoreWhite, "played", nil)
+		if err != nil {
+			return err
+		}
+		created++
+		seen := make(map[int]bool)
+		for _, side := range []struct {
+			team  string
+			names []string
+		}{{"white", m.white}, {"blue", m.blue}} {
+			for _, name := range side.names {
+				member := resolveMember(nameToIDs, TeamMember{Name: name})
+				if member.ID > 0 {
+					if seen[member.ID] {
+						continue
+					}
+					seen[member.ID] = true
+					linked++
+				} else {
+					guests++
+				}
+				if err := insertMatchPlayer(tx, matchID, member, side.team); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	log.Printf("Match history seed: %d matches created, %d players linked by unique name, %d kept as guest names", created, linked, guests)
+	return nil
 }
 
 // statsWindow returns the [from, to] match_date range for statistics:
@@ -281,8 +518,11 @@ func insertMatchPlayer(tx *sql.Tx, matchID int, member TeamMember, team string) 
 }
 
 // SaveMatchTeams upserts the match for matchDate with the given teams.
-// The last saved teams for a Saturday are what history shows; an existing
-// score is preserved. Members with ID 0 resolve by unique name or guest.
+// Used for an admin editing a historical Saturday's split; weekly team
+// saving does not call this (it only updates the draft, and history
+// materializes at the Saturday 19:30 cutoff). An existing score and
+// self-entered goals are preserved. Members with ID 0 resolve by unique
+// name or guest.
 func SaveMatchTeams(matchDate string, blue, white []TeamMember, createdBy int) error {
 	tx, err := DB.Begin()
 	if err != nil {
@@ -311,6 +551,28 @@ func SaveMatchTeams(matchDate string, blue, white []TeamMember, createdBy int) e
 		return err
 	}
 
+	// Preserve self-entered goals across a team edit.
+	savedGoals := make(map[int]int)
+	gq := fmt.Sprintf(`SELECT player_id, goals FROM match_players
+		WHERE match_id = %s AND player_id IS NOT NULL AND goals IS NOT NULL`, Placeholder(1))
+	grows, err := tx.Query(gq, matchID)
+	if err != nil {
+		return err
+	}
+	for grows.Next() {
+		var pid, goals int
+		if err := grows.Scan(&pid, &goals); err != nil {
+			grows.Close()
+			return err
+		}
+		savedGoals[pid] = goals
+	}
+	if err := grows.Err(); err != nil {
+		grows.Close()
+		return err
+	}
+	grows.Close()
+
 	del := fmt.Sprintf(`DELETE FROM match_players WHERE match_id = %s`, Placeholder(1))
 	if _, err := tx.Exec(del, matchID); err != nil {
 		return err
@@ -335,13 +597,60 @@ func SaveMatchTeams(matchDate string, blue, white []TeamMember, createdBy int) e
 			if err := insertMatchPlayer(tx, matchID, member, side.team); err != nil {
 				return err
 			}
+			if member.ID > 0 {
+				if goals, ok := savedGoals[member.ID]; ok {
+					uq := fmt.Sprintf(`UPDATE match_players SET goals = %s
+						WHERE match_id = %s AND player_id = %s`,
+						Placeholder(1), Placeholder(2), Placeholder(3))
+					if _, err := tx.Exec(uq, goals, matchID, member.ID); err != nil {
+						return err
+					}
+				}
+			}
 		}
 	}
 	return tx.Commit()
 }
 
-// SetMatchScore records a result (admin-gated by the caller) and marks the
-// match played. Returns sql.ErrNoRows if no match exists for the date.
+// MatchExists reports whether a history entry exists for the date.
+func MatchExists(matchDate string) (bool, error) {
+	var count int
+	q := fmt.Sprintf(`SELECT COUNT(*) FROM matches WHERE match_date = %s`, Placeholder(1))
+	err := DB.QueryRow(q, matchDate).Scan(&count)
+	return count > 0, err
+}
+
+// ErrNotParticipant is returned when a player tries to enter goals for a
+// match they did not play in (including name-only guest entries, which
+// have no account and can never enter goals).
+var ErrNotParticipant = errors.New("player did not play in that match")
+
+// SetMyGoals sets or clears (goals == nil) the signed-in player's own
+// self-entered goals for a match. Only the player's own participant row
+// can be touched; entered goals need not sum to the team score.
+func SetMyGoals(matchDate string, playerID int, goals *int) error {
+	var value interface{}
+	if goals != nil {
+		value = *goals
+	}
+	query := fmt.Sprintf(`UPDATE match_players SET goals = %s
+		WHERE player_id = %s
+		  AND match_id = (SELECT id FROM matches WHERE match_date = %s)`,
+		Placeholder(1), Placeholder(2), Placeholder(3))
+	res, err := DB.Exec(query, value, playerID, matchDate)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err == nil && n == 0 {
+		return ErrNotParticipant
+	}
+	return err
+}
+
+// SetMatchScore records a result and marks the match played. Any
+// signed-in player may do this (enforced by the caller). Returns
+// sql.ErrNoRows if no match exists for the date.
 func SetMatchScore(matchDate string, scoreBlue, scoreWhite, updatedBy int) error {
 	query := fmt.Sprintf(`UPDATE matches
 		SET score_blue = %s, score_white = %s, status = 'played',
@@ -490,7 +799,7 @@ func GetPlayerStats() (map[int]*PlayerStats, error) {
 	rows.Close()
 
 	from, to := statsWindow()
-	query := fmt.Sprintf(`SELECT mp.player_id, mp.team, m.score_blue, m.score_white
+	query := fmt.Sprintf(`SELECT mp.player_id, mp.team, m.score_blue, m.score_white, mp.goals
 		FROM match_players mp JOIN matches m ON m.id = mp.match_id
 		WHERE mp.player_id IS NOT NULL AND m.match_date >= %s AND m.match_date <= %s`,
 		Placeholder(1), Placeholder(2))
@@ -502,8 +811,8 @@ func GetPlayerStats() (map[int]*PlayerStats, error) {
 	for mrows.Next() {
 		var playerID int
 		var team string
-		var sb, sw sql.NullInt64
-		if err := mrows.Scan(&playerID, &team, &sb, &sw); err != nil {
+		var sb, sw, goals sql.NullInt64
+		if err := mrows.Scan(&playerID, &team, &sb, &sw, &goals); err != nil {
 			return nil, err
 		}
 		s := stats[playerID]
@@ -511,6 +820,9 @@ func GetPlayerStats() (map[int]*PlayerStats, error) {
 			continue
 		}
 		s.Played++
+		if goals.Valid {
+			s.Goals += int(goals.Int64)
+		}
 		if sb.Valid && sw.Valid {
 			s.Scored++
 			own, opp := sb.Int64, sw.Int64

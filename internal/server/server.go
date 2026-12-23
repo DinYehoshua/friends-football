@@ -32,7 +32,9 @@
 // ## Generate / Upload (any signed-in user)
 //
 // Despite the /api/admin/ prefix, these are open to every signed-in user.
-// Only POST /api/admin/players (below) is admin-only.
+// Admin-only exceptions: POST /api/admin/players (below), saving teams
+// (POST /api/draft/teams) and editing a historical split
+// (PUT /api/history/{match_date}/teams).
 //
 //	POST /api/admin/upload
 //	  - Upload WhatsApp chat zip file, parse and extract 12 players
@@ -48,10 +50,23 @@
 //	  - Response: {"home": {...}, "away": {...}, "skill_delta": 0.5, "total_cost": 1.5}
 //
 //	POST /api/admin/players
-//	  - Add a player or guest (admin only, is_admin checked in DB)
-//	  - Body: {"name": "Guest Name", "is_guest": true} or
-//	          {"name": "New Player", "phone": "0501234567", "tier": 3}
-//	  - Response: 201 {"id": 42, "name": "...", "tier": 3, "is_guest": true}
+//	  - Add a player (admin only, is_admin checked in DB; phone required)
+//	  - Body: {"name": "New Player", "phone": "0501234567", "tier": 3}
+//	  - Response: 201 {"id": 42, "name": "...", "tier": 3}
+//
+// ## Match History
+//
+//	GET /api/history?limit=20&before=YYYY-MM-DD
+//	  - Saturday feed, newest first. Teams saved during the week enter
+//	    history automatically on Saturday 19:30 Israel time.
+//	PUT /api/history/{match_date}/score
+//	  - Edit a result (any signed-in player)
+//	  - Body: {"score_blue": 5, "score_white": 3}
+//	PUT /api/history/{match_date}/teams
+//	  - Edit a historical split (admin only)
+//	PUT /api/history/{match_date}/my-goals
+//	  - Enter your own goals for a match you played in
+//	  - Body: {"goals": 3} (null clears)
 //
 //	POST /api/admin/recalculate-base-ratings
 //	  - Recalculate all players' base ratings from anonymous peer ratings
@@ -90,6 +105,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 
 	"friends-football/internal/database"
@@ -106,6 +122,10 @@ type Server struct {
 	httpServer  *http.Server
 	mux         *http.ServeMux
 	staticFiles embed.FS
+
+	// Throttles the history materialization catch-up check.
+	materializeMu        sync.Mutex
+	lastMaterializeCheck time.Time
 }
 
 // Config holds server configuration.
@@ -148,22 +168,27 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/players", s.handleGetPlayers)
 	s.mux.HandleFunc("POST /api/ratings", s.handleSubmitRatings)
 
-	// Draft endpoints (shared collaborative workspace)
+	// Draft endpoints (shared collaborative workspace). Saving teams is
+	// admin-only; the draft selection itself stays collaborative.
 	s.mux.HandleFunc("GET /api/draft/current", s.handleGetCurrentDraft)
 	s.mux.HandleFunc("POST /api/draft/current", s.handleSaveCurrentDraft)
-	s.mux.HandleFunc("POST /api/draft/teams", s.handleSaveTeams)
+	s.mux.HandleFunc("POST /api/draft/teams", s.requireAdmin(s.handleSaveTeams))
 
 	// Generate/upload endpoints: open to every signed-in user (Din's
-	// decision — only adding players and entering results are admin-only).
+	// decision — only adding players and saving/editing teams are
+	// admin-only).
 	s.mux.HandleFunc("POST /api/admin/upload", s.requireAuth(s.handleUploadChat))
 	s.mux.HandleFunc("POST /api/admin/generate-teams", s.requireAuth(s.handleGenerateTeams))
 	s.mux.HandleFunc("POST /api/admin/recalculate-base-ratings", s.requireAuth(s.handleRecalculateBaseRatings))
 	s.mux.HandleFunc("POST /api/admin/resolve-aliases", s.requireAuth(s.handleResolveAliases))
 
-	// Match History + statistics (score entry is admin-only)
+	// Match History + statistics. Any signed-in player may edit a
+	// result and enter their own goals; editing teams is admin-only.
+	// There is no add/delete-match endpoint by design.
 	s.mux.HandleFunc("GET /api/history", s.handleGetHistory)
-	s.mux.HandleFunc("PUT /api/history/{match_date}/score", s.requireAdmin(s.handleSetMatchScore))
-	s.mux.HandleFunc("POST /api/admin/history", s.requireAdmin(s.handleCreatePastMatch))
+	s.mux.HandleFunc("PUT /api/history/{match_date}/score", s.handleSetMatchScore)
+	s.mux.HandleFunc("PUT /api/history/{match_date}/teams", s.requireAdmin(s.handleEditMatchTeams))
+	s.mux.HandleFunc("PUT /api/history/{match_date}/my-goals", s.handleSetMyGoals)
 	s.mux.HandleFunc("GET /api/stats/me", s.handleGetMyStats)
 	s.mux.HandleFunc("GET /api/stats/players", s.handleGetAllStats)
 
@@ -262,7 +287,25 @@ func (s *Server) Shutdown(ctx context.Context) error {
 
 // ServeHTTP implements http.Handler for testing.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s.catchUpHistory()
 	s.mux.ServeHTTP(w, r)
+}
+
+// catchUpHistory materializes any Saturday whose 19:30 Israel-time
+// cutoff has passed, at most once a minute. This is the catch-up path:
+// if the server was asleep at the cutoff, the first request afterwards
+// records the match with the correct date and last saved teams. The
+// in-server job in main covers the on-time path.
+func (s *Server) catchUpHistory() {
+	s.materializeMu.Lock()
+	defer s.materializeMu.Unlock()
+	if time.Since(s.lastMaterializeCheck) < time.Minute {
+		return
+	}
+	s.lastMaterializeCheck = time.Now()
+	if _, err := database.MaterializeDueMatches(time.Now()); err != nil {
+		log.Printf("[History] Materialization catch-up failed: %v", err)
+	}
 }
 
 // handleVersion reports which commit is deployed. Render provides

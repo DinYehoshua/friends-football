@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Friends Football</title>
     <!-- Favicon using emoji via SVG data URL -->
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👨🏾‍🤝‍👨🏽</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👬</text></svg>">
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Sign-In -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -962,11 +962,11 @@
             }
             /* Rate view - adjust for taller mobile nav */
             #view-rate {
-                height: calc(100dvh - 100px) !important;
+                height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom)) !important;
             }
             /* Manual selection view - adjust for taller mobile nav */
             #view-manual-selection {
-                height: calc(100vh - 100px) !important;
+                height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom)) !important;
             }
             /* Rate Friends - Roster header must match row columns */
             #view-rate .roster-header {
@@ -985,29 +985,290 @@
                 white-space: nowrap;
             }
         }
+
+        /* ===== Pitch theme + bottom navigation (approved design) ===== */
+        body {
+            background:
+                radial-gradient(ellipse 90% 55% at 50% -5%, rgba(48, 209, 88, 0.20), transparent 60%),
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 72px, transparent 72px 144px),
+                linear-gradient(180deg, #0a3d24 0%, #06281a 45%, #04170f 100%);
+            background-attachment: fixed;
+        }
+        .pitch-lines {
+            position: relative;
+        }
+        .pitch-lines::before {
+            content: '';
+            position: absolute;
+            top: -70px;
+            right: -90px;
+            width: 280px;
+            height: 280px;
+            border: 2px solid rgba(255,255,255,0.07);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .bottom-nav {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 60;
+            background: rgba(4, 23, 15, 0.92);
+            backdrop-filter: blur(12px);
+            border-top: 1px solid rgba(255,255,255,0.10);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        .bottom-nav-inner {
+            max-width: 32rem;
+            margin: 0 auto;
+            display: flex;
+        }
+        .bottom-nav .nav-tab {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            padding: 8px 0 7px;
+            font-size: 12px;
+            color: #8E8E93;
+            position: relative;
+            transition: color 0.15s ease;
+        }
+        .bottom-nav .nav-tab svg {
+            width: 24px;
+            height: 24px;
+        }
+        .bottom-nav .nav-tab.active {
+            color: #FFFFFF;
+        }
+        .bottom-nav .nav-tab.active::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 44px;
+            height: 3px;
+            border-radius: 3px 3px 0 0;
+            background: #0A84FF;
+            box-shadow: 0 0 12px rgba(10, 132, 255, 0.8);
+        }
+        /* Keep sticky action footers above the bottom nav on mobile */
+        @media (max-width: 768px) {
+            .mobile-sticky-footer {
+                bottom: calc(58px + env(safe-area-inset-bottom));
+            }
+        }
+
+        /* ===== Match History cards ===== */
+        .history-card {
+            background: linear-gradient(180deg, rgba(10, 61, 36, 0.55), rgba(4, 30, 19, 0.75));
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 20px;
+            padding: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+        }
+        .history-date {
+            font-size: 14px;
+            font-weight: 600;
+            color: #E8F5EC;
+        }
+        .history-status {
+            font-size: 12px;
+            color: #B9D8C4;
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 999px;
+            padding: 3px 10px;
+            white-space: nowrap;
+        }
+        .history-score-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin: 14px 0 12px;
+        }
+        .history-team-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: clamp(19px, 5.5vw, 26px);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .team-dot {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .team-dot-white {
+            background: radial-gradient(circle at 35% 30%, #FFFFFF, #C9CED6);
+            box-shadow: 0 0 10px rgba(255,255,255,0.45);
+        }
+        .team-dot-blue {
+            background: radial-gradient(circle at 35% 30%, #4DA3FF, #0A84FF);
+            box-shadow: 0 0 10px rgba(10,132,255,0.55);
+        }
+        .history-score {
+            font-size: clamp(34px, 10vw, 48px);
+            font-weight: 800;
+            line-height: 1;
+            white-space: nowrap;
+        }
+        .history-score .dash {
+            color: rgba(255,255,255,0.45);
+            font-weight: 400;
+            margin: 0 4px;
+        }
+        .history-teams {
+            display: flex;
+            border-top: 1px solid rgba(255,255,255,0.10);
+            padding-top: 12px;
+        }
+        .history-teams > div {
+            flex: 1;
+            min-width: 0;
+        }
+        .history-teams > div:first-child {
+            border-right: 1px solid rgba(255,255,255,0.08);
+            padding-right: 14px;
+        }
+        .history-teams > div:last-child {
+            padding-left: 14px;
+        }
+        .history-team-label {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .history-team-label .team-dot {
+            width: 8px;
+            height: 8px;
+        }
+        .history-player {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 3px 0;
+            font-size: 15px;
+        }
+        .history-player .name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .history-player.guest .name {
+            color: #9DB8A8;
+            font-style: italic;
+        }
+        .goals-circle {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            border: 1.5px solid rgba(255,255,255,0.28);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 700;
+            flex-shrink: 0;
+            color: #FFFFFF;
+        }
+        .goals-circle.filled-white {
+            border-color: #30D158;
+            box-shadow: 0 0 8px rgba(48,209,88,0.45);
+        }
+        .goals-circle.filled-blue {
+            border-color: #0A84FF;
+            box-shadow: 0 0 8px rgba(10,132,255,0.55);
+        }
+        .history-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 14px;
+            border-top: 1px solid rgba(255,255,255,0.10);
+            padding-top: 12px;
+            flex-wrap: wrap;
+        }
+        .history-action-btn {
+            border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(255,255,255,0.06);
+            border-radius: 999px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .history-action-btn:hover {
+            background: rgba(255,255,255,0.12);
+            border-color: rgba(255,255,255,0.35);
+        }
+        .history-edit-teams {
+            margin-left: auto;
+            color: #4DA3FF;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+        .history-panel {
+            margin-top: 12px;
+            background: rgba(0,0,0,0.25);
+            border: 1px solid rgba(255,255,255,0.10);
+            border-radius: 14px;
+            padding: 12px;
+        }
+        .history-input {
+            background: rgba(0,0,0,0.45);
+            border: 1px solid rgba(255,255,255,0.20);
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 15px;
+            color: #FFFFFF;
+        }
+        .history-input:focus {
+            border-color: #30D158;
+            outline: none;
+        }
     </style>
 </head>
 <body class="bg-pitch text-text-primary">
-    <!-- Top Navigation Bar -->
-    <nav class="fixed top-0 left-0 right-0 z-50 bg-pitch border-b border-border">
-        <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between mobile-nav-container">
-            <a href="#" onclick="showView('rate'); return false;" class="text-lg font-semibold tracking-tight mobile-nav-title cursor-pointer" style="text-decoration: none;">Friends Football ⚽️👨🏾‍🤝‍👨🏽</a>
-            <div class="flex gap-1 mobile-nav-tabs hidden" id="nav-tabs">
-                <button id="tab-rate" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors" onclick="showView('rate')">
-                    Rate Players
-                </button>
-                <button id="tab-history" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors text-text-secondary" onclick="showView('history')">
-                    Match History
-                </button>
-                <button id="tab-admin" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors" onclick="showView('admin')">
-                    Generate Kohot
-                </button>
-            </div>
+    <!-- Top brand bar; screen navigation is the bottom bar below -->
+    <nav class="fixed top-0 left-0 right-0 z-50 border-b border-white/10" style="background: rgba(4, 23, 15, 0.92); backdrop-filter: blur(12px);">
+        <div class="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-accent/60 text-lg" aria-hidden="true">👬</span>
+            <a href="#" onclick="showView('rate'); return false;" class="text-lg font-semibold tracking-tight cursor-pointer" style="text-decoration: none;">Friends Football</a>
+        </div>
+    </nav>
+
+    <!-- Bottom navigation: the app's three screens -->
+    <nav id="nav-tabs" class="bottom-nav hidden" aria-label="Main">
+        <div class="bottom-nav-inner">
+            <button id="tab-rate" class="nav-tab" onclick="showView('rate')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>
+                <span>Ratings</span>
+            </button>
+            <button id="tab-history" class="nav-tab" onclick="showView('history')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 3"/></svg>
+                <span>History</span>
+            </button>
+            <button id="tab-admin" class="nav-tab" onclick="showView('admin')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2"/><path d="M15 10V8"/><path d="M11.5 6.5h-2"/><path d="M20.5 6.5h-2"/><path d="m17.8 3.7 1.4-1.4"/><path d="m17.8 9.3 1.4 1.4"/><path d="m12.2 3.7-1.4-1.4"/><path d="m12.2 9.3-1.4 1.4"/><path d="m3 21 9-9"/></svg>
+                <span>Generate</span>
+            </button>
         </div>
     </nav>
 
     <!-- Main Content -->
-    <main class="pt-14 min-h-screen mobile-main-offset">
+    <main class="pt-14 min-h-screen" style="padding-bottom: calc(76px + env(safe-area-inset-bottom));">
         <!-- View A: Login Screen (Google SSO Only) -->
         <div id="view-login" class="view p-4 max-w-md mx-auto mt-20">
             <div class="text-center mb-12">
@@ -1067,7 +1328,7 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 56px); overflow: hidden;">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom)); overflow: hidden;">
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-xl font-semibold mb-1">Player Ratings</h2>
@@ -1120,41 +1381,12 @@
         </div>
 
         <!-- View: Match History feed -->
-        <div id="view-history" class="view hidden p-4 max-w-2xl mx-auto safe-bottom">
-            <h2 class="text-xl font-semibold mb-1">Match History</h2>
-            <p class="text-text-secondary text-sm mb-4">Saturday after Saturday — Blues vs Whites.</p>
-            <!-- Admin: enter a past match manually -->
-            <div id="past-match-box" class="hidden mb-4 rounded-2xl border border-border bg-white/5 p-4">
-                <button class="w-full text-left text-sm font-semibold" onclick="document.getElementById('past-match-form').classList.toggle('hidden')">+ Add a past match</button>
-                <div id="past-match-form" class="hidden mt-3 space-y-3">
-                    <div>
-                        <label class="block text-sm text-text-secondary mb-1" for="past-match-date">Date</label>
-                        <input type="date" id="past-match-date" class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none">
-                    </div>
-                    <div class="flex gap-3">
-                        <div class="flex-1">
-                            <label class="block text-sm text-accent-blue mb-1" for="past-match-blue">Blue team (one name per line)</label>
-                            <textarea id="past-match-blue" rows="6" class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none"></textarea>
-                        </div>
-                        <div class="flex-1">
-                            <label class="block text-sm mb-1" for="past-match-white">White team (one name per line)</label>
-                            <textarea id="past-match-white" rows="6" class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none"></textarea>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                        <input id="past-match-score-blue" type="number" min="0" max="99" inputmode="numeric" placeholder="Blue score"
-                               class="w-28 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
-                        <span class="text-text-secondary">–</span>
-                        <input id="past-match-score-white" type="number" min="0" max="99" inputmode="numeric" placeholder="White score"
-                               class="w-28 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
-                        <button onclick="submitPastMatch()" class="ml-auto bg-accent text-pitch font-semibold rounded-lg px-4 py-2 text-sm">Save match</button>
-                    </div>
-                    <p class="text-xs text-text-secondary">Names link to players automatically when they match exactly one player.</p>
-                </div>
-            </div>
+        <div id="view-history" class="view hidden pitch-lines p-4 max-w-2xl mx-auto safe-bottom">
+            <h2 class="text-4xl font-extrabold tracking-tight mt-2">Match History</h2>
+            <p class="text-[#B9D8C4] mt-1 mb-5">Saturday after Saturday — Whites vs Blues</p>
             <div id="history-list" class="space-y-4"></div>
-            <div id="history-state" class="text-center text-text-secondary text-sm py-8">Loading…</div>
-            <button id="history-more-btn" class="hidden w-full border border-border rounded-lg py-3 mt-4 text-text-secondary hover:border-accent hover:text-accent transition-colors text-sm" onclick="loadMoreHistory()">Load older matches</button>
+            <div id="history-state" class="text-center text-[#B9D8C4] text-sm py-8">Loading…</div>
+            <div id="history-sentinel" class="h-2"></div>
         </div>
 
         <!-- View C: Generate Kohot (Admin) -->
@@ -1432,7 +1664,7 @@
         </div>
 
         <!-- View D: Who's Playing? (Player Selection) - Flexbox layout -->
-        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100vh - 56px);">
+        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom));">
             <!-- Header (flex-shrink-0) -->
             <div id="manual-selection-header" class="flex-shrink-0 bg-pitch border-b border-border">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-3">
@@ -1553,7 +1785,7 @@
     </div>
 
     <!-- Toast Notification -->
-    <div id="toast" class="fixed left-1/2 -translate-x-1/2 bg-border px-4 py-2 rounded-lg text-sm opacity-0 transition-opacity pointer-events-none" style="bottom: calc(1.5rem + env(safe-area-inset-bottom))">
+    <div id="toast" class="fixed left-1/2 -translate-x-1/2 bg-border px-4 py-2 rounded-lg text-sm opacity-0 transition-opacity pointer-events-none" style="bottom: calc(5.5rem + env(safe-area-inset-bottom)); z-index: 70;">
         Copied to clipboard
     </div>
 
@@ -1615,41 +1847,34 @@
                 view = 'login';
             }
             document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-            document.querySelectorAll('.nav-tab').forEach(t => {
-                t.classList.remove('text-accent', 'bg-accent/10');
-                t.classList.add('text-text-secondary');
-            });
+            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
+            const navTabs = document.getElementById('nav-tabs');
 
             if (view === 'login') {
                 document.getElementById('view-login').classList.remove('hidden');
-                document.getElementById('nav-tabs').classList.add('hidden');
+                navTabs.classList.add('hidden');
             } else if (view === 'rate') {
                 document.getElementById('view-rate').classList.remove('hidden');
-                document.getElementById('nav-tabs').classList.remove('hidden');
-                document.getElementById('tab-rate').classList.add('text-accent', 'bg-accent/10');
-                document.getElementById('tab-rate').classList.remove('text-text-secondary');
+                navTabs.classList.remove('hidden');
+                document.getElementById('tab-rate').classList.add('active');
             } else if (view === 'history') {
                 document.getElementById('view-history').classList.remove('hidden');
-                document.getElementById('nav-tabs').classList.remove('hidden');
-                document.getElementById('tab-history').classList.add('text-accent', 'bg-accent/10');
-                document.getElementById('tab-history').classList.remove('text-text-secondary');
+                navTabs.classList.remove('hidden');
+                document.getElementById('tab-history').classList.add('active');
                 loadHistory();
             } else if (view === 'admin') {
                 // Show the manual selection view as the default for Generate Kohot
                 document.getElementById('view-manual-selection').classList.remove('hidden');
-                document.getElementById('nav-tabs').classList.remove('hidden');
-                document.getElementById('tab-admin').classList.add('text-accent', 'bg-accent/10');
-                document.getElementById('tab-admin').classList.remove('text-text-secondary');
+                navTabs.classList.remove('hidden');
+                document.getElementById('tab-admin').classList.add('active');
                 // Load the current draft
                 loadCurrentDraft();
             }
         }
 
         function updateNavTabs() {
-            const adminTab = document.getElementById('tab-admin');
-            // Temporarily open for all users
-            adminTab.classList.remove('text-text-disabled', 'cursor-not-allowed', 'hover:text-text-primary');
-            adminTab.onclick = () => showView('admin');
+            // All three screens are open to every signed-in player;
+            // admin-only actions are gated where they happen.
         }
 
         function showAdminTooltip(targetElement) {
@@ -1694,48 +1919,118 @@
         }
 
         // ============ Match History ============
+        // Saturday feed, newest first, natural scrolling (older Saturdays
+        // load as the sentinel scrolls into view). Teams enter history
+        // automatically on Saturday 19:30; there is no add/save/delete
+        // control here. Any player may edit a result and enter their own
+        // goals; only admins may edit teams. No ratings are shown.
         let historyBefore = null; // pagination cursor (oldest date loaded)
+        let historyLoadingMore = false;
+        let historyExhausted = false;
+        const historyByDate = {}; // match_date -> match, for admin team edits
 
         function formatMatchDate(dateStr) {
             const d = new Date(dateStr + 'T12:00:00');
             return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
         }
 
-        function historyTeamHtml(players, label, colorClass) {
-            const items = players.map(p =>
-                `<li class="truncate">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary">(guest)</span>' : ''}</li>`).join('');
-            return `<div class="flex-1 min-w-0">
-                        <div class="text-xs font-semibold tracking-wide ${colorClass} mb-1">${label}</div>
-                        <ul class="text-sm space-y-0.5">${items || '<li class="text-text-secondary">—</li>'}</ul>
+        function historyTeamHtml(players, label, side) {
+            const items = players.map(p => {
+                const filled = p.goals !== null && p.goals !== undefined;
+                return `<li class="history-player${p.is_guest ? ' guest' : ''}">
+                            <span class="goals-circle${filled ? ' filled-' + side : ''}" title="${filled ? 'Goals' : ''}">${filled ? p.goals : ''}</span>
+                            <span class="name">${escapeHtml(p.name)}</span>
+                        </li>`;
+            }).join('');
+            return `<div>
+                        <div class="history-team-label ${side === 'blue' ? 'text-accent-blue' : 'text-text-primary'}"><span class="team-dot team-dot-${side}"></span>${label}</div>
+                        <ul>${items || '<li class="text-text-secondary">—</li>'}</ul>
                     </div>`;
         }
 
         function historyCardHtml(m) {
+            historyByDate[m.match_date] = m;
             const hasScore = m.score_blue !== null && m.score_blue !== undefined;
-            const score = hasScore ? `${m.score_blue} – ${m.score_white}` : '—';
-            const adminEdit = isAdmin ? `
-                    <div class="mt-3 flex items-center justify-center gap-2">
-                        <input id="score-blue-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
-                               value="${hasScore ? m.score_blue : ''}" placeholder="Blue"
-                               class="w-20 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
-                        <span class="text-text-secondary">–</span>
-                        <input id="score-white-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
-                               value="${hasScore ? m.score_white : ''}" placeholder="White"
-                               class="w-20 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
-                        <button onclick="saveMatchScore('${m.match_date}')"
-                                class="border border-border rounded-lg px-3 py-1.5 text-sm text-text-secondary hover:border-accent hover:text-accent transition-colors">
-                            ${hasScore ? 'Update result' : 'Save result'}
-                        </button>
-                    </div>` : '';
-            return `<div class="rounded-2xl border border-border bg-white/5 p-4">
-                        <div class="text-center text-sm text-text-secondary mb-2">${formatMatchDate(m.match_date)}</div>
-                        <div class="text-center text-3xl font-bold mb-3">${score}</div>
-                        <div class="flex gap-4">
-                            ${historyTeamHtml(m.blue, 'BLUE', 'text-accent-blue')}
-                            ${historyTeamHtml(m.white, 'WHITE', 'text-text-primary')}
+            const score = hasScore
+                ? `${m.score_white}<span class="dash">–</span><span class="text-accent-blue">${m.score_blue}</span>`
+                : '<span class="dash">–</span>';
+            const status = hasScore ? '🏆 Full time' : 'No result yet';
+            const myGoalsBtn = m.is_participant
+                ? `<button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'goals')">⚽ My goals</button>` : '';
+            const editTeamsBtn = isAdmin
+                ? `<button class="history-edit-teams" onclick="toggleHistoryPanel('${m.match_date}', 'teams')">👬 Edit teams</button>` : '';
+            const goalsPanel = m.is_participant ? `
+                <div id="panel-goals-${m.match_date}" class="history-panel hidden">
+                    <label class="block text-sm text-[#B9D8C4] mb-2" for="my-goals-${m.match_date}">How many goals did you score?</label>
+                    <div class="flex items-center gap-2">
+                        <input id="my-goals-${m.match_date}" type="number" min="0" max="30" inputmode="numeric"
+                               value="${m.my_goals !== null && m.my_goals !== undefined ? m.my_goals : ''}" placeholder="0"
+                               class="history-input w-20 text-center">
+                        <button class="history-action-btn" onclick="saveMyGoals('${m.match_date}')">Save goals</button>
+                        ${m.my_goals !== null && m.my_goals !== undefined
+                            ? `<button class="text-sm text-text-secondary underline underline-offset-2" onclick="clearMyGoals('${m.match_date}')">Clear</button>` : ''}
+                    </div>
+                </div>` : '';
+            const teamsPanel = isAdmin ? `
+                <div id="panel-teams-${m.match_date}" class="history-panel hidden">
+                    <div class="flex gap-3">
+                        <div class="flex-1">
+                            <label class="block text-sm mb-1" for="edit-white-${m.match_date}">Whites (one name per line)</label>
+                            <textarea id="edit-white-${m.match_date}" rows="6" class="history-input w-full">${escapeHtml(m.white.map(p => p.name).join('\n'))}</textarea>
                         </div>
-                        ${adminEdit}
-                    </div>`;
+                        <div class="flex-1">
+                            <label class="block text-sm text-accent-blue mb-1" for="edit-blue-${m.match_date}">Blues (one name per line)</label>
+                            <textarea id="edit-blue-${m.match_date}" rows="6" class="history-input w-full">${escapeHtml(m.blue.map(p => p.name).join('\n'))}</textarea>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 mt-3">
+                        <button class="history-action-btn" onclick="saveEditedTeams('${m.match_date}')">Save teams</button>
+                        <span class="text-xs text-text-secondary">Names link to players when they match exactly one player. Result and goals are kept.</span>
+                    </div>
+                </div>` : '';
+            return `<article class="history-card">
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="history-date">📅 ${formatMatchDate(m.match_date)}</span>
+                            <span class="history-status">${status}</span>
+                        </div>
+                        <div class="history-score-row">
+                            <span class="history-team-name">Whites <span class="team-dot team-dot-white"></span></span>
+                            <span class="history-score">${score}</span>
+                            <span class="history-team-name"><span class="team-dot team-dot-blue"></span> Blues</span>
+                        </div>
+                        <div class="history-teams">
+                            ${historyTeamHtml(m.white, 'WHITES', 'white')}
+                            ${historyTeamHtml(m.blue, 'BLUES', 'blue')}
+                        </div>
+                        <div class="history-actions">
+                            <button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'result')">✏️ Edit result</button>
+                            ${myGoalsBtn}
+                            ${editTeamsBtn}
+                        </div>
+                        <div id="panel-result-${m.match_date}" class="history-panel hidden">
+                            <div class="flex items-center justify-center gap-2">
+                                <input id="score-white-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
+                                       value="${hasScore ? m.score_white : ''}" placeholder="Whites"
+                                       class="history-input w-24 text-center" aria-label="Whites score">
+                                <span class="text-text-secondary">–</span>
+                                <input id="score-blue-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
+                                       value="${hasScore ? m.score_blue : ''}" placeholder="Blues"
+                                       class="history-input w-24 text-center" aria-label="Blues score">
+                                <button class="history-action-btn" onclick="saveMatchScore('${m.match_date}')">Save result</button>
+                            </div>
+                        </div>
+                        ${goalsPanel}
+                        ${teamsPanel}
+                    </article>`;
+        }
+
+        function toggleHistoryPanel(matchDate, kind) {
+            ['result', 'goals', 'teams'].forEach(k => {
+                const panel = document.getElementById(`panel-${k}-${matchDate}`);
+                if (!panel) return;
+                if (k === kind) panel.classList.toggle('hidden');
+                else panel.classList.add('hidden');
+            });
         }
 
         async function fetchHistoryPage(before) {
@@ -1746,89 +2041,57 @@
             return res.json();
         }
 
-        async function submitPastMatch() {
-            const names = (id) => document.getElementById(id).value
-                .split(/[\n,]/).map(n => n.trim()).filter(Boolean);
-            const date = document.getElementById('past-match-date').value;
-            const blue = names('past-match-blue');
-            const white = names('past-match-white');
-            const scoreBlue = document.getElementById('past-match-score-blue').value;
-            const scoreWhite = document.getElementById('past-match-score-white').value;
-            if (!date || blue.length === 0 || white.length === 0) {
-                showToast('Enter a date and both teams');
-                return;
-            }
-            const body = { match_date: date, blue_team: blue, white_team: white };
-            if (scoreBlue !== '' || scoreWhite !== '') {
-                body.score_blue = parseInt(scoreBlue, 10);
-                body.score_white = parseInt(scoreWhite, 10);
-            }
-            try {
-                const res = await fetch('/api/admin/history', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-                const data = await res.json();
-                if (!res.ok) {
-                    showToast(data.error || 'Failed to save match');
-                    return;
-                }
-                showToast('Match saved');
-                document.getElementById('past-match-form').classList.add('hidden');
-                loadHistory();
-                loadMyStats();
-            } catch (err) {
-                showToast('Connection error');
-            }
-        }
-
         async function loadHistory() {
-            document.getElementById('past-match-box').classList.toggle('hidden', !isAdmin);
             const list = document.getElementById('history-list');
             const state = document.getElementById('history-state');
-            const moreBtn = document.getElementById('history-more-btn');
             list.innerHTML = '';
             state.textContent = 'Loading…';
             state.classList.remove('hidden');
-            moreBtn.classList.add('hidden');
             historyBefore = null;
+            historyExhausted = false;
             try {
                 const matches = await fetchHistoryPage(null);
                 if (matches.length === 0) {
-                    state.textContent = 'No matches yet. Saved teams for a Saturday will appear here.';
+                    state.textContent = 'No matches yet. Teams saved for a Saturday appear here after Saturday 19:30.';
+                    historyExhausted = true;
                     return;
                 }
                 state.classList.add('hidden');
                 list.innerHTML = matches.map(historyCardHtml).join('');
                 historyBefore = matches[matches.length - 1].match_date;
-                moreBtn.classList.toggle('hidden', matches.length < 20);
+                historyExhausted = matches.length < 20;
             } catch (err) {
-                state.textContent = 'Could not load match history. Pull to retry by reopening this tab.';
+                state.textContent = 'Could not load match history. Reopen this tab to retry.';
             }
         }
 
         async function loadMoreHistory() {
-            const list = document.getElementById('history-list');
-            const moreBtn = document.getElementById('history-more-btn');
-            moreBtn.disabled = true;
+            if (historyLoadingMore || historyExhausted || !historyBefore) return;
+            historyLoadingMore = true;
             try {
                 const matches = await fetchHistoryPage(historyBefore);
                 if (matches.length > 0) {
-                    list.insertAdjacentHTML('beforeend', matches.map(historyCardHtml).join(''));
+                    document.getElementById('history-list')
+                        .insertAdjacentHTML('beforeend', matches.map(historyCardHtml).join(''));
                     historyBefore = matches[matches.length - 1].match_date;
                 }
-                moreBtn.classList.toggle('hidden', matches.length < 20);
+                historyExhausted = matches.length < 20;
             } catch (err) {
                 showToast('Could not load older matches');
             } finally {
-                moreBtn.disabled = false;
+                historyLoadingMore = false;
             }
         }
 
+        // Natural scrolling: older Saturdays load as the feed end nears.
+        const historyObserver = new IntersectionObserver(entries => {
+            if (entries.some(e => e.isIntersecting)) loadMoreHistory();
+        }, { rootMargin: '400px' });
+        historyObserver.observe(document.getElementById('history-sentinel'));
+
         async function saveMatchScore(matchDate) {
-            const blue = parseInt(document.getElementById('score-blue-' + matchDate).value, 10);
             const white = parseInt(document.getElementById('score-white-' + matchDate).value, 10);
+            const blue = parseInt(document.getElementById('score-blue-' + matchDate).value, 10);
             if (isNaN(blue) || isNaN(white) || blue < 0 || blue > 99 || white < 0 || white > 99) {
                 showToast('Enter both scores (0–99)');
                 return;
@@ -1852,6 +2115,84 @@
             }
         }
 
+        async function saveMyGoals(matchDate) {
+            const goals = parseInt(document.getElementById('my-goals-' + matchDate).value, 10);
+            if (isNaN(goals) || goals < 0 || goals > 30) {
+                showToast('Enter your goals (0–30)');
+                return;
+            }
+            await putMyGoals(matchDate, goals);
+        }
+
+        async function clearMyGoals(matchDate) {
+            await putMyGoals(matchDate, null);
+        }
+
+        async function putMyGoals(matchDate, goals) {
+            try {
+                const res = await fetch(`/api/history/${matchDate}/my-goals`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ goals })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.error || 'Failed to save goals');
+                    return;
+                }
+                showToast(goals === null ? 'Goals cleared' : 'Goals saved');
+                loadHistory();
+                loadMyStats();
+            } catch (err) {
+                showToast('Connection error');
+            }
+        }
+
+        async function saveEditedTeams(matchDate) {
+            const names = (id) => document.getElementById(id).value
+                .split(/[\n,]/).map(n => n.trim()).filter(Boolean);
+            const white = names('edit-white-' + matchDate);
+            const blue = names('edit-blue-' + matchDate);
+            if (white.length === 0 || blue.length === 0) {
+                showToast('Both teams need at least one player');
+                return;
+            }
+            // Keep existing player links when a name is unchanged.
+            const current = historyByDate[matchDate];
+            const idByName = {};
+            if (current) {
+                [...current.white, ...current.blue].forEach(p => {
+                    if (p.player_id) idByName[p.name] = p.player_id;
+                });
+            }
+            const used = new Set();
+            const idsFor = (list) => list.map(name => {
+                const id = idByName[name] || 0;
+                if (id && !used.has(id)) { used.add(id); return id; }
+                return 0;
+            });
+            try {
+                const res = await fetch(`/api/history/${matchDate}/teams`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        blue_team: blue, white_team: white,
+                        blue_team_ids: idsFor(blue), white_team_ids: idsFor(white)
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.error || 'Failed to save teams');
+                    return;
+                }
+                showToast('Teams updated');
+                loadHistory();
+                loadMyStats();
+            } catch (err) {
+                showToast('Connection error');
+            }
+        }
+
         async function loadMyStats() {
             const card = document.getElementById('my-stats');
             const body = document.getElementById('my-stats-body');
@@ -1868,7 +2209,7 @@
                 const basedOn = st.scored_matches > 0 && st.scored_matches < st.played
                     ? ` <span class="text-xs">(W-D-L from ${st.scored_matches} matches with scores)</span>` : '';
                 body.innerHTML = `Played <strong class="text-text-primary">${st.played}</strong> · ` +
-                    `W ${st.wins} – D ${st.draws} – L ${st.losses}${winPct}${basedOn}`;
+                    `W ${st.wins} – D ${st.draws} – L ${st.losses}${winPct} · ⚽ Goals ${st.goals || 0}${basedOn}`;
             } catch (err) {
                 // Stats are decorative on this screen; keep the card hidden.
             }
@@ -2619,10 +2960,8 @@
             document.getElementById('view-manual-selection').classList.remove('hidden');
             // Keep nav tabs visible with admin tab highlighted
             document.getElementById('nav-tabs').classList.remove('hidden');
-            document.getElementById('tab-admin').classList.add('text-accent', 'bg-accent/10');
-            document.getElementById('tab-admin').classList.remove('text-text-secondary');
-            document.getElementById('tab-rate').classList.remove('text-accent', 'bg-accent/10');
-            document.getElementById('tab-rate').classList.add('text-text-secondary');
+            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-admin').classList.add('active');
 
             renderPlayerSelectionList();
             updateSelectionCounter();
@@ -2916,8 +3255,8 @@
             document.getElementById('view-manual-selection').classList.add('hidden');
             document.getElementById('view-admin').classList.remove('hidden');
             document.getElementById('nav-tabs').classList.remove('hidden');
-            document.getElementById('tab-admin').classList.add('text-accent', 'bg-accent/10');
-            document.getElementById('tab-admin').classList.remove('text-text-secondary');
+            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-admin').classList.add('active');
 
             showEditStep(players);
         }
@@ -3323,9 +3662,9 @@
             document.getElementById('admin-step-edit').classList.add('hidden');
             document.getElementById('admin-step-teams').classList.remove('hidden');
 
-            // Show Save button for all users (temporarily open like Generate Teams tab)
+            // Only admins save teams; everyone else can view/share.
             const saveBtn = document.getElementById('save-teams-btn');
-            saveBtn.classList.remove('hidden');
+            saveBtn.classList.toggle('hidden', !isAdmin);
 
             // Scroll to top of page
             window.scrollTo(0, 0);
@@ -3346,9 +3685,9 @@
             document.getElementById('admin-step-edit').classList.add('hidden');
             document.getElementById('admin-step-teams').classList.remove('hidden');
 
-            // Show Save button for all users (temporarily open like Generate Teams tab)
+            // Only admins save teams; everyone else can view/share.
             const saveBtn = document.getElementById('save-teams-btn');
-            saveBtn.classList.remove('hidden');
+            saveBtn.classList.toggle('hidden', !isAdmin);
 
             // Scroll to top of page
             window.scrollTo(0, 0);
@@ -3595,7 +3934,7 @@
         }
 
         // ============ Save Teams to Server ============
-        async function saveTeamsToServer() {
+        async function saveTeamsToServer(options = {}) {
             const btn = document.getElementById('save-teams-btn');
             btn.disabled = true;
 
@@ -3624,8 +3963,8 @@
 
                 if (!res.ok) {
                     const data = await res.json();
-                    showToast(data.error || 'Failed to save teams');
-                    return;
+                    if (!options.silent) showToast(data.error || 'Failed to save teams');
+                    return false;
                 }
 
                 // Also save updated guest names to draft
@@ -3647,9 +3986,11 @@
                     });
                 }
 
-                showToast('Teams saved!');
+                if (!options.silent) showToast('Teams saved!');
+                return true;
             } catch (err) {
-                showToast('Connection error');
+                if (!options.silent) showToast('Connection error');
+                return false;
             } finally {
                 btn.disabled = false;
             }
@@ -3733,6 +4074,15 @@
             btn.innerHTML = '<span class="btn-spinner"></span>';
             btn.disabled = true;
 
+            // Sharing saves the draft too, so the shared teams are the
+            // ones that enter history on Saturday 19:30. Only admins
+            // may save teams; for anyone else Share is image-only and
+            // the last admin-saved teams stand.
+            let teamsSaved = true;
+            if (isAdmin) {
+                teamsSaved = await saveTeamsToServer({ silent: true });
+            }
+
             try {
                 const blob = await generateMatchImage();
                 const file = new File([blob], 'match-lineup.png', { type: 'image/png' });
@@ -3742,7 +4092,7 @@
                     await navigator.share({
                         files: [file]
                     });
-                    showToast('Shared successfully');
+                    showToast(teamsSaved ? 'Shared — teams saved' : 'Shared, but teams could not be saved');
                 } else {
                     // Fallback: download the image
                     const url = URL.createObjectURL(blob);
@@ -3753,7 +4103,7 @@
                     a.click();
                     document.body.removeChild(a);
                     URL.revokeObjectURL(url);
-                    showToast('Image downloaded');
+                    showToast(teamsSaved ? 'Image downloaded — teams saved' : 'Image downloaded, but teams could not be saved');
                 }
             } catch (err) {
                 if (err.name !== 'AbortError') {
@@ -4001,8 +4351,8 @@
                 document.getElementById('view-manual-selection').classList.remove('hidden');
                 // Keep nav tabs visible
                 document.getElementById('nav-tabs').classList.remove('hidden');
-                document.getElementById('tab-admin').classList.add('text-accent', 'bg-accent/10');
-                document.getElementById('tab-admin').classList.remove('text-text-secondary');
+                document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
+                document.getElementById('tab-admin').classList.add('active');
                 cameFromManualStep = false; // Reset for next navigation
                 // Re-render with previous selections preserved
                 renderPlayerSelectionList();

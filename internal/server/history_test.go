@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -32,45 +33,153 @@ func seedMatch(daysAgo int, blue, white []database.TeamMember, scoreBlue, scoreW
 func intPtr(v int) *int { return &v }
 
 var _ = Describe("Match History", func() {
-	Describe("POST /api/draft/teams creates the history entry", func() {
-		It("saves teams with IDs and shows them in history; re-saving replaces", func() {
-			cookie := loginAsPlayer("+972501111111") // Omer
-			req := makeJSONRequest("POST", "/api/draft/teams", map[string]interface{}{
+	Describe("POST /api/draft/teams (admin-only, draft only)", func() {
+		It("rejects non-admins; admin save updates the draft, not history", func() {
+			body := map[string]interface{}{
 				"blue_team":      []string{"Omer", "Niv"},
 				"white_team":     []string{"Dan", "Guest Guy"},
 				"blue_team_ids":  []int{1, 3},
 				"white_team_ids": []int{2, 0},
+			}
+			req := makeJSONRequest("POST", "/api/draft/teams", body)
+			req.AddCookie(loginAsPlayer("+972501111111")) // Omer, not admin
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusForbidden))
+
+			admin := loginAsPlayer("+972509090909")
+			req = makeJSONRequest("POST", "/api/draft/teams", body)
+			req.AddCookie(admin)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+
+			// The draft holds the teams...
+			req = httptest.NewRequest("GET", "/api/draft/current", nil)
+			req.AddCookie(admin)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			var draft map[string]interface{}
+			decodeResponse(w, &draft)
+			Expect(draft["blue_team"]).To(Equal([]interface{}{"Omer", "Niv"}))
+			Expect(draft["white_team"]).To(Equal([]interface{}{"Dan", "Guest Guy"}))
+
+			// ...but history only gets them at the Saturday 19:30
+			// cutoff. Unless that cutoff already passed for the
+			// upcoming Saturday, there is no history entry yet.
+			loc, _ := time.LoadLocation("Asia/Jerusalem")
+			upcoming, _ := time.ParseInLocation("2006-01-02", database.GetUpcomingSaturday(), loc)
+			cutoff := time.Date(upcoming.Year(), upcoming.Month(), upcoming.Day(), 19, 30, 0, 0, loc)
+			matches, err := database.GetHistory(20, "")
+			Expect(err).NotTo(HaveOccurred())
+			if time.Now().In(loc).Before(cutoff) {
+				Expect(matches).To(BeEmpty())
+			} else {
+				Expect(matches).To(HaveLen(1))
+				Expect(matches[0].MatchDate).To(Equal(database.GetUpcomingSaturday()))
+			}
+
+			// Re-saving replaces the draft teams (last saved wins).
+			req = makeJSONRequest("POST", "/api/draft/teams", map[string]interface{}{
+				"blue_team":  []string{"Dan"},
+				"white_team": []string{"Omer"},
 			})
-			req.AddCookie(cookie)
+			req.AddCookie(admin)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			d, err := database.GetCurrentDraft()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(d.BlueTeam).To(Equal([]string{"Dan"}))
+			Expect(d.WhiteTeam).To(Equal([]string{"Omer"}))
+		})
+	})
+
+	Describe("PUT /api/history/{date}/score", func() {
+		It("lets any signed-in player enter and edit a result", func() {
+			date := seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
+
+			// Non-admin player edits the result.
+			req := makeJSONRequest("PUT", "/api/history/"+date+"/score",
+				map[string]int{"score_blue": 5, "score_white": 3})
+			req.AddCookie(loginAsPlayer("+972501111111")) // Omer
 			w := httptest.NewRecorder()
 			testServer.ServeHTTP(w, req)
 			Expect(w.Code).To(Equal(http.StatusOK))
 
-			req = httptest.NewRequest("GET", "/api/history", nil)
-			req.AddCookie(cookie)
+			// Another non-admin corrects it.
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/score",
+				map[string]int{"score_blue": 6, "score_white": 3})
+			req.AddCookie(loginAsPlayer("+972502222222")) // Dan
 			w = httptest.NewRecorder()
 			testServer.ServeHTTP(w, req)
 			Expect(w.Code).To(Equal(http.StatusOK))
-			var history []map[string]interface{}
-			decodeResponse(w, &history)
-			Expect(history).To(HaveLen(1))
-			Expect(history[0]["match_date"]).To(Equal(database.GetUpcomingSaturday()))
-			Expect(history[0]["score_blue"]).To(BeNil())
-			blue := history[0]["blue"].([]interface{})
-			Expect(blue[0].(map[string]interface{})["name"]).To(Equal("Omer"))
-			Expect(blue[0].(map[string]interface{})["player_id"]).To(BeNumerically("==", 1))
-			white := history[0]["white"].([]interface{})
-			Expect(white[1].(map[string]interface{})["name"]).To(Equal("Guest Guy"))
-			Expect(white[1].(map[string]interface{})["is_guest"]).To(BeTrue())
 
-			// Re-saving with different teams replaces, not duplicates.
-			req = makeJSONRequest("POST", "/api/draft/teams", map[string]interface{}{
-				"blue_team":      []string{"Dan"},
-				"white_team":     []string{"Omer"},
-				"blue_team_ids":  []int{2},
-				"white_team_ids": []int{1},
-			})
+			matches, err := database.GetHistory(20, "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(*matches[0].ScoreBlue).To(Equal(6))
+			Expect(matches[0].Status).To(Equal("played"))
+
+			// Signed out: rejected.
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/score",
+				map[string]int{"score_blue": 1, "score_white": 1})
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusUnauthorized))
+		})
+
+		It("validates scores and unknown dates", func() {
+			cookie := loginAsPlayer("+972501111111")
+			for _, body := range []map[string]int{
+				{"score_blue": -1, "score_white": 0},
+				{"score_blue": 100, "score_white": 0},
+			} {
+				req := makeJSONRequest("PUT", "/api/history/"+pastDate(7)+"/score", body)
+				req.AddCookie(cookie)
+				w := httptest.NewRecorder()
+				testServer.ServeHTTP(w, req)
+				Expect(w.Code).To(Equal(http.StatusBadRequest))
+			}
+			req := makeJSONRequest("PUT", "/api/history/"+pastDate(30)+"/score",
+				map[string]int{"score_blue": 1, "score_white": 1})
 			req.AddCookie(cookie)
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusNotFound))
+		})
+	})
+
+	Describe("PUT /api/history/{date}/teams (admin-only historical edit)", func() {
+		It("rejects non-admins; admin edit preserves score and goals", func() {
+			date := seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}},
+				intPtr(5), intPtr(3))
+			// Omer entered his goals before the correction.
+			req := makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+				map[string]int{"goals": 2})
+			req.AddCookie(loginAsPlayer("+972501111111"))
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+
+			body := map[string]interface{}{
+				"blue_team":      []string{"Dan"},
+				"white_team":     []string{"Omer", "Guest Guy"},
+				"blue_team_ids":  []int{2},
+				"white_team_ids": []int{1, 0},
+			}
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/teams", body)
+			req.AddCookie(loginAsPlayer("+972501111111")) // Omer, not admin
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusForbidden))
+
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/teams", body)
+			req.AddCookie(loginAsPlayer("+972509090909")) // Admin
 			w = httptest.NewRecorder()
 			testServer.ServeHTTP(w, req)
 			Expect(w.Code).To(Equal(http.StatusOK))
@@ -78,76 +187,177 @@ var _ = Describe("Match History", func() {
 			matches, err := database.GetHistory(20, "")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(matches).To(HaveLen(1))
-			Expect(matches[0].Blue).To(HaveLen(1))
+			Expect(*matches[0].ScoreBlue).To(Equal(5)) // score preserved
 			Expect(matches[0].Blue[0].Name).To(Equal("Dan"))
+			Expect(matches[0].White[0].Name).To(Equal("Omer"))
+			Expect(matches[0].White[0].Goals).NotTo(BeNil())
+			Expect(*matches[0].White[0].Goals).To(Equal(2)) // goals preserved
+			Expect(matches[0].White[1].IsGuest).To(BeTrue())
 		})
 
-		It("resolves names without IDs only on a unique match", func() {
-			addTestPlayer("Dan", "+972505050505", `[]`) // second Dan -> ambiguous
-			cookie := loginAsPlayer("+972501111111")
-			req := makeJSONRequest("POST", "/api/draft/teams", map[string]interface{}{
-				"blue_team":  []string{"Omer", "Dan"},
-				"white_team": []string{"Niv"},
-			})
-			req.AddCookie(cookie)
-			w := httptest.NewRecorder()
-			testServer.ServeHTTP(w, req)
-			Expect(w.Code).To(Equal(http.StatusOK))
-
-			matches, err := database.GetHistory(20, "")
-			Expect(err).NotTo(HaveOccurred())
-			Expect(matches[0].Blue[0].PlayerID).To(Equal(1)) // Omer linked
-			Expect(matches[0].Blue[1].PlayerID).To(Equal(0)) // Dan ambiguous -> guest
-			Expect(matches[0].Blue[1].IsGuest).To(BeTrue())
-		})
-	})
-
-	Describe("PUT /api/history/{date}/score", func() {
-		It("lets an admin enter a result and rejects non-admins", func() {
-			date := seedMatch(7,
-				[]database.TeamMember{{ID: 1, Name: "Omer"}},
-				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
-
-			nonAdmin := loginAsPlayer("+972501111111")
-			req := makeJSONRequest("PUT", "/api/history/"+date+"/score",
-				map[string]int{"score_blue": 5, "score_white": 3})
-			req.AddCookie(nonAdmin)
-			w := httptest.NewRecorder()
-			testServer.ServeHTTP(w, req)
-			Expect(w.Code).To(Equal(http.StatusForbidden))
-
+		It("404s for a date with no history entry and validates teams", func() {
 			admin := loginAsPlayer("+972509090909")
-			req = makeJSONRequest("PUT", "/api/history/"+date+"/score",
-				map[string]int{"score_blue": 5, "score_white": 3})
-			req.AddCookie(admin)
-			w = httptest.NewRecorder()
-			testServer.ServeHTTP(w, req)
-			Expect(w.Code).To(Equal(http.StatusOK))
-
-			matches, err := database.GetHistory(20, "")
-			Expect(err).NotTo(HaveOccurred())
-			Expect(*matches[0].ScoreBlue).To(Equal(5))
-			Expect(matches[0].Status).To(Equal("played"))
-		})
-
-		It("validates scores and unknown dates", func() {
-			admin := loginAsPlayer("+972509090909")
-			for _, body := range []map[string]int{
-				{"score_blue": -1, "score_white": 0},
-				{"score_blue": 100, "score_white": 0},
-			} {
-				req := makeJSONRequest("PUT", "/api/history/"+pastDate(7)+"/score", body)
-				req.AddCookie(admin)
-				w := httptest.NewRecorder()
-				testServer.ServeHTTP(w, req)
-				Expect(w.Code).To(Equal(http.StatusBadRequest))
-			}
-			req := makeJSONRequest("PUT", "/api/history/"+pastDate(30)+"/score",
-				map[string]int{"score_blue": 1, "score_white": 1})
+			req := makeJSONRequest("PUT", "/api/history/"+pastDate(30)+"/teams",
+				map[string]interface{}{"blue_team": []string{"Omer"}, "white_team": []string{"Dan"}})
 			req.AddCookie(admin)
 			w := httptest.NewRecorder()
 			testServer.ServeHTTP(w, req)
 			Expect(w.Code).To(Equal(http.StatusNotFound))
+
+			date := seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/teams",
+				map[string]interface{}{"blue_team": []string{}, "white_team": []string{"Dan"}})
+			req.AddCookie(admin)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusBadRequest))
+		})
+	})
+
+	Describe("PUT /api/history/{date}/my-goals", func() {
+		It("lets a participant enter, edit and clear only their own goals", func() {
+			date := seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}},
+				intPtr(5), intPtr(3))
+			omer := loginAsPlayer("+972501111111")
+
+			req := makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+				map[string]int{"goals": 3})
+			req.AddCookie(omer)
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+
+			// History shows the goals in Omer's circle data and flags
+			// participation; Dan's stay unentered.
+			req = httptest.NewRequest("GET", "/api/history", nil)
+			req.AddCookie(omer)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			var history []map[string]interface{}
+			decodeResponse(w, &history)
+			Expect(history[0]["is_participant"]).To(BeTrue())
+			Expect(history[0]["my_goals"]).To(BeNumerically("==", 3))
+			blue := history[0]["blue"].([]interface{})
+			Expect(blue[0].(map[string]interface{})["goals"]).To(BeNumerically("==", 3))
+			white := history[0]["white"].([]interface{})
+			Expect(white[0].(map[string]interface{})["goals"]).To(BeNil())
+
+			// Edit, then clear.
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+				map[string]int{"goals": 4})
+			req.AddCookie(omer)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+				map[string]interface{}{"goals": nil})
+			req.AddCookie(omer)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			matches, err := database.GetHistory(20, "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches[0].Blue[0].Goals).To(BeNil())
+		})
+
+		It("accumulates goals into My Stats", func() {
+			for i, goals := range []int{2, 3} {
+				date := seedMatch(7+i*7,
+					[]database.TeamMember{{ID: 1, Name: "Omer"}},
+					[]database.TeamMember{{ID: 2, Name: "Dan"}},
+					intPtr(5), intPtr(3))
+				req := makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+					map[string]int{"goals": goals})
+				req.AddCookie(loginAsPlayer("+972501111111"))
+				w := httptest.NewRecorder()
+				testServer.ServeHTTP(w, req)
+				Expect(w.Code).To(Equal(http.StatusOK))
+			}
+			req := httptest.NewRequest("GET", "/api/stats/me", nil)
+			req.AddCookie(loginAsPlayer("+972501111111"))
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			var stats map[string]interface{}
+			decodeResponse(w, &stats)
+			Expect(stats["played"]).To(BeNumerically("==", 2))
+			Expect(stats["goals"]).To(BeNumerically("==", 5))
+		})
+
+		It("rejects non-participants, guest entries, bad values, signed-out", func() {
+			date := seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
+
+			// Niv did not play.
+			req := makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+				map[string]int{"goals": 1})
+			req.AddCookie(loginAsPlayer("+972503333333")) // Niv
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusForbidden))
+
+			// Out-of-range values from a participant.
+			for _, goals := range []int{-1, 31} {
+				req = makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+					map[string]int{"goals": goals})
+				req.AddCookie(loginAsPlayer("+972501111111"))
+				w = httptest.NewRecorder()
+				testServer.ServeHTTP(w, req)
+				Expect(w.Code).To(Equal(http.StatusBadRequest))
+			}
+
+			// Signed out.
+			req = makeJSONRequest("PUT", "/api/history/"+date+"/my-goals",
+				map[string]int{"goals": 1})
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusUnauthorized))
+
+			// A name-only guest entry cannot receive goals, even from
+			// a signed-in player with the same name: with two Dans,
+			// "Dan" in the teams stays a guest, unlinked.
+			addTestPlayer("Dan", "+972505050505", `[]`)
+			guestDate := seedMatch(14,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{Name: "Dan"}}, nil, nil)
+			matches, err := database.GetHistory(20, "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches[1].White[0].IsGuest).To(BeTrue())
+			Expect(matches[1].White[0].PlayerID).To(Equal(0))
+			req = makeJSONRequest("PUT", "/api/history/"+guestDate+"/my-goals",
+				map[string]int{"goals": 1})
+			req.AddCookie(loginAsPlayer("+972502222222")) // Dan (id 2)
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusForbidden))
+		})
+	})
+
+	Describe("ratings privacy", func() {
+		It("history and stats responses contain no per-player ratings", func() {
+			seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}},
+				intPtr(5), intPtr(3))
+			cookie := loginAsPlayer("+972501111111")
+			for _, path := range []string{"/api/history", "/api/stats/me", "/api/stats/players"} {
+				req := httptest.NewRequest("GET", path, nil)
+				req.AddCookie(cookie)
+				w := httptest.NewRecorder()
+				testServer.ServeHTTP(w, req)
+				Expect(w.Code).To(Equal(http.StatusOK))
+				body := strings.ToLower(w.Body.String())
+				for _, forbidden := range []string{"rating", "skill", "fitness", "tier"} {
+					Expect(body).NotTo(ContainSubstring(forbidden),
+						"%s must not expose %s", path, forbidden)
+				}
+			}
 		})
 	})
 
@@ -192,6 +402,7 @@ var _ = Describe("Match History", func() {
 			Expect(stats["losses"]).To(BeNumerically("==", 0))
 			Expect(stats["scored_matches"]).To(BeNumerically("==", 3))
 			Expect(stats["win_percent"]).To(BeNumerically("~", 66.67, 0.1))
+			Expect(stats["goals"]).To(BeNumerically("==", 0))
 		})
 
 		It("computes the mirror record for the opponent in /api/stats/players", func() {
@@ -282,41 +493,4 @@ var _ = Describe("Match History", func() {
 			Expect(w.Code).To(Equal(http.StatusUnauthorized))
 		})
 	})
-	Describe("POST /api/admin/history (manual past match)", func() {
-		It("lets an admin enter teams+score, rejects non-admins and future dates", func() {
-			body := map[string]interface{}{
-				"match_date":  pastDate(35),
-				"blue_team":   []string{"Omer", "Unknown Guy"},
-				"white_team":  []string{"Dan"},
-				"score_blue":  6,
-				"score_white": 4,
-			}
-			req := makeJSONRequest("POST", "/api/admin/history", body)
-			req.AddCookie(loginAsPlayer("+972501111111")) // Omer, not admin
-			w := httptest.NewRecorder()
-			testServer.ServeHTTP(w, req)
-			Expect(w.Code).To(Equal(http.StatusForbidden))
-
-			req = makeJSONRequest("POST", "/api/admin/history", body)
-			req.AddCookie(loginAsPlayer("+972509090909")) // Admin
-			w = httptest.NewRecorder()
-			testServer.ServeHTTP(w, req)
-			Expect(w.Code).To(Equal(http.StatusCreated))
-
-			matches, err := database.GetHistory(20, "")
-			Expect(err).NotTo(HaveOccurred())
-			Expect(matches).To(HaveLen(1))
-			Expect(matches[0].Blue[0].PlayerID).To(Equal(1))
-			Expect(matches[0].Blue[1].IsGuest).To(BeTrue())
-			Expect(*matches[0].ScoreBlue).To(Equal(6))
-
-			body["match_date"] = pastDate(-7)
-			req = makeJSONRequest("POST", "/api/admin/history", body)
-			req.AddCookie(loginAsPlayer("+972509090909"))
-			w = httptest.NewRecorder()
-			testServer.ServeHTTP(w, req)
-			Expect(w.Code).To(Equal(http.StatusBadRequest))
-		})
-	})
-
 })

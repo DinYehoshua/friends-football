@@ -2,6 +2,7 @@ package server
 
 import (
 	"database/sql"
+	"errors"
 	"log"
 	"net/http"
 	"sort"
@@ -11,23 +12,30 @@ import (
 	"friends-football/internal/database"
 )
 
-// Match History API. Teams saved for a Saturday (POST /api/draft/teams)
-// upsert that Saturday's match; admins enter the result afterwards.
+// Match History API. Teams saved during the week live in the weekly
+// draft; the last saved teams for a Saturday materialize into history
+// automatically on Saturday 19:30 Israel time (see
+// database.MaterializeDueMatches). Any signed-in player may edit a
+// result and enter their own goals; only admins may edit teams.
 // Statistics cover the last 365 days of matches that already happened.
+// Per-player ratings are never stored in or returned from history.
 
 type historyPlayerResponse struct {
 	PlayerID int    `json:"player_id,omitempty"`
 	Name     string `json:"name"`
 	IsGuest  bool   `json:"is_guest,omitempty"`
+	Goals    *int   `json:"goals"` // self-entered; null = not entered
 }
 
 type historyMatchResponse struct {
-	MatchDate  string                  `json:"match_date"`
-	Status     string                  `json:"status"`
-	ScoreBlue  *int                    `json:"score_blue"`
-	ScoreWhite *int                    `json:"score_white"`
-	Blue       []historyPlayerResponse `json:"blue"`
-	White      []historyPlayerResponse `json:"white"`
+	MatchDate     string                  `json:"match_date"`
+	Status        string                  `json:"status"`
+	ScoreBlue     *int                    `json:"score_blue"`
+	ScoreWhite    *int                    `json:"score_white"`
+	Blue          []historyPlayerResponse `json:"blue"`
+	White         []historyPlayerResponse `json:"white"`
+	IsParticipant bool                    `json:"is_participant"` // signed-in player played
+	MyGoals       *int                    `json:"my_goals"`       // own entered goals, if any
 }
 
 // handleGetHistory returns the Saturday feed, newest first.
@@ -35,7 +43,8 @@ type historyMatchResponse struct {
 //	GET /api/history?limit=20&before=YYYY-MM-DD
 //	Requires: session cookie
 func (s *Server) handleGetHistory(w http.ResponseWriter, r *http.Request) {
-	if _, err := getSessionPlayerID(r); err != nil {
+	playerID, err := getSessionPlayerID(r)
+	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Not authenticated")
 		return
 	}
@@ -64,10 +73,20 @@ func (s *Server) handleGetHistory(w http.ResponseWriter, r *http.Request) {
 			White:      []historyPlayerResponse{},
 		}
 		for _, p := range m.Blue {
-			entry.Blue = append(entry.Blue, historyPlayerResponse{PlayerID: p.PlayerID, Name: p.Name, IsGuest: p.IsGuest})
+			entry.Blue = append(entry.Blue, historyPlayerResponse{
+				PlayerID: p.PlayerID, Name: p.Name, IsGuest: p.IsGuest, Goals: p.Goals})
+			if p.PlayerID == playerID {
+				entry.IsParticipant = true
+				entry.MyGoals = p.Goals
+			}
 		}
 		for _, p := range m.White {
-			entry.White = append(entry.White, historyPlayerResponse{PlayerID: p.PlayerID, Name: p.Name, IsGuest: p.IsGuest})
+			entry.White = append(entry.White, historyPlayerResponse{
+				PlayerID: p.PlayerID, Name: p.Name, IsGuest: p.IsGuest, Goals: p.Goals})
+			if p.PlayerID == playerID {
+				entry.IsParticipant = true
+				entry.MyGoals = p.Goals
+			}
 		}
 		resp = append(resp, entry)
 	}
@@ -79,7 +98,8 @@ type setScoreRequest struct {
 	ScoreWhite *int `json:"score_white"`
 }
 
-// handleSetMatchScore records a result. Admin-only (requireAdmin).
+// handleSetMatchScore records a result. Any signed-in player may edit
+// the result of a Saturday in history.
 //
 //	PUT /api/history/{match_date}/score
 //	Body: {"score_blue": 5, "score_white": 3}
@@ -105,7 +125,7 @@ func (s *Server) handleSetMatchScore(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := database.SetMatchScore(matchDate, *req.ScoreBlue, *req.ScoreWhite, playerID); err != nil {
 		if err == sql.ErrNoRows {
-			writeError(w, http.StatusNotFound, "No match saved for that date yet")
+			writeError(w, http.StatusNotFound, "No match in history for that date")
 			return
 		}
 		log.Printf("[History] Error setting score for %s: %v", matchDate, err)
@@ -121,6 +141,101 @@ func (s *Server) handleSetMatchScore(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleEditMatchTeams replaces the split of an existing history entry.
+// Admin-only (requireAdmin). The result and self-entered goals are
+// preserved; there is deliberately no way to add or delete a match here.
+//
+//	PUT /api/history/{match_date}/teams
+//	Body: {"blue_team": ["Omer"], "white_team": ["Dan"],
+//	       "blue_team_ids": [1], "white_team_ids": [2]}
+func (s *Server) handleEditMatchTeams(w http.ResponseWriter, r *http.Request) {
+	playerID, err := getSessionPlayerID(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+	matchDate := r.PathValue("match_date")
+	if _, err := time.Parse("2006-01-02", matchDate); err != nil {
+		writeError(w, http.StatusBadRequest, "match_date must be YYYY-MM-DD")
+		return
+	}
+	var req SaveTeamsRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if len(req.BlueTeam) == 0 || len(req.WhiteTeam) == 0 {
+		writeError(w, http.StatusBadRequest, "Both teams need at least one player")
+		return
+	}
+	exists, err := database.MatchExists(matchDate)
+	if err != nil {
+		log.Printf("[History] Error checking match %s: %v", matchDate, err)
+		writeError(w, http.StatusInternalServerError, "Failed to edit teams")
+		return
+	}
+	if !exists {
+		writeError(w, http.StatusNotFound, "No match in history for that date")
+		return
+	}
+	if err := database.SaveMatchTeams(matchDate,
+		teamMembers(req.BlueTeam, req.BlueTeamIDs),
+		teamMembers(req.WhiteTeam, req.WhiteTeamIDs), playerID); err != nil {
+		log.Printf("[History] Error editing teams for %s: %v", matchDate, err)
+		writeError(w, http.StatusInternalServerError, "Failed to edit teams")
+		return
+	}
+	log.Printf("[History] %s edited teams for %s (%d blue, %d white)",
+		getPlayerName(playerID), matchDate, len(req.BlueTeam), len(req.WhiteTeam))
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true, "match_date": matchDate,
+	})
+}
+
+type setMyGoalsRequest struct {
+	Goals *int `json:"goals"` // null clears the entry
+}
+
+// handleSetMyGoals sets the signed-in player's own goals for a Saturday
+// they played in. Guests have no account and cannot enter goals, and
+// nobody can enter goals for someone else.
+//
+//	PUT /api/history/{match_date}/my-goals
+//	Body: {"goals": 3}  ({"goals": null} clears)
+func (s *Server) handleSetMyGoals(w http.ResponseWriter, r *http.Request) {
+	playerID, err := getSessionPlayerID(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+	matchDate := r.PathValue("match_date")
+	if _, err := time.Parse("2006-01-02", matchDate); err != nil {
+		writeError(w, http.StatusBadRequest, "match_date must be YYYY-MM-DD")
+		return
+	}
+	var req setMyGoalsRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if req.Goals != nil && (*req.Goals < 0 || *req.Goals > 30) {
+		writeError(w, http.StatusBadRequest, "Goals must be between 0 and 30")
+		return
+	}
+	if err := database.SetMyGoals(matchDate, playerID, req.Goals); err != nil {
+		if errors.Is(err, database.ErrNotParticipant) {
+			writeError(w, http.StatusForbidden, "You did not play in that match")
+			return
+		}
+		log.Printf("[History] Error setting goals for %s: %v", matchDate, err)
+		writeError(w, http.StatusInternalServerError, "Failed to save goals")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"success": true, "match_date": matchDate, "goals": req.Goals,
+	})
+}
+
 type statsResponse struct {
 	PlayerID   int     `json:"player_id"`
 	Name       string  `json:"name"`
@@ -130,13 +245,14 @@ type statsResponse struct {
 	Losses     int     `json:"losses"`
 	Scored     int     `json:"scored_matches"` // appearances with a result
 	WinPercent float64 `json:"win_percent"`
+	Goals      int     `json:"goals"` // self-entered goals, last 365 days
 }
 
 func toStatsResponse(s *database.PlayerStats) statsResponse {
 	return statsResponse{
 		PlayerID: s.PlayerID, Name: s.Name, Played: s.Played,
 		Wins: s.Wins, Draws: s.Draws, Losses: s.Losses,
-		Scored: s.Scored, WinPercent: s.WinPercent,
+		Scored: s.Scored, WinPercent: s.WinPercent, Goals: s.Goals,
 	}
 }
 
@@ -188,70 +304,4 @@ func (s *Server) handleGetAllStats(w http.ResponseWriter, r *http.Request) {
 		return resp[i].Name < resp[j].Name
 	})
 	writeJSON(w, http.StatusOK, resp)
-}
-
-type createPastMatchRequest struct {
-	MatchDate  string   `json:"match_date"`
-	BlueTeam   []string `json:"blue_team"`
-	WhiteTeam  []string `json:"white_team"`
-	ScoreBlue  *int     `json:"score_blue"`
-	ScoreWhite *int     `json:"score_white"`
-}
-
-// handleCreatePastMatch lets an admin enter a past Saturday manually
-// (teams by name + optional result), e.g. matches from before history
-// existed. Names link only on a unique player match, else guest names.
-// Re-entering the same date replaces the lineup (and score if given).
-//
-//	POST /api/admin/history (admin only)
-//	Body: {"match_date":"2026-11-28","blue_team":["Omer"],"white_team":["Dan"],"score_blue":4,"score_white":2}
-func (s *Server) handleCreatePastMatch(w http.ResponseWriter, r *http.Request) {
-	playerID, err := getSessionPlayerID(r)
-	if err != nil {
-		writeError(w, http.StatusUnauthorized, "Not authenticated")
-		return
-	}
-	var req createPastMatchRequest
-	if err := decodeJSON(r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, "Invalid request body")
-		return
-	}
-	if _, err := time.Parse("2006-01-02", req.MatchDate); err != nil {
-		writeError(w, http.StatusBadRequest, "match_date must be YYYY-MM-DD")
-		return
-	}
-	if req.MatchDate > database.TodayIsrael() {
-		writeError(w, http.StatusBadRequest, "match_date cannot be in the future")
-		return
-	}
-	if len(req.BlueTeam) == 0 || len(req.WhiteTeam) == 0 {
-		writeError(w, http.StatusBadRequest, "Both teams need at least one player")
-		return
-	}
-	if (req.ScoreBlue == nil) != (req.ScoreWhite == nil) {
-		writeError(w, http.StatusBadRequest, "Enter both scores or neither")
-		return
-	}
-	if req.ScoreBlue != nil && (*req.ScoreBlue < 0 || *req.ScoreBlue > 99 || *req.ScoreWhite < 0 || *req.ScoreWhite > 99) {
-		writeError(w, http.StatusBadRequest, "Scores must be between 0 and 99")
-		return
-	}
-	if err := database.SaveMatchTeams(req.MatchDate,
-		teamMembers(req.BlueTeam, nil), teamMembers(req.WhiteTeam, nil), playerID); err != nil {
-		log.Printf("[History] Error creating past match %s: %v", req.MatchDate, err)
-		writeError(w, http.StatusInternalServerError, "Failed to save match")
-		return
-	}
-	if req.ScoreBlue != nil {
-		if err := database.SetMatchScore(req.MatchDate, *req.ScoreBlue, *req.ScoreWhite, playerID); err != nil {
-			log.Printf("[History] Error setting past match score %s: %v", req.MatchDate, err)
-			writeError(w, http.StatusInternalServerError, "Match saved, but failed to save score")
-			return
-		}
-	}
-	log.Printf("[History] %s entered past match %s (%d blue, %d white)",
-		getPlayerName(playerID), req.MatchDate, len(req.BlueTeam), len(req.WhiteTeam))
-	writeJSON(w, http.StatusCreated, map[string]interface{}{
-		"success": true, "match_date": req.MatchDate,
-	})
 }
