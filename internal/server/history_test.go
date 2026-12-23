@@ -435,7 +435,7 @@ var _ = Describe("Match History", func() {
 				[]database.TeamMember{{ID: 1, Name: "Omer"}},
 				[]database.TeamMember{{ID: 2, Name: "Dan"}},
 				intPtr(5), intPtr(3))
-			cookie := loginAsPlayer("+972501111111")
+			cookie := loginAsPlayer("+972509090909") // admin: /api/stats/players is admin-only
 			for _, path := range []string{"/api/history", "/api/stats/me", "/api/stats/players"} {
 				req := httptest.NewRequest("GET", path, nil)
 				req.AddCookie(cookie)
@@ -496,9 +496,16 @@ var _ = Describe("Match History", func() {
 		})
 
 		It("computes the mirror record for the opponent in /api/stats/players", func() {
+			// All-players attendance is admin-only.
 			req := httptest.NewRequest("GET", "/api/stats/players", nil)
-			req.AddCookie(loginAsPlayer("+972501111111"))
+			req.AddCookie(loginAsPlayer("+972501111111")) // Omer, not admin
 			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusForbidden))
+
+			req = httptest.NewRequest("GET", "/api/stats/players", nil)
+			req.AddCookie(loginAsPlayer("+972509090909")) // Admin
+			w = httptest.NewRecorder()
 			testServer.ServeHTTP(w, req)
 			Expect(w.Code).To(Equal(http.StatusOK))
 			var all []map[string]interface{}
@@ -547,6 +554,22 @@ var _ = Describe("Match History", func() {
 				}
 			}
 			Expect(adminIdx).To(BeNumerically("<", yossiIdx))
+
+			// Non-admins get the same attendance-first order, but the
+			// counts themselves are omitted from the response.
+			req = httptest.NewRequest("GET", "/api/players", nil)
+			req.AddCookie(loginAsPlayer("+972501111111")) // Omer, not admin
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+			var regular []map[string]interface{}
+			decodeResponse(w, &regular)
+			Expect(regular).To(HaveLen(len(players)))
+			for i, p := range regular {
+				Expect(p["name"]).To(Equal(players[i]["name"]))
+				_, leaked := p["attendance"]
+				Expect(leaked).To(BeFalse(), "attendance must be omitted for non-admins")
+			}
 		})
 	})
 

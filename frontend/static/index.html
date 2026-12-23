@@ -14,7 +14,7 @@
             theme: {
                 extend: {
                     colors: {
-                        'pitch': '#000000',
+                        'pitch': '#06281a',
                         'border': '#2C2C2E',
                         'accent': '#30D158',
                         'accent-blue': '#0A84FF',
@@ -196,7 +196,9 @@
         }
         /* Roster container - charcoal depth */
         .roster-container {
-            background: #0D0D0D;
+            background: rgba(4, 30, 19, 0.55);
+            border: 1px solid rgba(255,255,255,0.10);
+            backdrop-filter: blur(10px);
             border-radius: 12px;
             overflow: hidden;
         }
@@ -363,8 +365,8 @@
             grid-template-columns: 1fr 140px 130px;
             padding: 14px 16px;
             gap: 12px;
-            background: #0D0D0D;
-            border-bottom: 1px solid #1C1C1E;
+            background: rgba(4, 30, 19, 0.72);
+            border-bottom: 1px solid rgba(255,255,255,0.10);
             position: sticky;
             top: 0;
             z-index: 10;
@@ -381,8 +383,8 @@
             grid-template-columns: 1fr 140px 130px;
             padding: 14px 16px;
             gap: 12px;
-            background: #0D0D0D;
-            border-bottom: 1px solid #1C1C1E;
+            background: rgba(4, 30, 19, 0.72);
+            border-bottom: 1px solid rgba(255,255,255,0.10);
         }
         .roster-header span {
             font-size: 11px;
@@ -989,9 +991,9 @@
         /* ===== Pitch theme + bottom navigation (approved design) ===== */
         body {
             background:
-                radial-gradient(ellipse 90% 55% at 50% -5%, rgba(48, 209, 88, 0.20), transparent 60%),
-                repeating-linear-gradient(90deg, rgba(255,255,255,0.022) 0 72px, transparent 72px 144px),
-                linear-gradient(180deg, #0a3d24 0%, #06281a 45%, #04170f 100%);
+                radial-gradient(ellipse 90% 55% at 50% -5%, rgba(48, 209, 88, 0.34), transparent 62%),
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 72px, transparent 72px 144px),
+                linear-gradient(180deg, #0e5a34 0%, #083d24 45%, #052e1b 100%);
             background-attachment: fixed;
         }
         .pitch-lines {
@@ -1004,7 +1006,7 @@
             right: -90px;
             width: 280px;
             height: 280px;
-            border: 2px solid rgba(255,255,255,0.07);
+            border: 2px solid rgba(255,255,255,0.16);
             border-radius: 50%;
             pointer-events: none;
         }
@@ -1060,6 +1062,57 @@
             .mobile-sticky-footer {
                 bottom: calc(58px + env(safe-area-inset-bottom));
             }
+        }
+
+        /* ===== My Stats tiles ===== */
+        .stat-tiles {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        .stat-tile {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.10);
+            border-radius: 14px;
+            padding: 10px 4px 8px;
+            text-align: center;
+        }
+        .stat-tile .stat-label {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: #9DB8A8;
+            white-space: nowrap;
+        }
+        .stat-tile .stat-value {
+            display: block;
+            font-size: 26px;
+            font-weight: 800;
+            line-height: 1.2;
+            color: #FFFFFF;
+            white-space: nowrap;
+        }
+        .stat-tile.stat-win .stat-value { color: #30D158; }
+        .stat-tile.stat-draw .stat-value { color: #FFD60A; }
+        .stat-tile.stat-loss .stat-value { color: #FF6961; }
+        /* Load More: obviously enabled on touch, not hover-only */
+        .load-more-btn {
+            border: 1px solid rgba(48, 209, 88, 0.65);
+            background: rgba(48, 209, 88, 0.14);
+            color: #30D158;
+            font-weight: 600;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .load-more-btn:active:not(:disabled) {
+            background: rgba(48, 209, 88, 0.30);
+        }
+        .load-more-btn:disabled {
+            border-color: rgba(255,255,255,0.10);
+            background: transparent;
+            color: #48484A;
+            font-weight: 400;
         }
 
         /* ===== Match History cards ===== */
@@ -1332,16 +1385,16 @@
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-xl font-semibold mb-1">Player Ratings</h2>
-                    <p id="rate-subtitle" class="text-text-secondary text-sm">Ratings are anonymous. Update anytime.</p>
+                    <p id="rate-subtitle" class="text-text-secondary text-sm">Ratings are anonymous.</p>
                 </div>
                 <button class="add-player-btn hidden flex-shrink-0 border border-border rounded-lg px-3 py-2 text-sm text-text-secondary hover:border-accent hover:text-accent transition-colors" onclick="openAddPlayerModal()">+ Add Player</button>
             </div>
 
             <!-- My Stats (last 365 days, from Match History) -->
-            <div id="my-stats" class="mx-4 mb-3 rounded-xl border border-border bg-white/5 px-4 py-3 hidden">
+            <div id="my-stats" class="mx-4 mb-3 rounded-2xl border border-white/10 px-4 py-3 hidden" style="background: linear-gradient(180deg, rgba(10,61,36,0.55), rgba(4,30,19,0.75)); box-shadow: 0 10px 30px rgba(0,0,0,0.35);">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-semibold">My Stats</span>
-                    <span class="text-xs text-text-secondary">last year</span>
+                    <span class="text-xs text-text-secondary">Last 365 days</span>
                 </div>
                 <div id="my-stats-body" class="mt-2 text-sm text-text-secondary">Loading…</div>
             </div>
@@ -1365,7 +1418,8 @@
                     <button
                         id="load-more-btn"
                         onclick="loadMorePlayers()"
-                        class="flex-1 border border-border rounded-lg py-2 text-text-secondary hover:border-accent hover:text-accent transition-colors text-sm"
+                        type="button"
+                        class="load-more-btn flex-1 rounded-lg py-2 transition-colors text-sm"
                     >
                         Load More
                     </button>
@@ -1805,7 +1859,7 @@
 
         function setUserGreeting(name) {
             // Update subtitle with personalized greeting
-            document.getElementById('rate-subtitle').textContent = `Hi ${name}, ratings are anonymous. Update anytime.`;
+            document.getElementById('rate-subtitle').textContent = `Hi ${name}, ratings are anonymous.`;
         }
 
         // Teams state
@@ -2202,14 +2256,22 @@
                 const st = await res.json();
                 card.classList.remove('hidden');
                 if (st.played === 0) {
-                    body.textContent = 'No matches in the last year yet — your record will build up from Match History.';
+                    body.textContent = 'No matches in the last 365 days yet — your record will build up from Match History.';
                     return;
                 }
-                const winPct = st.scored_matches > 0 ? ` · Win ${Math.round(st.win_percent)}%` : '';
+                const winPct = st.scored_matches > 0 ? `${Math.round(st.win_percent)}%` : '—';
                 const basedOn = st.scored_matches > 0 && st.scored_matches < st.played
-                    ? ` <span class="text-xs">(W-D-L from ${st.scored_matches} matches with scores)</span>` : '';
-                body.innerHTML = `Played <strong class="text-text-primary">${st.played}</strong> · ` +
-                    `W ${st.wins} – D ${st.draws} – L ${st.losses}${winPct} · ⚽ Goals ${st.goals || 0}${basedOn}`;
+                    ? `<div class="text-xs mt-2">Wins, draws and losses from ${st.scored_matches} matches with scores</div>` : '';
+                const tile = (label, value, cls = '') =>
+                    `<div class="stat-tile ${cls}"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div>`;
+                body.innerHTML = `<div class="stat-tiles">` +
+                    tile('Played', st.played) +
+                    tile('Wins', st.wins, 'stat-win') +
+                    tile('Draws', st.draws, 'stat-draw') +
+                    tile('Losses', st.losses, 'stat-loss') +
+                    tile('⚽ Goals', st.goals || 0) +
+                    tile('Win %', winPct) +
+                    `</div>${basedOn}`;
             } catch (err) {
                 // Stats are decorative on this screen; keep the card hidden.
             }
@@ -2604,7 +2666,7 @@
                     <div class="roster-row ${stateClass}" data-player-id="${p.id}">
                         <!-- Player name (no tier badge) -->
                         <div class="min-w-0">
-                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary border border-border rounded px-1">Guest</span>' : ''}${p.attendance ? ` <span class="text-xs text-text-secondary">· ${p.attendance} games</span>` : ''}</span>
+                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary border border-border rounded px-1">Guest</span>' : ''}${isAdmin && p.attendance ? ` <span class="text-xs text-text-secondary">· ${p.attendance} games</span>` : ''}</span>
                         </div>
 
                         <!-- Fitness dropdown (center) -->
@@ -2644,11 +2706,9 @@
             if (visibleCount < allPlayers.length) {
                 loadMoreBtn.disabled = false;
                 loadMoreBtn.textContent = 'Load More';
-                loadMoreBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
             } else {
                 loadMoreBtn.disabled = true;
                 loadMoreBtn.textContent = 'No more players';
-                loadMoreBtn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
             }
 
             updateSaveButtonState();
@@ -2763,12 +2823,21 @@
             }
         }
 
+        let isLoadingMore = false;
         async function loadMorePlayers() {
-            // Save current ratings first
-            await saveRatings();
-
-            // Then render more players
-            renderPlayers();
+            if (isLoadingMore) return;
+            isLoadingMore = true;
+            const btn = document.getElementById('load-more-btn');
+            btn.disabled = true;
+            try {
+                // Save current ratings first, then show the next batch.
+                // A single tap always loads; it is never spent on
+                // hover/focus (the enabled state is styled for touch).
+                await saveRatings();
+                renderPlayers();
+            } finally {
+                isLoadingMore = false;
+            }
         }
 
         async function saveRatingsManually() {
@@ -3091,13 +3160,9 @@
             const container = document.getElementById('player-selection-list');
             const searchQuery = (document.getElementById('player-search-input')?.value || '').trim().toLowerCase();
 
-            // Sort by attendance (last year) descending, tier as tie-break
-            // allPlayers now includes the current user from API
-            let sortedPlayers = [...allPlayers].sort((a, b) => {
-                if ((b.attendance || 0) !== (a.attendance || 0)) return (b.attendance || 0) - (a.attendance || 0);
-                if (a.tier !== b.tier) return a.tier - b.tier;
-                return a.name.localeCompare(b.name);
-            });
+            // /api/players already returns attendance-first order
+            // (counts themselves are admin-only), so keep server order.
+            let sortedPlayers = [...allPlayers];
 
             // Filter by search query
             if (searchQuery) {

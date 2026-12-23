@@ -265,5 +265,203 @@ var _ = Describe("Match History cutoff, direct save, and seed", func() {
 		matches, err := database.GetHistoryAt(20, "", israelTime(2026, 12, 23, 12, 0))
 		Expect(err).NotTo(HaveOccurred())
 		Expect(matches).To(BeEmpty())
+		// Migration 4 creates nothing either.
+		var count, applied int
+		Expect(database.DB.QueryRow(`SELECT COUNT(*) FROM matches`).Scan(&count)).To(Succeed())
+		Expect(count).To(Equal(0))
+		Expect(database.DB.QueryRow(
+			`SELECT COUNT(*) FROM schema_migrations WHERE version = 4`).Scan(&applied)).To(Succeed())
+		Expect(applied).To(Equal(1))
+	})
+
+	It("fills seed scores on Saturdays already backfilled without a result", func() {
+		database.Close()
+		dbPath := filepath.Join(GinkgoT().TempDir(), "seed-overlap.db")
+		raw, err := sql.Open("sqlite3", dbPath)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = raw.Exec(`
+			CREATE TABLE players (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL,
+				phone TEXT UNIQUE,
+				email TEXT UNIQUE,
+				nickname_aliases TEXT,
+				base_skill_rating REAL DEFAULT 5.0,
+				base_fitness_rating REAL DEFAULT 3.0,
+				is_admin INTEGER DEFAULT 0,
+				tier INTEGER DEFAULT 3,
+				is_guest INTEGER DEFAULT 0
+			);
+			CREATE TABLE weekly_drafts (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				match_date DATE UNIQUE NOT NULL,
+				player_ids TEXT,
+				guest_names TEXT,
+				status TEXT DEFAULT 'draft',
+				blue_team TEXT,
+				white_team TEXT,
+				score_blue INTEGER,
+				score_white INTEGER,
+				created_by INTEGER REFERENCES players(id),
+				updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+			);
+			INSERT INTO players (name, phone) VALUES
+				('Din', '+972500000001'), ('Omri', '+972500000002'), ('Moti', '+972500000003');
+			INSERT INTO weekly_drafts (match_date, blue_team, white_team, score_blue, score_white) VALUES
+				('2026-12-19', '["Moti", "Custom Blue"]', '["Din", "Custom White"]', NULL, NULL),
+				('2026-12-12', '["Moti"]', '["Din"]', 3, 4),
+				('2026-11-28', '["Moti"]', '["Din"]', 5, NULL);
+		`)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(raw.Close()).To(Succeed())
+
+		Expect(database.Init(dbPath)).To(Succeed())
+		matches, err := database.GetHistoryAt(20, "", israelTime(2026, 12, 23, 12, 0))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(matches).To(HaveLen(6)) // 3 backfilled + 3 seeded, no duplicates
+		byDate := map[string]database.Match{}
+		for _, m := range matches {
+			byDate[m.MatchDate] = m
+		}
+
+		// Backfilled without a result: recorded score filled, teams kept.
+		dec19 := byDate["2026-12-19"]
+		Expect(dec19.Status).To(Equal("played"))
+		Expect(*dec19.ScoreWhite).To(Equal(10))
+		Expect(*dec19.ScoreBlue).To(Equal(9))
+		Expect(dec19.Blue[1].Name).To(Equal("Custom Blue"))
+		Expect(dec19.White[1].Name).To(Equal("Custom White"))
+
+		// Manual score in the draft is never overwritten by the seed.
+		dec12 := byDate["2026-12-12"]
+		Expect(dec12.Status).To(Equal("played"))
+		Expect(*dec12.ScoreBlue).To(Equal(3))
+		Expect(*dec12.ScoreWhite).To(Equal(4))
+
+		// A partial draft score is dropped by the backfill (both NULL),
+		// so the recorded seed score fills it.
+		nov28 := byDate["2026-11-28"]
+		Expect(nov28.Status).To(Equal("played"))
+		Expect(*nov28.ScoreBlue).To(Equal(10))
+		Expect(*nov28.ScoreWhite).To(Equal(12))
+
+		// Seeded-only dates still created with their recorded scores.
+		Expect(*byDate["2026-11-14"].ScoreBlue).To(Equal(11))
+		Expect(*byDate["2026-11-14"].ScoreWhite).To(Equal(7))
+	})
+
+	It("migration 4 fills production-like v3 rows and is idempotent", func() {
+		database.Close()
+		dbPath := filepath.Join(GinkgoT().TempDir(), "prod-v3.db")
+		raw, err := sql.Open("sqlite3", dbPath)
+		Expect(err).NotTo(HaveOccurred())
+		_, err = raw.Exec(`
+			CREATE TABLE players (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				name TEXT NOT NULL,
+				phone TEXT UNIQUE,
+				email TEXT UNIQUE,
+				nickname_aliases TEXT,
+				base_skill_rating REAL DEFAULT 5.0,
+				base_fitness_rating REAL DEFAULT 3.0,
+				is_admin INTEGER DEFAULT 0,
+				tier INTEGER DEFAULT 3,
+				is_guest INTEGER DEFAULT 0
+			);
+			CREATE TABLE matches (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				match_date TEXT UNIQUE NOT NULL,
+				score_blue INTEGER,
+				score_white INTEGER,
+				status TEXT NOT NULL DEFAULT 'draft',
+				created_by INTEGER REFERENCES players(id),
+				score_updated_by INTEGER REFERENCES players(id),
+				score_updated_at TIMESTAMP,
+				created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+			);
+			CREATE TABLE match_players (
+				id INTEGER PRIMARY KEY AUTOINCREMENT,
+				match_id INTEGER NOT NULL REFERENCES matches(id),
+				player_id INTEGER REFERENCES players(id),
+				guest_name TEXT,
+				team TEXT NOT NULL CHECK (team IN ('blue','white')),
+				goals INTEGER,
+				assists INTEGER,
+				UNIQUE(match_id, player_id)
+			);
+			CREATE TABLE schema_migrations (
+				version INTEGER PRIMARY KEY,
+				name TEXT NOT NULL,
+				applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+			);
+			INSERT INTO players (name, phone) VALUES
+				('Din', '+972500000001'), ('Omri', '+972500000002'), ('Moti', '+972500000003');
+			INSERT INTO schema_migrations (version, name) VALUES
+				(1, 'players'), (2, 'backfill'), (3, 'seed');
+			INSERT INTO matches (id, match_date, score_blue, score_white, status) VALUES
+				(1, '2026-12-19', NULL, NULL, 'draft'),
+				(2, '2026-12-12', NULL, NULL, 'draft'),
+				(3, '2026-11-28', NULL, NULL, 'draft'),
+				(4, '2026-11-14', 1, 2, 'played'),
+				(5, '2026-10-31', 10, NULL, 'draft'),
+				(6, '2026-10-03', NULL, NULL, 'draft');
+			INSERT INTO match_players (match_id, guest_name, team, goals) VALUES
+				(1, 'Friend Yoav', 'white', 2);
+		`)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(raw.Close()).To(Succeed())
+
+		check := func() {
+			type row struct {
+				blue, white sql.NullInt64
+				status      string
+			}
+			rows := map[string]row{}
+			r, err := database.DB.Query(
+				`SELECT match_date, score_blue, score_white, status FROM matches`)
+			Expect(err).NotTo(HaveOccurred())
+			defer r.Close()
+			for r.Next() {
+				var date string
+				var v row
+				Expect(r.Scan(&date, &v.blue, &v.white, &v.status)).To(Succeed())
+				rows[date] = v
+			}
+			Expect(r.Err()).NotTo(HaveOccurred())
+			Expect(rows).To(HaveLen(6)) // nothing created or deleted
+			Expect(rows["2026-12-19"].blue.Int64).To(Equal(int64(9)))
+			Expect(rows["2026-12-19"].white.Int64).To(Equal(int64(10)))
+			Expect(rows["2026-12-19"].status).To(Equal("played"))
+			Expect(rows["2026-12-12"].blue.Int64).To(Equal(int64(7)))
+			Expect(rows["2026-12-12"].white.Int64).To(Equal(int64(9)))
+			Expect(rows["2026-12-12"].status).To(Equal("played"))
+			Expect(rows["2026-11-28"].blue.Int64).To(Equal(int64(10)))
+			Expect(rows["2026-11-28"].white.Int64).To(Equal(int64(12)))
+			Expect(rows["2026-11-28"].status).To(Equal("played"))
+			// Manual and partial scores, and non-seed dates, untouched.
+			Expect(rows["2026-11-14"].blue.Int64).To(Equal(int64(1)))
+			Expect(rows["2026-11-14"].white.Int64).To(Equal(int64(2)))
+			Expect(rows["2026-10-31"].blue.Int64).To(Equal(int64(10)))
+			Expect(rows["2026-10-31"].white.Valid).To(BeFalse())
+			Expect(rows["2026-10-31"].status).To(Equal("draft"))
+			Expect(rows["2026-10-03"].blue.Valid).To(BeFalse())
+			Expect(rows["2026-10-03"].status).To(Equal("draft"))
+			// Participants/goals preserved.
+			var goals int
+			Expect(database.DB.QueryRow(
+				`SELECT goals FROM match_players WHERE match_id = 1`).Scan(&goals)).To(Succeed())
+			Expect(goals).To(Equal(2))
+			var applied int
+			Expect(database.DB.QueryRow(
+				`SELECT COUNT(*) FROM schema_migrations WHERE version = 4`).Scan(&applied)).To(Succeed())
+			Expect(applied).To(Equal(1))
+		}
+
+		Expect(database.Init(dbPath)).To(Succeed())
+		check()
+		// Next deploy: idempotent, no change.
+		database.Close()
+		Expect(database.Init(dbPath)).To(Succeed())
+		check()
 	})
 })

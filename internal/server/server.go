@@ -185,7 +185,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("PUT /api/history/{match_date}/teams", s.requireAdmin(s.handleEditMatchTeams))
 	s.mux.HandleFunc("PUT /api/history/{match_date}/my-goals", s.handleSetMyGoals)
 	s.mux.HandleFunc("GET /api/stats/me", s.handleGetMyStats)
-	s.mux.HandleFunc("GET /api/stats/players", s.handleGetAllStats)
+	// All-players stats expose everyone's attendance counts: admin-only.
+	// A player's own record stays available via /api/stats/me.
+	s.mux.HandleFunc("GET /api/stats/players", s.requireAdmin(s.handleGetAllStats))
 
 	// Admin-only endpoints
 	s.mux.HandleFunc("POST /api/admin/players", s.requireAdmin(s.handleCreatePlayer))
@@ -240,8 +242,16 @@ func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// requireAdmin wraps a handler to enforce admin-only access, checking
-// is_admin in the database on every request.
+// isAdminPlayer reports whether the player is an admin, checking
+// is_admin in the database on every call.
+func isAdminPlayer(playerID int) (bool, error) {
+	var isAdmin bool
+	query := fmt.Sprintf(`SELECT is_admin FROM players WHERE id = %s`, database.Placeholder(1))
+	err := database.DB.QueryRow(query, playerID).Scan(&isAdmin)
+	return isAdmin, err
+}
+
+// requireAdmin wraps a handler to enforce admin-only access.
 func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		playerID, err := getSessionPlayerID(r)
@@ -250,9 +260,8 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		var isAdmin bool
-		query := fmt.Sprintf(`SELECT is_admin FROM players WHERE id = %s`, database.Placeholder(1))
-		if err := database.DB.QueryRow(query, playerID).Scan(&isAdmin); err != nil {
+		isAdmin, err := isAdminPlayer(playerID)
+		if err != nil {
 			writeError(w, http.StatusUnauthorized, "Player not found")
 			return
 		}

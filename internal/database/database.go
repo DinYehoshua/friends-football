@@ -319,6 +319,7 @@ var migrations = []schemaMigration{
 	{version: 1, name: "players.phone nullable + players.is_guest", apply: migratePlayersGuest},
 	{version: 2, name: "matches + match_players with weekly_drafts backfill", apply: migrateMatchHistory},
 	{version: 3, name: "seed six recorded past Saturdays", apply: seedPastMatches},
+	{version: 4, name: "fill recorded scores for seeded Saturdays backfilled without results", apply: reconcileSeededScores},
 }
 
 // runVersionedMigrations applies pending migrations in order, each in its
