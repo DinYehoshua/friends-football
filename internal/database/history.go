@@ -860,6 +860,19 @@ func SetMatchScoreAt(matchDate string, scoreBlue, scoreWhite, updatedBy int, now
 	return err
 }
 
+// historyPlayersQuery loads participants for a set of matches. The
+// guest flag uses CASE, not COALESCE(p.is_guest, 0): players.is_guest
+// is BOOLEAN on Postgres and INTEGER on SQLite, and Postgres rejects
+// COALESCE(boolean, integer) — that broke the production History
+// screen while SQLite tests stayed green. CASE WHEN works on both
+// (NULL from the LEFT JOIN falls to ELSE 0).
+func historyPlayersQuery(placeholders string) string {
+	return fmt.Sprintf(`SELECT mp.match_id, mp.player_id, COALESCE(p.name, mp.guest_name, ''),
+			CASE WHEN p.is_guest THEN 1 ELSE 0 END, mp.team, mp.goals, mp.assists
+		FROM match_players mp LEFT JOIN players p ON p.id = mp.player_id
+		WHERE mp.match_id IN (%s) ORDER BY mp.id`, placeholders)
+}
+
 // GetHistory returns due matches newest first, optionally only those
 // before the given date (YYYY-MM-DD, exclusive) for pagination. A match
 // saved for the upcoming Saturday stays hidden until its 19:30 cutoff.
@@ -923,10 +936,7 @@ func GetHistoryAt(limit int, before string, now time.Time) ([]Match, error) {
 		ids[i] = m.ID
 	}
 	placeholders, inArgs := BuildInClause(ids)
-	pq := fmt.Sprintf(`SELECT mp.match_id, mp.player_id, COALESCE(p.name, mp.guest_name, ''),
-			COALESCE(p.is_guest, 0), mp.team, mp.goals, mp.assists
-		FROM match_players mp LEFT JOIN players p ON p.id = mp.player_id
-		WHERE mp.match_id IN (%s) ORDER BY mp.id`, placeholders)
+	pq := historyPlayersQuery(placeholders)
 	prows, err := DB.Query(pq, inArgs...)
 	if err != nil {
 		return nil, err

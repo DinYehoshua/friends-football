@@ -268,7 +268,7 @@ func toStatsResponse(s *database.PlayerStats) statsResponse {
 	}
 }
 
-// handleGetMyStats returns the signed-in player's last-year record.
+// handleGetMyStats returns the signed-in player's last-365-days record.
 //
 //	GET /api/stats/me
 func (s *Server) handleGetMyStats(w http.ResponseWriter, r *http.Request) {
@@ -290,8 +290,9 @@ func (s *Server) handleGetMyStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, toStatsResponse(me))
 }
 
-// handleGetAllStats returns every player's last-year record, most
-// appearances first.
+// handleGetAllStats returns every player's last-365-days record, most
+// appearances first. Admin-only (route wrapped in requireAdmin):
+// attendance counts are not shown to regular players.
 //
 //	GET /api/stats/players
 func (s *Server) handleGetAllStats(w http.ResponseWriter, r *http.Request) {
