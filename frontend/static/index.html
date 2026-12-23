@@ -343,7 +343,9 @@
             -webkit-overflow-scrolling: touch;
             scrollbar-width: none; /* Firefox */
             -ms-overflow-style: none; /* IE/Edge */
-            overscroll-behavior: contain;
+            /* No overscroll containment: at the top of the list the scroll
+               must chain to the page so the header/Add Player stay reachable */
+            overscroll-behavior-y: auto;
         }
         #view-rate .roster-container::-webkit-scrollbar {
             display: none; /* Chrome/Safari */
@@ -960,7 +962,7 @@
             }
             /* Rate view - adjust for taller mobile nav */
             #view-rate {
-                height: calc(100vh - 100px) !important;
+                height: calc(100dvh - 100px) !important;
             }
             /* Manual selection view - adjust for taller mobile nav */
             #view-manual-selection {
@@ -1065,7 +1067,7 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100vh - 56px); overflow: hidden;">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 56px); overflow: hidden;">
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-xl font-semibold mb-1">Player Ratings</h2>
@@ -1097,19 +1099,19 @@
                 </div>
             </div>
 
-            <div id="ratings-controls" class="flex-shrink-0 mobile-sticky-footer p-4 hidden">
+            <div id="ratings-controls" class="flex-shrink-0 mobile-sticky-footer px-4 py-2.5 hidden">
                 <div class="flex gap-3">
                     <button
                         id="load-more-btn"
                         onclick="loadMorePlayers()"
-                        class="flex-1 border border-border rounded-lg py-3 text-text-secondary hover:border-accent hover:text-accent transition-colors text-sm"
+                        class="flex-1 border border-border rounded-lg py-2 text-text-secondary hover:border-accent hover:text-accent transition-colors text-sm"
                     >
                         Load More
                     </button>
                     <button
                         id="save-btn"
                         onclick="saveRatingsManually()"
-                        class="flex-1 font-semibold py-3 rounded-lg transition-all text-sm save-btn-inactive"
+                        class="flex-1 font-semibold py-2 rounded-lg transition-all text-sm save-btn-inactive"
                     >
                         Save Ratings
                     </button>
@@ -1121,6 +1123,35 @@
         <div id="view-history" class="view hidden p-4 max-w-2xl mx-auto safe-bottom">
             <h2 class="text-xl font-semibold mb-1">Match History</h2>
             <p class="text-text-secondary text-sm mb-4">Saturday after Saturday — Blues vs Whites.</p>
+            <!-- Admin: enter a past match manually -->
+            <div id="past-match-box" class="hidden mb-4 rounded-2xl border border-border bg-white/5 p-4">
+                <button class="w-full text-left text-sm font-semibold" onclick="document.getElementById('past-match-form').classList.toggle('hidden')">+ Add a past match</button>
+                <div id="past-match-form" class="hidden mt-3 space-y-3">
+                    <div>
+                        <label class="block text-sm text-text-secondary mb-1" for="past-match-date">Date</label>
+                        <input type="date" id="past-match-date" class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none">
+                    </div>
+                    <div class="flex gap-3">
+                        <div class="flex-1">
+                            <label class="block text-sm text-accent-blue mb-1" for="past-match-blue">Blue team (one name per line)</label>
+                            <textarea id="past-match-blue" rows="6" class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none"></textarea>
+                        </div>
+                        <div class="flex-1">
+                            <label class="block text-sm mb-1" for="past-match-white">White team (one name per line)</label>
+                            <textarea id="past-match-white" rows="6" class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none"></textarea>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="past-match-score-blue" type="number" min="0" max="99" inputmode="numeric" placeholder="Blue score"
+                               class="w-28 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
+                        <span class="text-text-secondary">–</span>
+                        <input id="past-match-score-white" type="number" min="0" max="99" inputmode="numeric" placeholder="White score"
+                               class="w-28 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
+                        <button onclick="submitPastMatch()" class="ml-auto bg-accent text-pitch font-semibold rounded-lg px-4 py-2 text-sm">Save match</button>
+                    </div>
+                    <p class="text-xs text-text-secondary">Names link to players automatically when they match exactly one player.</p>
+                </div>
+            </div>
             <div id="history-list" class="space-y-4"></div>
             <div id="history-state" class="text-center text-text-secondary text-sm py-8">Loading…</div>
             <button id="history-more-btn" class="hidden w-full border border-border rounded-lg py-3 mt-4 text-text-secondary hover:border-accent hover:text-accent transition-colors text-sm" onclick="loadMoreHistory()">Load older matches</button>
@@ -1489,8 +1520,8 @@
 
 
     <!-- Add Player modal (admin only) -->
-    <div id="add-player-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4" onclick="if (event.target === this) closeAddPlayerModal()">
-        <div class="w-full max-w-sm rounded-xl bg-surface border border-border p-5" role="dialog" aria-modal="true" aria-labelledby="add-player-title">
+    <div id="add-player-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4" onclick="if (event.target === this) closeAddPlayerModal()">
+        <div class="w-full max-w-sm rounded-xl bg-[#1C1C1E] border border-border p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="add-player-title">
             <h3 id="add-player-title" class="text-lg font-semibold mb-4">Add Player</h3>
             <div class="space-y-3">
                 <div>
@@ -1715,7 +1746,45 @@
             return res.json();
         }
 
+        async function submitPastMatch() {
+            const names = (id) => document.getElementById(id).value
+                .split(/[\n,]/).map(n => n.trim()).filter(Boolean);
+            const date = document.getElementById('past-match-date').value;
+            const blue = names('past-match-blue');
+            const white = names('past-match-white');
+            const scoreBlue = document.getElementById('past-match-score-blue').value;
+            const scoreWhite = document.getElementById('past-match-score-white').value;
+            if (!date || blue.length === 0 || white.length === 0) {
+                showToast('Enter a date and both teams');
+                return;
+            }
+            const body = { match_date: date, blue_team: blue, white_team: white };
+            if (scoreBlue !== '' || scoreWhite !== '') {
+                body.score_blue = parseInt(scoreBlue, 10);
+                body.score_white = parseInt(scoreWhite, 10);
+            }
+            try {
+                const res = await fetch('/api/admin/history', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.error || 'Failed to save match');
+                    return;
+                }
+                showToast('Match saved');
+                document.getElementById('past-match-form').classList.add('hidden');
+                loadHistory();
+                loadMyStats();
+            } catch (err) {
+                showToast('Connection error');
+            }
+        }
+
         async function loadHistory() {
+            document.getElementById('past-match-box').classList.toggle('hidden', !isAdmin);
             const list = document.getElementById('history-list');
             const state = document.getElementById('history-state');
             const moreBtn = document.getElementById('history-more-btn');
@@ -2237,7 +2306,7 @@
                 loadMoreBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
             } else {
                 loadMoreBtn.disabled = true;
-                loadMoreBtn.textContent = 'No more players, invite your friends';
+                loadMoreBtn.textContent = 'No more players';
                 loadMoreBtn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
             }
 

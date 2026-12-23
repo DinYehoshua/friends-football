@@ -163,6 +163,7 @@ func (s *Server) registerRoutes() {
 	// Match History + statistics (score entry is admin-only)
 	s.mux.HandleFunc("GET /api/history", s.handleGetHistory)
 	s.mux.HandleFunc("PUT /api/history/{match_date}/score", s.requireAdmin(s.handleSetMatchScore))
+	s.mux.HandleFunc("POST /api/admin/history", s.requireAdmin(s.handleCreatePastMatch))
 	s.mux.HandleFunc("GET /api/stats/me", s.handleGetMyStats)
 	s.mux.HandleFunc("GET /api/stats/players", s.handleGetAllStats)
 

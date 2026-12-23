@@ -189,3 +189,69 @@ func (s *Server) handleGetAllStats(w http.ResponseWriter, r *http.Request) {
 	})
 	writeJSON(w, http.StatusOK, resp)
 }
+
+type createPastMatchRequest struct {
+	MatchDate  string   `json:"match_date"`
+	BlueTeam   []string `json:"blue_team"`
+	WhiteTeam  []string `json:"white_team"`
+	ScoreBlue  *int     `json:"score_blue"`
+	ScoreWhite *int     `json:"score_white"`
+}
+
+// handleCreatePastMatch lets an admin enter a past Saturday manually
+// (teams by name + optional result), e.g. matches from before history
+// existed. Names link only on a unique player match, else guest names.
+// Re-entering the same date replaces the lineup (and score if given).
+//
+//	POST /api/admin/history (admin only)
+//	Body: {"match_date":"2026-11-28","blue_team":["Omer"],"white_team":["Dan"],"score_blue":4,"score_white":2}
+func (s *Server) handleCreatePastMatch(w http.ResponseWriter, r *http.Request) {
+	playerID, err := getSessionPlayerID(r)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "Not authenticated")
+		return
+	}
+	var req createPastMatchRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if _, err := time.Parse("2006-01-02", req.MatchDate); err != nil {
+		writeError(w, http.StatusBadRequest, "match_date must be YYYY-MM-DD")
+		return
+	}
+	if req.MatchDate > database.TodayIsrael() {
+		writeError(w, http.StatusBadRequest, "match_date cannot be in the future")
+		return
+	}
+	if len(req.BlueTeam) == 0 || len(req.WhiteTeam) == 0 {
+		writeError(w, http.StatusBadRequest, "Both teams need at least one player")
+		return
+	}
+	if (req.ScoreBlue == nil) != (req.ScoreWhite == nil) {
+		writeError(w, http.StatusBadRequest, "Enter both scores or neither")
+		return
+	}
+	if req.ScoreBlue != nil && (*req.ScoreBlue < 0 || *req.ScoreBlue > 99 || *req.ScoreWhite < 0 || *req.ScoreWhite > 99) {
+		writeError(w, http.StatusBadRequest, "Scores must be between 0 and 99")
+		return
+	}
+	if err := database.SaveMatchTeams(req.MatchDate,
+		teamMembers(req.BlueTeam, nil), teamMembers(req.WhiteTeam, nil), playerID); err != nil {
+		log.Printf("[History] Error creating past match %s: %v", req.MatchDate, err)
+		writeError(w, http.StatusInternalServerError, "Failed to save match")
+		return
+	}
+	if req.ScoreBlue != nil {
+		if err := database.SetMatchScore(req.MatchDate, *req.ScoreBlue, *req.ScoreWhite, playerID); err != nil {
+			log.Printf("[History] Error setting past match score %s: %v", req.MatchDate, err)
+			writeError(w, http.StatusInternalServerError, "Match saved, but failed to save score")
+			return
+		}
+	}
+	log.Printf("[History] %s entered past match %s (%d blue, %d white)",
+		getPlayerName(playerID), req.MatchDate, len(req.BlueTeam), len(req.WhiteTeam))
+	writeJSON(w, http.StatusCreated, map[string]interface{}{
+		"success": true, "match_date": req.MatchDate,
+	})
+}

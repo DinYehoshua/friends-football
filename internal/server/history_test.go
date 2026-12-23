@@ -282,4 +282,41 @@ var _ = Describe("Match History", func() {
 			Expect(w.Code).To(Equal(http.StatusUnauthorized))
 		})
 	})
+	Describe("POST /api/admin/history (manual past match)", func() {
+		It("lets an admin enter teams+score, rejects non-admins and future dates", func() {
+			body := map[string]interface{}{
+				"match_date":  pastDate(35),
+				"blue_team":   []string{"Omer", "Unknown Guy"},
+				"white_team":  []string{"Dan"},
+				"score_blue":  6,
+				"score_white": 4,
+			}
+			req := makeJSONRequest("POST", "/api/admin/history", body)
+			req.AddCookie(loginAsPlayer("+972501111111")) // Omer, not admin
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusForbidden))
+
+			req = makeJSONRequest("POST", "/api/admin/history", body)
+			req.AddCookie(loginAsPlayer("+972509090909")) // Admin
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusCreated))
+
+			matches, err := database.GetHistory(20, "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches).To(HaveLen(1))
+			Expect(matches[0].Blue[0].PlayerID).To(Equal(1))
+			Expect(matches[0].Blue[1].IsGuest).To(BeTrue())
+			Expect(*matches[0].ScoreBlue).To(Equal(6))
+
+			body["match_date"] = pastDate(-7)
+			req = makeJSONRequest("POST", "/api/admin/history", body)
+			req.AddCookie(loginAsPlayer("+972509090909"))
+			w = httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusBadRequest))
+		})
+	})
+
 })
