@@ -1485,10 +1485,6 @@
                     <input type="tel" id="add-player-phone" placeholder="0501234567" dir="ltr"
                         class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none">
                 </div>
-                <label class="flex items-center justify-between gap-3 cursor-pointer">
-                    <span class="text-sm">Guest <span class="text-text-secondary">(name only, no phone)</span></span>
-                    <input type="checkbox" id="add-player-guest" class="w-5 h-5 accent-[#22c55e]" onchange="onAddPlayerGuestToggle()">
-                </label>
                 <div>
                     <label for="add-player-tier" class="block text-sm text-text-secondary mb-1">Tier</label>
                     <select id="add-player-tier" class="w-full bg-[#1A1A1A] border border-border rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none">
@@ -1943,16 +1939,10 @@
             modal.classList.remove('flex');
         }
 
-        function onAddPlayerGuestToggle() {
-            const isGuest = document.getElementById('add-player-guest').checked;
-            document.getElementById('add-player-phone-row').classList.toggle('hidden', isGuest);
-        }
-
         async function submitAddPlayer() {
             const errorEl = document.getElementById('add-player-error');
             const submitBtn = document.getElementById('add-player-submit');
             const name = document.getElementById('add-player-name').value.trim();
-            const isGuest = document.getElementById('add-player-guest').checked;
             const phone = document.getElementById('add-player-phone').value.trim();
             const tier = parseInt(document.getElementById('add-player-tier').value, 10);
 
@@ -1961,14 +1951,14 @@
                 errorEl.classList.remove('hidden');
             };
             if (!name) { showError('Name is required.'); return; }
-            if (!isGuest && !phone) { showError('Phone is required for a regular player, or mark as Guest.'); return; }
+            if (!phone) { showError('Phone is required.'); return; }
 
             submitBtn.disabled = true;
             try {
                 const res = await fetch('/api/admin/players', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, phone: isGuest ? '' : phone, tier, is_guest: isGuest })
+                    body: JSON.stringify({ name, phone, tier })
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
@@ -1978,8 +1968,6 @@
                 closeAddPlayerModal();
                 document.getElementById('add-player-name').value = '';
                 document.getElementById('add-player-phone').value = '';
-                document.getElementById('add-player-guest').checked = false;
-                onAddPlayerGuestToggle();
                 showToast(`${data.name} added`);
                 // Refresh lists so the new player appears immediately.
                 await loadPlayers();

@@ -29,12 +29,12 @@ var _ = Describe("POST /api/admin/players", func() {
 	}
 
 	It("rejects unauthenticated requests", func() {
-		w := createPlayer(nil, map[string]interface{}{"name": "Guesty", "is_guest": true})
+		w := createPlayer(nil, map[string]interface{}{"name": "Guesty", "phone": "0507654321"})
 		Expect(w.Code).To(Equal(http.StatusUnauthorized))
 	})
 
 	It("rejects non-admin users with 403", func() {
-		w := createPlayer(regularCookie, map[string]interface{}{"name": "Guesty", "is_guest": true})
+		w := createPlayer(regularCookie, map[string]interface{}{"name": "Guesty", "phone": "0507654321"})
 		Expect(w.Code).To(Equal(http.StatusForbidden))
 
 		var count int
@@ -43,23 +43,14 @@ var _ = Describe("POST /api/admin/players", func() {
 		Expect(count).To(Equal(0))
 	})
 
-	It("lets an admin add a guest with name only", func() {
+	It("rejects adding a player without a phone, even if is_guest is sent", func() {
 		w := createPlayer(adminCookie, map[string]interface{}{"name": "Guesty", "is_guest": true})
-		Expect(w.Code).To(Equal(http.StatusCreated))
+		Expect(w.Code).To(Equal(http.StatusBadRequest))
 
-		var resp CreatePlayerResponse
-		decodeResponse(w, &resp)
-		Expect(resp.ID).To(BeNumerically(">", 0))
-		Expect(resp.Name).To(Equal("Guesty"))
-		Expect(resp.Tier).To(Equal(3))
-		Expect(resp.IsGuest).To(BeTrue())
-
-		var phone interface{}
-		var isGuest int
-		err := database.DB.QueryRow(`SELECT phone, is_guest FROM players WHERE id = ?`, resp.ID).Scan(&phone, &isGuest)
+		var count int
+		err := database.DB.QueryRow(`SELECT COUNT(*) FROM players WHERE name = 'Guesty'`).Scan(&count)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(phone).To(BeNil())
-		Expect(isGuest).To(Equal(1))
+		Expect(count).To(Equal(0))
 	})
 
 	It("lets an admin add a regular player with a phone number", func() {
@@ -72,7 +63,6 @@ var _ = Describe("POST /api/admin/players", func() {
 		decodeResponse(w, &resp)
 		Expect(resp.Phone).To(Equal("0521234567")) // stored normalized
 		Expect(resp.Tier).To(Equal(2))
-		Expect(resp.IsGuest).To(BeFalse())
 
 		// The new player can be found by phone for account claiming.
 		player, err := getPlayerByPhone("0521234567")
@@ -80,13 +70,13 @@ var _ = Describe("POST /api/admin/players", func() {
 		Expect(player.Name).To(Equal("New Guy"))
 	})
 
-	It("requires a phone for regular players", func() {
+	It("requires a phone", func() {
 		w := createPlayer(adminCookie, map[string]interface{}{"name": "No Phone"})
 		Expect(w.Code).To(Equal(http.StatusBadRequest))
 	})
 
 	It("rejects an empty name and an invalid phone", func() {
-		w := createPlayer(adminCookie, map[string]interface{}{"name": "  ", "is_guest": true})
+		w := createPlayer(adminCookie, map[string]interface{}{"name": "  ", "phone": "0507654321"})
 		Expect(w.Code).To(Equal(http.StatusBadRequest))
 
 		w = createPlayer(adminCookie, map[string]interface{}{"name": "Bad Phone", "phone": "123"})
@@ -94,7 +84,7 @@ var _ = Describe("POST /api/admin/players", func() {
 	})
 
 	It("rejects duplicate names case-insensitively with 409", func() {
-		w := createPlayer(adminCookie, map[string]interface{}{"name": "omer", "is_guest": true})
+		w := createPlayer(adminCookie, map[string]interface{}{"name": "omer", "phone": "0507654321"})
 		Expect(w.Code).To(Equal(http.StatusConflict))
 	})
 
@@ -106,8 +96,8 @@ var _ = Describe("POST /api/admin/players", func() {
 		Expect(w.Code).To(Equal(http.StatusConflict))
 	})
 
-	It("shows the new guest in GET /api/players with is_guest", func() {
-		w := createPlayer(adminCookie, map[string]interface{}{"name": "Guesty", "is_guest": true})
+	It("shows the new player in GET /api/players", func() {
+		w := createPlayer(adminCookie, map[string]interface{}{"name": "Guesty", "phone": "0507654321"})
 		Expect(w.Code).To(Equal(http.StatusCreated))
 
 		req := httptest.NewRequest("GET", "/api/players", nil)
@@ -122,7 +112,7 @@ var _ = Describe("POST /api/admin/players", func() {
 		for _, p := range players {
 			if p.Name == "Guesty" {
 				found = true
-				Expect(p.IsGuest).To(BeTrue())
+				Expect(p.IsGuest).To(BeFalse())
 			}
 		}
 		Expect(found).To(BeTrue())
