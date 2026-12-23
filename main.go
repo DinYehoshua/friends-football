@@ -64,7 +64,7 @@ func main() {
 	<-quit
 	log.Println("Shutting down Friends Football...")
 
-	// Stop self-ping worker
+	// Stop background workers
 	close(stopPing)
 
 	// Graceful shutdown with timeout

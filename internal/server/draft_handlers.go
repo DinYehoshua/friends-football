@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"log"
 	"net/http"
 
@@ -22,10 +23,27 @@ type SaveDraftRequest struct {
 	GuestNames []string `json:"guest_names"`
 }
 
-// SaveTeamsRequest represents the request to save teams (names only).
+// SaveTeamsRequest represents the request to save teams. Names are kept
+// for the draft display; the optional parallel ID arrays (0 = guest /
+// resolve by name) let an admin's historical team edit link real player
+// records.
 type SaveTeamsRequest struct {
-	BlueTeam  []string `json:"blue_team"`
-	WhiteTeam []string `json:"white_team"`
+	BlueTeam     []string `json:"blue_team"`
+	WhiteTeam    []string `json:"white_team"`
+	BlueTeamIDs  []int    `json:"blue_team_ids,omitempty"`
+	WhiteTeamIDs []int    `json:"white_team_ids,omitempty"`
+}
+
+func teamMembers(names []string, ids []int) []database.TeamMember {
+	members := make([]database.TeamMember, 0, len(names))
+	for i, name := range names {
+		m := database.TeamMember{Name: name}
+		if i < len(ids) {
+			m.ID = ids[i]
+		}
+		members = append(members, m)
+	}
+	return members
 }
 
 // handleGetCurrentDraft returns the draft for the upcoming Saturday.
@@ -114,11 +132,15 @@ func (s *Server) handleSaveCurrentDraft(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// handleSaveTeams saves the final team assignments for the upcoming Saturday.
+// handleSaveTeams saves the final team assignments for the upcoming
+// Saturday. Admin-only (requireAdmin): only admins save teams. Save and
+// admin Share use this endpoint, which atomically updates both the
+// weekly draft and the normalized history snapshot; the match becomes
+// visible/countable after Saturday 19:30 Israel time.
 //
 //	POST /api/draft/teams
-//	Requires: session cookie (admin only)
-//	Body: {"blue_team": ["Player1", "Player2"], "white_team": ["Player3", "Player4"]}
+//	Requires: admin session cookie
+//	Body: {"blue_team": ["Player1"], "white_team": ["Player3"], "blue_team_ids": [1], "white_team_ids": [3]}
 //	Response: {"success": true, "match_date": "2026-06-27"}
 func (s *Server) handleSaveTeams(w http.ResponseWriter, r *http.Request) {
 	playerID, err := getSessionPlayerID(r)
@@ -133,8 +155,14 @@ func (s *Server) handleSaveTeams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = database.SaveTeams(req.BlueTeam, req.WhiteTeam)
+	err = database.SaveTeams(
+		teamMembers(req.BlueTeam, req.BlueTeamIDs),
+		teamMembers(req.WhiteTeam, req.WhiteTeamIDs), playerID)
 	if err != nil {
+		if errors.Is(err, database.ErrInvalidTeams) {
+			writeError(w, http.StatusBadRequest, "Both teams need at least one player, or both must be empty to cancel before Saturday 19:30")
+			return
+		}
 		log.Printf("[Draft] Error saving teams: %v", err)
 		writeError(w, http.StatusInternalServerError, "Failed to save teams")
 		return

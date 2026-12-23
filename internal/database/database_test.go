@@ -328,5 +328,82 @@ var _ = Describe("Database", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(playerCount).To(Equal(4))
 		})
+
+		It("backfills match history from weekly_drafts on unique name match only", func() {
+			database.Close()
+			dbPath := filepath.Join(GinkgoT().TempDir(), "pre-history.db")
+			raw, err := sql.Open("sqlite3", dbPath)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = raw.Exec(`
+				CREATE TABLE players (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					name TEXT NOT NULL,
+					phone TEXT UNIQUE NOT NULL,
+					email TEXT UNIQUE,
+					nickname_aliases TEXT,
+					base_skill_rating REAL DEFAULT 5.0,
+					base_fitness_rating REAL DEFAULT 3.0,
+					is_admin INTEGER DEFAULT 0,
+					tier INTEGER DEFAULT 3
+				);
+				CREATE TABLE weekly_drafts (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					match_date DATE UNIQUE NOT NULL,
+					player_ids TEXT,
+					guest_names TEXT,
+					status TEXT DEFAULT 'draft',
+					blue_team TEXT,
+					white_team TEXT,
+					score_blue INTEGER,
+					score_white INTEGER,
+					created_by INTEGER REFERENCES players(id),
+					updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+				);
+				INSERT INTO players (name, phone) VALUES
+					('Omer', '+972501111111'), ('Dan', '+972502222222'), ('Dan', '+972503333333');
+				INSERT INTO weekly_drafts (match_date, blue_team, white_team, score_blue, score_white) VALUES
+					('2027-01-02', '["Omer"]', '["Stranger"]', NULL, NULL),
+					('2026-12-05', '["Omer", "Dan"]', '["Stranger"]', 4, 2),
+					('2026-11-28', '["Omer"]', '["Dan"]', NULL, NULL),
+					('2026-11-21', NULL, NULL, NULL, NULL),
+					('2026-11-14', '["Omer"]', NULL, NULL, NULL);
+			`)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(raw.Close()).To(Succeed())
+
+			Expect(database.Init(dbPath)).To(Succeed())
+
+			matches, err := database.GetHistoryAt(20, "", israelTime(2026, 12, 30, 9, 0))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches).To(HaveLen(2)) // team-less/one-sided skipped; upcoming hidden until cutoff
+
+			dec5 := matches[0]
+			Expect(dec5.MatchDate).To(Equal("2026-12-05"))
+			Expect(dec5.Status).To(Equal("played"))
+			Expect(*dec5.ScoreBlue).To(Equal(4))
+			Expect(dec5.Blue[0].PlayerID).To(Equal(1)) // Omer: unique match, linked
+			Expect(dec5.Blue[1].PlayerID).To(Equal(0)) // Dan: two Dans, kept as guest
+			Expect(dec5.Blue[1].Name).To(Equal("Dan"))
+			Expect(dec5.White[0].IsGuest).To(BeTrue()) // Stranger
+
+			Expect(matches[1].Status).To(Equal("draft"))
+			Expect(matches[1].ScoreBlue).To(BeNil())
+
+			// Re-running Init (next deploy) does not duplicate the backfill.
+			database.Close()
+			Expect(database.Init(dbPath)).To(Succeed())
+			matches, err = database.GetHistoryAt(20, "", israelTime(2026, 12, 30, 9, 0))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches).To(HaveLen(2))
+			matches, err = database.GetHistoryAt(20, "", israelTime(2027, 1, 2, 19, 30))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches).To(HaveLen(3)) // backfilled upcoming draft appears at cutoff
+			Expect(matches[0].MatchDate).To(Equal("2027-01-02"))
+			var applied int
+			err = database.DB.QueryRow(
+				`SELECT COUNT(*) FROM schema_migrations WHERE version = 2`).Scan(&applied)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(applied).To(Equal(1))
+		})
 	})
 })

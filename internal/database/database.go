@@ -78,6 +78,30 @@ CREATE TABLE IF NOT EXISTS weekly_drafts (
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Match History (one row per Saturday; see history.go)
+CREATE TABLE IF NOT EXISTS matches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_date TEXT UNIQUE NOT NULL,
+    score_blue INTEGER,
+    score_white INTEGER,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_by INTEGER REFERENCES players(id),
+    score_updated_by INTEGER REFERENCES players(id),
+    score_updated_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS match_players (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id INTEGER NOT NULL REFERENCES matches(id),
+    player_id INTEGER REFERENCES players(id),
+    guest_name TEXT,
+    team TEXT NOT NULL CHECK (team IN ('blue','white')),
+    goals INTEGER,
+    assists INTEGER,
+    UNIQUE(match_id, player_id)
+);
+
 -- Index for faster lookups by phone number
 CREATE INDEX IF NOT EXISTS idx_players_phone ON players(phone);
 
@@ -127,6 +151,30 @@ CREATE TABLE IF NOT EXISTS weekly_drafts (
     score_white INTEGER,
     created_by INTEGER REFERENCES players(id),
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Match History (one row per Saturday; see history.go)
+CREATE TABLE IF NOT EXISTS matches (
+    id SERIAL PRIMARY KEY,
+    match_date TEXT UNIQUE NOT NULL,
+    score_blue INTEGER,
+    score_white INTEGER,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_by INTEGER REFERENCES players(id),
+    score_updated_by INTEGER REFERENCES players(id),
+    score_updated_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS match_players (
+    id SERIAL PRIMARY KEY,
+    match_id INTEGER NOT NULL REFERENCES matches(id),
+    player_id INTEGER REFERENCES players(id),
+    guest_name TEXT,
+    team TEXT NOT NULL CHECK (team IN ('blue','white')),
+    goals INTEGER,
+    assists INTEGER,
+    UNIQUE(match_id, player_id)
 );
 
 -- Index for faster lookups by phone number
@@ -269,6 +317,8 @@ type schemaMigration struct {
 // CREATE TABLE IF NOT EXISTS schema. Append new steps; never edit old ones.
 var migrations = []schemaMigration{
 	{version: 1, name: "players.phone nullable + players.is_guest", apply: migratePlayersGuest},
+	{version: 2, name: "matches + match_players with weekly_drafts backfill", apply: migrateMatchHistory},
+	{version: 3, name: "seed six recorded past Saturdays", apply: seedPastMatches},
 }
 
 // runVersionedMigrations applies pending migrations in order, each in its
@@ -714,6 +764,12 @@ type WeeklyDraft struct {
 // - If it's Sunday before 06:00 AM IDT, target is the previous Saturday.
 // - If it's Sunday at/after 06:00 AM IDT, target is the next Saturday.
 func GetUpcomingSaturday() string {
+	return UpcomingSaturdayAt(time.Now())
+}
+
+// UpcomingSaturdayAt is GetUpcomingSaturday for a supplied time, so the
+// Saturday cutoff behavior can be tested deterministically.
+func UpcomingSaturdayAt(now time.Time) string {
 	// Israel time zone (IDT = UTC+3, IST = UTC+2 in winter)
 	israelTZ, err := time.LoadLocation("Asia/Jerusalem")
 	if err != nil {
@@ -721,7 +777,7 @@ func GetUpcomingSaturday() string {
 		israelTZ = time.FixedZone("IDT", 3*60*60)
 	}
 
-	now := time.Now().In(israelTZ)
+	now = now.In(israelTZ)
 	weekday := now.Weekday()
 
 	// Calculate days until Saturday
@@ -844,43 +900,5 @@ func SaveCurrentDraft(playerIDs []int, guestNames []string) error {
 	}
 
 	log.Printf("Saved draft for %s: %d players, %d guests", matchDate, len(playerIDs), len(guestNames))
-	return nil
-}
-
-// SaveTeams saves the final team assignments for the upcoming Saturday.
-func SaveTeams(blueTeam, whiteTeam []string) error {
-	matchDate := GetUpcomingSaturday()
-
-	// Convert to JSON
-	blueTeamJSON, err := json.Marshal(blueTeam)
-	if err != nil {
-		return fmt.Errorf("failed to marshal blue_team: %w", err)
-	}
-
-	whiteTeamJSON, err := json.Marshal(whiteTeam)
-	if err != nil {
-		return fmt.Errorf("failed to marshal white_team: %w", err)
-	}
-
-	// Upsert query (different syntax for SQLite vs PostgreSQL)
-	var query string
-	if ActiveDriver == DriverPostgres {
-		query = `INSERT INTO weekly_drafts (match_date, blue_team, white_team, updated_at)
-			VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
-			ON CONFLICT (match_date)
-			DO UPDATE SET blue_team = $2, white_team = $3, updated_at = CURRENT_TIMESTAMP`
-	} else {
-		query = `INSERT INTO weekly_drafts (match_date, blue_team, white_team, updated_at)
-			VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-			ON CONFLICT (match_date)
-			DO UPDATE SET blue_team = excluded.blue_team, white_team = excluded.white_team, updated_at = CURRENT_TIMESTAMP`
-	}
-
-	_, err = DB.Exec(query, matchDate, string(blueTeamJSON), string(whiteTeamJSON))
-	if err != nil {
-		return fmt.Errorf("failed to save teams: %w", err)
-	}
-
-	log.Printf("Saved teams for %s: %d blue, %d white", matchDate, len(blueTeam), len(whiteTeam))
 	return nil
 }
