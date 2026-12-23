@@ -286,10 +286,12 @@ func IsFatalError(err error) bool {
 		strings.Contains(errStr, "context deadline exceeded") {
 		return true
 	}
-	// Invalid API key - all models will fail
+	// Invalid API key / permission denied - all models will fail
 	if strings.Contains(errStr, "api key") ||
 		strings.Contains(errStr, "invalid key") ||
-		strings.Contains(errStr, "unauthorized") {
+		strings.Contains(errStr, "unauthorized") ||
+		strings.Contains(errStr, "permission denied") ||
+		strings.Contains(errStr, "403 forbidden") {
 		return true
 	}
 	return false

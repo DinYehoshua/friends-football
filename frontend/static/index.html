@@ -990,7 +990,7 @@
     <nav class="fixed top-0 left-0 right-0 z-50 bg-pitch border-b border-border">
         <div class="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between mobile-nav-container">
             <a href="#" onclick="showView('rate'); return false;" class="text-lg font-semibold tracking-tight mobile-nav-title cursor-pointer" style="text-decoration: none;">Friends Football ⚽️👨🏾‍🤝‍👨🏽</a>
-            <div class="flex gap-1 mobile-nav-tabs" id="nav-tabs">
+            <div class="flex gap-1 mobile-nav-tabs hidden" id="nav-tabs">
                 <button id="tab-rate" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors" onclick="showView('rate')">
                     Rate Players
                 </button>
@@ -1013,8 +1013,19 @@
                 <p class="text-text-secondary">Sign in with Google to continue</p>
             </div>
             <div class="space-y-4">
+                <!-- Session check state: shown until we know if the user is signed in -->
+                <div id="auth-checking" class="text-center">
+                    <span class="inline-block w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin"></span>
+                    <p class="text-text-secondary text-sm mt-3">Checking sign-in…</p>
+                    <p class="text-text-disabled text-xs mt-1">This can take a moment if the server is waking up.</p>
+                </div>
+                <!-- Transient failure (network / server waking): not a sign-out -->
+                <div id="auth-retry" class="text-center hidden">
+                    <p class="text-text-secondary text-sm mb-3">Couldn't reach the server. You may still be signed in.</p>
+                    <button onclick="initAuth()" class="bg-accent text-pitch font-semibold px-6 py-3 rounded-lg hover:bg-opacity-90 transition-colors">Try again</button>
+                </div>
                 <!-- Google Sign-In Button -->
-                <div id="google-signin-container" class="flex justify-center">
+                <div id="google-signin-container" class="flex justify-center hidden">
                     <div id="google-signin-btn"></div>
                 </div>
                 <p id="login-error" class="text-red-500 text-sm text-center hidden whitespace-pre-line"></p>
@@ -1155,11 +1166,6 @@
                     <!-- Secondary text -->
                     <p id="drop-zone-subtitle" class="text-text-disabled text-sm mt-2">WhatsApp exported .zip</p>
                 </div>
-
-                <!-- Mock button for testing -->
-                <button onclick="mockUploadResponse()" class="mt-4 text-xs text-text-disabled hover:text-text-secondary">
-                    [Mock Data]
-                </button>
 
                 <p id="upload-error" class="text-red-500 text-sm text-center mt-4 hidden whitespace-pre-line"></p>
             </div>
@@ -1468,6 +1474,7 @@
     <script>
         // ============ State ============
         let isAdmin = false;
+        let isAuthenticated = false;
         let allPlayers = [];
         let visibleCount = 0;
         const BATCH_SIZE = 15;
@@ -1512,6 +1519,12 @@
 
         // ============ Views ============
         function showView(view) {
+            // Guard: internal screens require a confirmed session. Clicking the
+            // logo/tabs while signed out (or while the session check is still
+            // running) stays on the login/checking screen.
+            if (view !== 'login' && !isAuthenticated) {
+                view = 'login';
+            }
             document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
             document.querySelectorAll('.nav-tab').forEach(t => {
                 t.classList.remove('text-accent', 'bg-accent/10');
@@ -1635,66 +1648,122 @@
         // ============ Google OAuth ============
         const GOOGLE_CLIENT_ID = '272997809731-e4e909k05p9gb0lsh923af7pnhfng8ql.apps.googleusercontent.com';
 
-        // Check for existing session on page load
-        async function checkExistingSession() {
-            try {
-                const res = await fetch('/api/auth/me');
-                if (res.ok) {
-                    const data = await res.json();
-                    // Valid session exists - restore login state
-                    isAdmin = data.is_admin;
-                    localStorage.setItem('userName', data.name);
-                    setUserGreeting(data.name);
-                    updateNavTabs();
-                    await loadPlayers();
-                    showView('rate');
-                    return true;
-                }
-            } catch (err) {
-                console.log('No existing session');
-            }
-            return false;
+        // ---- Session check on page load ----
+        // The login screen must not flash (or stick) while we still don't know
+        // whether the session cookie is valid. A 401 means really signed out;
+        // a network error / 5xx (e.g. Render free instance waking up) is
+        // transient and is retried, then shown as "try again" - never as a
+        // misleading Google sign-in prompt for a signed-in user.
+        let googleSignInInitialized = false;
+
+        function showAuthChecking() {
+            document.getElementById('auth-checking').classList.remove('hidden');
+            document.getElementById('auth-retry').classList.add('hidden');
+            document.getElementById('google-signin-container').classList.add('hidden');
+            document.getElementById('login-error').classList.add('hidden');
         }
 
-        // Initialize Google Sign-In when the library loads
-        window.onload = async function() {
-            // First check if user already has a valid session
-            const hasSession = await checkExistingSession();
-            if (hasSession) {
-                return; // Already logged in, skip Google Sign-In setup for login screen
-            }
+        function showAuthRetry() {
+            document.getElementById('auth-checking').classList.add('hidden');
+            document.getElementById('auth-retry').classList.remove('hidden');
+            document.getElementById('google-signin-container').classList.add('hidden');
+        }
+
+        async function showGoogleSignIn() {
+            document.getElementById('auth-retry').classList.add('hidden');
 
             if (!GOOGLE_CLIENT_ID) {
-                document.getElementById('login-error').textContent = 'Google Sign-In not configured';
-                document.getElementById('login-error').classList.remove('hidden');
+                document.getElementById('auth-checking').classList.add('hidden');
+                const errorEl = document.getElementById('login-error');
+                errorEl.textContent = 'Google Sign-In not configured';
+                errorEl.classList.remove('hidden');
                 return;
             }
 
+            // The Google library loads async; wait for it instead of failing.
+            for (let i = 0; i < 50 && !window.google; i++) {
+                await new Promise(resolve => setTimeout(resolve, 200));
+            }
+            document.getElementById('auth-checking').classList.add('hidden');
             if (!window.google) {
-                document.getElementById('login-error').textContent = 'Failed to load Google Sign-In';
-                document.getElementById('login-error').classList.remove('hidden');
+                const errorEl = document.getElementById('login-error');
+                errorEl.textContent = 'Failed to load Google Sign-In';
+                errorEl.classList.remove('hidden');
                 return;
             }
 
-            google.accounts.id.initialize({
-                client_id: GOOGLE_CLIENT_ID,
-                callback: handleGoogleSignIn,
-                auto_select: false,
-                cancel_on_tap_outside: true,
-            });
+            document.getElementById('google-signin-container').classList.remove('hidden');
+            if (!googleSignInInitialized) {
+                googleSignInInitialized = true;
+                google.accounts.id.initialize({
+                    client_id: GOOGLE_CLIENT_ID,
+                    callback: handleGoogleSignIn,
+                    auto_select: false,
+                    cancel_on_tap_outside: true,
+                });
+                google.accounts.id.renderButton(
+                    document.getElementById('google-signin-btn'),
+                    {
+                        theme: 'filled_black',
+                        size: 'large',
+                        width: 280,
+                        text: 'signin_with',
+                        shape: 'rectangular',
+                        logo_alignment: 'left'
+                    }
+                );
+            }
+        }
 
-            google.accounts.id.renderButton(
-                document.getElementById('google-signin-btn'),
-                {
-                    theme: 'filled_black',
-                    size: 'large',
-                    width: 280,
-                    text: 'signin_with',
-                    shape: 'rectangular',
-                    logo_alignment: 'left'
+        // Returns 'authenticated', 'unauthenticated' (real 401), or 'error'
+        // (transient failure after retries).
+        async function checkExistingSession() {
+            const delays = [0, 1000, 2000, 4000];
+            for (let attempt = 0; attempt < delays.length; attempt++) {
+                if (delays[attempt] > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delays[attempt]));
                 }
-            );
-        };
+                try {
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 20000);
+                    const res = await fetch('/api/auth/me', { signal: controller.signal, cache: 'no-store' });
+                    clearTimeout(timeout);
+                    if (res.ok) {
+                        const data = await res.json();
+                        isAuthenticated = true;
+                        isAdmin = data.is_admin;
+                        localStorage.setItem('userName', data.name);
+                        setUserGreeting(data.name);
+                        updateNavTabs();
+                        await loadPlayers();
+                        showView('rate');
+                        return 'authenticated';
+                    }
+                    if (res.status === 401) {
+                        return 'unauthenticated';
+                    }
+                    // 5xx and friends: transient, retry.
+                } catch (err) {
+                    // Network error / timeout / abort: transient, retry.
+                }
+            }
+            return 'error';
+        }
+
+        async function initAuth() {
+            showAuthChecking();
+            showView('login');
+            const result = await checkExistingSession();
+            if (result === 'authenticated') {
+                return;
+            }
+            if (result === 'unauthenticated') {
+                isAuthenticated = false;
+                await showGoogleSignIn();
+                return;
+            }
+            showAuthRetry();
+        }
 
         // Store for claim flow
         let pendingClaimToken = null;
@@ -1720,6 +1789,7 @@
 
                 if (data.status === 'exists') {
                     // Already linked - proceed to app
+                    isAuthenticated = true;
                     isAdmin = data.is_admin;
                     localStorage.setItem('userName', data.name);
                     setUserGreeting(data.name);
@@ -1786,6 +1856,7 @@
 
                 // Success - close modal and proceed
                 closeClaimModal();
+                isAuthenticated = true;
                 isAdmin = data.is_admin;
                 localStorage.setItem('userName', data.name);
                 setUserGreeting(data.name);
@@ -1811,8 +1882,10 @@
                 const res = await fetch('/api/players');
                 if (!res.ok) {
                     if (res.status === 401) {
+                        isAuthenticated = false;
                         localStorage.removeItem('userName');
                         showView('login');
+                        showGoogleSignIn();
                         return;
                     }
                     throw new Error('Failed to load players');
@@ -2222,55 +2295,6 @@
                 title.classList.remove('text-text-secondary');
                 title.classList.add('text-text-primary');
                 subtitle.textContent = 'WhatsApp exported .zip';
-            }
-        }
-
-        // Mock upload response for testing
-        function mockUploadResponse() {
-            const mockPlayers = [
-                { id: 1, name: 'דן' },           // recognized
-                { id: 2, name: 'עומר' },         // recognized
-                { id: -1, name: 'חבר דין' },     // unrecognized (friend)
-                { id: 3, name: 'ניב' },          // recognized
-                { id: -1, name: 'יוסי' },        // unrecognized
-                { id: 4, name: 'משה' },          // recognized
-                { id: 5, name: 'אבי' },          // recognized
-                { id: -1, name: 'Guest Player' }, // unrecognized
-                { id: 6, name: 'רועי' },         // recognized
-                { id: 7, name: 'גיל' },          // recognized
-                { id: -1, name: 'דוד' },         // unrecognized
-                { id: 8, name: 'אלון' }          // recognized
-            ];
-
-            // Build unresolved list from players with id = -1
-            const unresolved = mockPlayers
-                .map((p, i) => ({ name: p.name, index: i }))
-                .filter((_, i) => mockPlayers[i].id === -1);
-
-            // Mock registered players list
-            const mockRegistered = [
-                { id: 1, name: 'דן' },
-                { id: 2, name: 'עומר' },
-                { id: 3, name: 'ניב' },
-                { id: 4, name: 'משה' },
-                { id: 5, name: 'אבי' },
-                { id: 6, name: 'רועי' },
-                { id: 7, name: 'גיל' },
-                { id: 8, name: 'אלון' },
-                { id: 9, name: 'יוסי ג' },
-                { id: 10, name: 'דוד מ' }
-            ];
-
-            parsedPlayers = mockPlayers;
-
-            if (unresolved.length > 0) {
-                unresolvedPlayers = unresolved;
-                registeredPlayers = mockRegistered;
-                cameFromResolveStep = false; // Will be set to true after resolve step completes
-                showResolveStep();
-            } else {
-                cameFromResolveStep = false;
-                showEditStep(mockPlayers);
             }
         }
 
@@ -3715,55 +3739,7 @@
         }
 
         // ============ Init ============
-        async function checkAuth() {
-            try {
-                const res = await fetch('/api/players');
-                if (res.ok) {
-                    // Already authenticated, load players and show rate view
-                    allPlayers = await res.json();
-                    allPlayers.forEach(p => {
-                        if (p.my_skill_rating || p.my_fitness_rating) {
-                            // Convert fitness string from API to integer value
-                            const fitnessValue = FITNESS_OPTIONS.find(f => f.label === p.my_fitness_rating)?.value || 2;
-                            ratings[p.id] = {
-                                skill: p.my_skill_rating || 5,
-                                fitness: fitnessValue
-                            };
-                            touched.add(p.id); // Mark as touched if previously rated
-                        }
-                    });
-                    visibleCount = 0;
-                    renderPlayers();
-
-                    // Restore greeting on page refresh
-                    const storedName = localStorage.getItem('userName');
-                    if (storedName) {
-                        setUserGreeting(storedName);
-                    }
-
-                    // Check admin status via lightweight HEAD request to admin endpoint
-                    // 405 = admin (method not allowed but authorized past admin check)
-                    // 403 = not admin, 401 = not authenticated
-                    try {
-                        const adminRes = await fetch('/api/admin/upload', { method: 'HEAD' });
-                        isAdmin = adminRes.status === 405;
-                    } catch {
-                        isAdmin = false;
-                    }
-
-                    updateNavTabs();
-                    showView('rate');
-                    return;
-                }
-            } catch (err) {
-                // Not authenticated
-            }
-            localStorage.removeItem('userName');
-            showView('login');
-        }
-
-        // Start
-        checkAuth();
+        initAuth();
 
         // Prevent all zooming on iOS
         // 1. Pinch-zoom via gesture events

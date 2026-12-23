@@ -166,6 +166,50 @@ var _ = Describe("HTTP Endpoints", func() {
 		})
 	})
 
+	Describe("GET /version", func() {
+		It("reports the deployed commit", func() {
+			req := httptest.NewRequest("GET", "/version", nil)
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+
+			Expect(w.Code).To(Equal(http.StatusOK))
+			var resp map[string]string
+			decodeResponse(w, &resp)
+			Expect(resp["service"]).To(Equal("friends-football"))
+			Expect(resp).To(HaveKey("commit"))
+		})
+	})
+
+	Describe("GET /api/auth/me", func() {
+		It("renews the session cookie on success", func() {
+			req := httptest.NewRequest("GET", "/api/auth/me", nil)
+			req.Header.Set("X-Forwarded-Proto", "https")
+			req.AddCookie(loginAsPlayer("+972501111111"))
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+
+			Expect(w.Code).To(Equal(http.StatusOK))
+			var sessionCookie *http.Cookie
+			for _, c := range w.Result().Cookies() {
+				if c.Name == "ff_session" {
+					sessionCookie = c
+				}
+			}
+			Expect(sessionCookie).NotTo(BeNil())
+			Expect(sessionCookie.MaxAge).To(Equal(86400 * 180))
+			Expect(sessionCookie.Secure).To(BeTrue())
+			Expect(sessionCookie.HttpOnly).To(BeTrue())
+		})
+
+		It("returns unauthorized without a cookie", func() {
+			req := httptest.NewRequest("GET", "/api/auth/me", nil)
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+
+			Expect(w.Code).To(Equal(http.StatusUnauthorized))
+		})
+	})
+
 	Describe("Unknown endpoints", func() {
 		It("returns 404 for unknown API path", func() {
 			req := httptest.NewRequest("GET", "/api/unknown", nil)
@@ -328,7 +372,11 @@ var _ = Describe("HTTP Endpoints", func() {
 				Expect(resp["status"]).To(Equal("claimed"))
 			})
 
-			It("returns not found for unknown phone", func() {
+			It("rejects unknown phone without creating a player", func() {
+				var countBefore int
+				err := database.DB.QueryRow(`SELECT COUNT(*) FROM players`).Scan(&countBefore)
+				Expect(err).NotTo(HaveOccurred())
+
 				req := makeJSONRequest("POST", "/api/auth/claim", map[string]string{
 					"claim_token": validToken,
 					"phone":       "+972599999999", // Non-existent phone
@@ -339,7 +387,31 @@ var _ = Describe("HTTP Endpoints", func() {
 				Expect(w.Code).To(Equal(http.StatusNotFound))
 				var resp map[string]string
 				decodeResponse(w, &resp)
-				Expect(resp["error"]).To(ContainSubstring("No player found"))
+				Expect(resp["error"]).To(ContainSubstring("המספר לא מוכר"))
+
+				// Registration is closed: no new player was created and the
+				// Google email was not linked to anyone.
+				var countAfter int
+				err = database.DB.QueryRow(`SELECT COUNT(*) FROM players`).Scan(&countAfter)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(countAfter).To(Equal(countBefore))
+				_, err = getPlayerByEmail("test@example.com")
+				Expect(err).To(HaveOccurred())
+			})
+
+			It("claims with a local-format phone number", func() {
+				req := makeJSONRequest("POST", "/api/auth/claim", map[string]string{
+					"claim_token": validToken,
+					"phone":       "050-1111111", // Omer, stored as +972501111111
+				})
+				w := httptest.NewRecorder()
+				testServer.ServeHTTP(w, req)
+
+				Expect(w.Code).To(Equal(http.StatusOK))
+				var resp map[string]interface{}
+				decodeResponse(w, &resp)
+				Expect(resp["status"]).To(Equal("claimed"))
+				Expect(resp["name"]).To(Equal("Omer"))
 			})
 
 			It("prevents account hijacking when email already linked", func() {

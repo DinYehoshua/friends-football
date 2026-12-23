@@ -1,37 +1,76 @@
 package server
 
 import (
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"sync"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
 
-// createTestJWT creates a minimal JWT for testing (header.payload.signature)
-// Note: signature is not valid, but we're testing claim validation, not crypto
+// Test RSA key used to sign JWTs the way Google would. verifyGoogleIDToken
+// resolves keys through googlePublicKeyForKid, which tests point at this key.
+var (
+	testGoogleKeyOnce sync.Once
+	testGoogleKey     *rsa.PrivateKey
+)
+
+func getTestGoogleKey() *rsa.PrivateKey {
+	testGoogleKeyOnce.Do(func() {
+		key, err := rsa.GenerateKey(rand.Reader, 2048)
+		Expect(err).NotTo(HaveOccurred())
+		testGoogleKey = key
+	})
+	return testGoogleKey
+}
+
+func signTestSegments(headerB64, payloadB64 string, key *rsa.PrivateKey) string {
+	signingInput := headerB64 + "." + payloadB64
+	hashed := sha256.Sum256([]byte(signingInput))
+	signature, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, hashed[:])
+	Expect(err).NotTo(HaveOccurred())
+	return signingInput + "." + base64.RawURLEncoding.EncodeToString(signature)
+}
+
+// createTestJWT creates a properly signed JWT for testing.
 func createTestJWT(claims GoogleClaims) string {
-	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`))
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT","kid":"test-kid"}`))
 	payload, _ := json.Marshal(claims)
 	payloadB64 := base64.RawURLEncoding.EncodeToString(payload)
-	signature := base64.RawURLEncoding.EncodeToString([]byte("fake-signature"))
-	return header + "." + payloadB64 + "." + signature
+	return signTestSegments(header, payloadB64, getTestGoogleKey())
 }
 
 var _ = Describe("Auth Handlers Unit Tests", func() {
 	Describe("verifyGoogleIDToken", func() {
 		var originalClientID string
+		var originalKeyFunc func(string) (*rsa.PublicKey, error)
 
 		BeforeEach(func() {
 			// Save and set test client ID
 			originalClientID = googleClientID
 			googleClientID = "test-client-id.apps.googleusercontent.com"
+			originalKeyFunc = googlePublicKeyForKid
+			googlePublicKeyForKid = func(kid string) (*rsa.PublicKey, error) {
+				if kid != "test-kid" {
+					return nil, fmt.Errorf("unknown Google signing key %q", kid)
+				}
+				return &getTestGoogleKey().PublicKey, nil
+			}
 		})
 
 		AfterEach(func() {
-			// Restore original client ID
+			// Restore original client ID and key resolver
 			googleClientID = originalClientID
+			googlePublicKeyForKid = originalKeyFunc
 		})
 
 		It("rejects when GOOGLE_CLIENT_ID is not configured", func() {
@@ -58,16 +97,72 @@ var _ = Describe("Auth Handlers Unit Tests", func() {
 		})
 
 		It("rejects invalid base64 payload", func() {
-			_, err := verifyGoogleIDToken("header.!!!invalid-base64!!!.signature")
+			header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT","kid":"test-kid"}`))
+			token := signTestSegments(header, "!!!invalid-base64!!!", getTestGoogleKey())
+			_, err := verifyGoogleIDToken(token)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("failed to decode payload"))
 		})
 
 		It("rejects invalid JSON payload", func() {
+			header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT","kid":"test-kid"}`))
 			invalidPayload := base64.RawURLEncoding.EncodeToString([]byte("not-json"))
-			_, err := verifyGoogleIDToken("header." + invalidPayload + ".signature")
+			token := signTestSegments(header, invalidPayload, getTestGoogleKey())
+			_, err := verifyGoogleIDToken(token)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("failed to parse claims"))
+		})
+
+		It("rejects a forged signature", func() {
+			otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
+			Expect(err).NotTo(HaveOccurred())
+			header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT","kid":"test-kid"}`))
+			payload, _ := json.Marshal(GoogleClaims{
+				Email:         "victim@example.com",
+				EmailVerified: true,
+				Name:          "Victim",
+				Sub:           "victim-123",
+				Aud:           "test-client-id.apps.googleusercontent.com",
+				Iss:           "accounts.google.com",
+				Exp:           time.Now().Add(1 * time.Hour).Unix(),
+			})
+			token := signTestSegments(header, base64.RawURLEncoding.EncodeToString(payload), otherKey)
+
+			_, err = verifyGoogleIDToken(token)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("invalid token signature"))
+		})
+
+		It("rejects an unknown key id", func() {
+			header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT","kid":"unknown-kid"}`))
+			payload, _ := json.Marshal(GoogleClaims{
+				Email:         "test@example.com",
+				EmailVerified: true,
+				Aud:           "test-client-id.apps.googleusercontent.com",
+				Iss:           "accounts.google.com",
+				Exp:           time.Now().Add(1 * time.Hour).Unix(),
+			})
+			token := signTestSegments(header, base64.RawURLEncoding.EncodeToString(payload), getTestGoogleKey())
+
+			_, err := verifyGoogleIDToken(token)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("unknown Google signing key"))
+		})
+
+		It("rejects a non-RS256 algorithm", func() {
+			header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT","kid":"test-kid"}`))
+			payload, _ := json.Marshal(GoogleClaims{
+				Email:         "test@example.com",
+				EmailVerified: true,
+				Aud:           "test-client-id.apps.googleusercontent.com",
+				Iss:           "accounts.google.com",
+				Exp:           time.Now().Add(1 * time.Hour).Unix(),
+			})
+			token := signTestSegments(header, base64.RawURLEncoding.EncodeToString(payload), getTestGoogleKey())
+
+			_, err := verifyGoogleIDToken(token)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("unexpected signing algorithm"))
 		})
 
 		It("rejects wrong audience (confused deputy attack)", func() {
@@ -311,6 +406,77 @@ var _ = Describe("Auth Handlers Unit Tests", func() {
 			_, err := validateSessionToken(data)
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("invalid token format"))
+		})
+
+		It("accepts a token issued weeks ago", func() {
+			token := createSessionTokenAt(42, time.Now().Add(-30*24*time.Hour))
+			playerID, err := validateSessionToken(token)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(playerID).To(Equal(42))
+		})
+
+		It("rejects a token older than the session max age", func() {
+			token := createSessionTokenAt(42, time.Now().Add(-sessionTokenMaxAge-time.Hour))
+			_, err := validateSessionToken(token)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("session expired"))
+		})
+	})
+
+	Describe("setSessionCookie", func() {
+		It("sets a 180-day HttpOnly cookie, Secure behind HTTPS proxy", func() {
+			req := httptest.NewRequest("GET", "/api/auth/me", nil)
+			req.Header.Set("X-Forwarded-Proto", "https")
+			rec := httptest.NewRecorder()
+
+			setSessionCookie(rec, req, 42)
+
+			cookies := rec.Result().Cookies()
+			Expect(cookies).To(HaveLen(1))
+			cookie := cookies[0]
+			Expect(cookie.Name).To(Equal(sessionCookieName))
+			Expect(cookie.MaxAge).To(Equal(86400 * 180))
+			Expect(cookie.HttpOnly).To(BeTrue())
+			Expect(cookie.Secure).To(BeTrue())
+			Expect(cookie.SameSite).To(Equal(http.SameSiteLaxMode))
+			Expect(cookie.Path).To(Equal("/"))
+			playerID, err := validateSessionToken(cookie.Value)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(playerID).To(Equal(42))
+		})
+
+		It("does not set Secure on plain HTTP (local dev)", func() {
+			req := httptest.NewRequest("GET", "/api/auth/me", nil)
+			rec := httptest.NewRecorder()
+
+			setSessionCookie(rec, req, 42)
+
+			Expect(rec.Result().Cookies()[0].Secure).To(BeFalse())
+		})
+	})
+
+	Describe("normalizePhoneNumber", func() {
+		It("normalizes Israeli formats to local form", func() {
+			cases := map[string]string{
+				"0501234567":       "0501234567",
+				"050-1234567":      "0501234567",
+				"050 123 4567":     "0501234567",
+				"+972501234567":    "0501234567",
+				"+972-50-123-4567": "0501234567",
+				"972501234567":     "0501234567",
+			}
+			for input, expected := range cases {
+				normalized, err := normalizePhoneNumber(input)
+				Expect(err).NotTo(HaveOccurred(), "Input: %s", input)
+				Expect(normalized).To(Equal(expected), "Input: %s", input)
+			}
+		})
+
+		It("rejects invalid numbers", func() {
+			for _, input := range []string{"", "123", "05012345678", "abcdefghij", "+1234567890"} {
+				_, err := normalizePhoneNumber(input)
+				Expect(err).To(HaveOccurred(), "Input: %s", input)
+			}
 		})
 	})
 })
