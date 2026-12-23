@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"friends-football/internal/database"
@@ -145,13 +146,76 @@ func (s *Server) handleSetMatchScore(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// editTeamMember is one slot in the typo-proof team editor: either a
+// registered player chosen by ID from the picker, or an explicit
+// name-only guest. Exactly one of the two must be set.
+type editTeamMember struct {
+	PlayerID  int    `json:"player_id,omitempty"`
+	GuestName string `json:"guest_name,omitempty"`
+}
+
+type editTeamsRequest struct {
+	Blue  []editTeamMember `json:"blue,omitempty"`
+	White []editTeamMember `json:"white,omitempty"`
+	// Legacy name/ID arrays, still accepted for older clients.
+	BlueTeam     []string `json:"blue_team,omitempty"`
+	WhiteTeam    []string `json:"white_team,omitempty"`
+	BlueTeamIDs  []int    `json:"blue_team_ids,omitempty"`
+	WhiteTeamIDs []int    `json:"white_team_ids,omitempty"`
+}
+
+// toTeamMembers validates the structured picker payload: every slot is
+// exactly one of a player ID or an explicit guest name, no identity
+// appears twice across both teams, and both teams are non-empty.
+// Player ID existence is validated in database.SaveMatchTeams.
+func (req editTeamsRequest) toTeamMembers() (blue, white []database.TeamMember, ok bool) {
+	if req.Blue == nil && req.White == nil {
+		// Legacy payload: names with optional parallel IDs.
+		if len(req.BlueTeam) == 0 || len(req.WhiteTeam) == 0 {
+			return nil, nil, false
+		}
+		return teamMembers(req.BlueTeam, req.BlueTeamIDs),
+			teamMembers(req.WhiteTeam, req.WhiteTeamIDs), true
+	}
+	seen := map[string]bool{}
+	convert := func(slots []editTeamMember) ([]database.TeamMember, bool) {
+		members := make([]database.TeamMember, 0, len(slots))
+		for _, slot := range slots {
+			guest := strings.TrimSpace(slot.GuestName)
+			switch {
+			case slot.PlayerID > 0 && guest == "":
+				key := "player:" + strconv.Itoa(slot.PlayerID)
+				if seen[key] {
+					return nil, false
+				}
+				seen[key] = true
+				members = append(members, database.TeamMember{ID: slot.PlayerID})
+			case slot.PlayerID == 0 && guest != "" && len(guest) <= 50:
+				key := "guest:" + strings.ToLower(guest)
+				if seen[key] {
+					return nil, false
+				}
+				seen[key] = true
+				members = append(members, database.TeamMember{Name: guest, Guest: true})
+			default:
+				return nil, false
+			}
+		}
+		return members, len(members) > 0
+	}
+	var blueOK, whiteOK bool
+	blue, blueOK = convert(req.Blue)
+	white, whiteOK = convert(req.White)
+	return blue, white, blueOK && whiteOK
+}
+
 // handleEditMatchTeams replaces the split of an existing history entry.
 // Admin-only (requireAdmin). The result and self-entered goals are
 // preserved; there is deliberately no way to add or delete a match here.
 //
 //	PUT /api/history/{match_date}/teams
-//	Body: {"blue_team": ["Omer"], "white_team": ["Dan"],
-//	       "blue_team_ids": [1], "white_team_ids": [2]}
+//	Body: {"blue": [{"player_id": 1}, {"guest_name": "Friend Yoav"}],
+//	       "white": [{"player_id": 2}]}
 func (s *Server) handleEditMatchTeams(w http.ResponseWriter, r *http.Request) {
 	playerID, err := getSessionPlayerID(r)
 	if err != nil {
@@ -163,13 +227,14 @@ func (s *Server) handleEditMatchTeams(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "match_date must be YYYY-MM-DD")
 		return
 	}
-	var req SaveTeamsRequest
+	var req editTeamsRequest
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if len(req.BlueTeam) == 0 || len(req.WhiteTeam) == 0 {
-		writeError(w, http.StatusBadRequest, "Both teams need at least one player")
+	blue, white, ok := req.toTeamMembers()
+	if !ok {
+		writeError(w, http.StatusBadRequest, "Each slot must be a player or a guest, nobody twice, both teams non-empty")
 		return
 	}
 	exists, err := database.MatchExists(matchDate)
@@ -186,15 +251,17 @@ func (s *Server) handleEditMatchTeams(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "This match enters history after Saturday 19:30; edit it through Generate Save/Share until then")
 		return
 	}
-	if err := database.SaveMatchTeams(matchDate,
-		teamMembers(req.BlueTeam, req.BlueTeamIDs),
-		teamMembers(req.WhiteTeam, req.WhiteTeamIDs), playerID); err != nil {
+	if err := database.SaveMatchTeams(matchDate, blue, white, playerID); err != nil {
+		if errors.Is(err, database.ErrInvalidTeams) {
+			writeError(w, http.StatusBadRequest, "Unknown player in teams")
+			return
+		}
 		log.Printf("[History] Error editing teams for %s: %v", matchDate, err)
 		writeError(w, http.StatusInternalServerError, "Failed to edit teams")
 		return
 	}
 	log.Printf("[History] %s edited teams for %s (%d blue, %d white)",
-		getPlayerName(playerID), matchDate, len(req.BlueTeam), len(req.WhiteTeam))
+		getPlayerName(playerID), matchDate, len(blue), len(white))
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success": true, "match_date": matchDate,
 	})
