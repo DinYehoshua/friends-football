@@ -1067,32 +1067,36 @@
         /* ===== My Stats tiles ===== */
         .stat-tiles {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-template-columns: repeat(3, 1fr);
             gap: 8px;
         }
         .stat-tile {
             background: rgba(255,255,255,0.06);
             border: 1px solid rgba(255,255,255,0.10);
-            border-radius: 12px;
-            padding: 8px 4px;
+            border-radius: 14px;
+            padding: 10px 4px 8px;
             text-align: center;
         }
         .stat-tile .stat-label {
             display: block;
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 700;
-            letter-spacing: 0.08em;
+            letter-spacing: 0.06em;
             text-transform: uppercase;
             color: #9DB8A8;
+            white-space: nowrap;
         }
         .stat-tile .stat-value {
             display: block;
-            font-size: 20px;
+            font-size: 26px;
             font-weight: 800;
-            line-height: 1.25;
+            line-height: 1.2;
             color: #FFFFFF;
             white-space: nowrap;
         }
+        .stat-tile.stat-win .stat-value { color: #30D158; }
+        .stat-tile.stat-draw .stat-value { color: #FFD60A; }
+        .stat-tile.stat-loss .stat-value { color: #FF6961; }
         /* Load More: obviously enabled on touch, not hover-only */
         .load-more-btn {
             border: 1px solid rgba(48, 209, 88, 0.65);
@@ -2257,12 +2261,14 @@
                 }
                 const winPct = st.scored_matches > 0 ? `${Math.round(st.win_percent)}%` : '—';
                 const basedOn = st.scored_matches > 0 && st.scored_matches < st.played
-                    ? `<div class="text-xs mt-2">W–D–L from ${st.scored_matches} matches with scores</div>` : '';
-                const tile = (label, value) =>
-                    `<div class="stat-tile"><span class="stat-label">${label}</span><span class="stat-value">${value}</span></div>`;
+                    ? `<div class="text-xs mt-2">Wins, draws and losses from ${st.scored_matches} matches with scores</div>` : '';
+                const tile = (label, value, cls = '') =>
+                    `<div class="stat-tile ${cls}"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div>`;
                 body.innerHTML = `<div class="stat-tiles">` +
                     tile('Played', st.played) +
-                    tile('W–D–L', `${st.wins}–${st.draws}–${st.losses}`) +
+                    tile('Wins', st.wins, 'stat-win') +
+                    tile('Draws', st.draws, 'stat-draw') +
+                    tile('Losses', st.losses, 'stat-loss') +
                     tile('⚽ Goals', st.goals || 0) +
                     tile('Win %', winPct) +
                     `</div>${basedOn}`;
