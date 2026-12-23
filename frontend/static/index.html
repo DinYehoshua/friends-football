@@ -1306,14 +1306,6 @@
         .team-picker-option:last-child { border-bottom: none; }
         .team-picker-option:active { background: rgba(255,255,255,0.12); }
         .team-picker-option:disabled { opacity: 0.35; }
-        .date-badge {
-            display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-            width: 34px; height: 38px; border-radius: 9px; flex-shrink: 0;
-            background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
-            line-height: 1;
-        }
-        .date-badge .dow { font-size: 8px; font-weight: 700; letter-spacing: 0.08em; color: #B9D8C4; text-transform: uppercase; }
-        .date-badge .dom { font-size: 16px; font-weight: 800; color: #FFFFFF; margin-top: 2px; }
         .history-panel {
             margin-top: 12px;
             background: rgba(0,0,0,0.25);
@@ -2089,7 +2081,6 @@
             return `<article class="history-card" id="history-card-${m.match_date}">
                         <div class="flex items-center justify-between gap-3">
                             <span class="flex items-center gap-2.5">
-                                <span class="date-badge"><span class="dow">${new Date(m.match_date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short' })}</span><span class="dom">${parseInt(m.match_date.slice(8, 10), 10)}</span></span>
                                 <span class="history-date">${formatMatchDate(m.match_date)}</span>
                             </span>
                             ${status}
@@ -2440,8 +2431,7 @@
                     body.textContent = 'No matches in the last 365 days yet — your record will build up from Match History.';
                     return;
                 }
-                // Win % needs a minimum sample to mean anything.
-                const winPct = st.scored_matches >= 5 ? `${Math.round(st.win_percent)}%` : '—';
+                const winPct = st.scored_matches > 0 ? `${Math.round(st.win_percent)}%` : '—';
                 const tile = (label, value, cls = '') =>
                     `<div class="stat-tile ${cls}"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div>`;
                 body.innerHTML = `<div class="stat-tiles">` +
