@@ -420,7 +420,7 @@ func ResolvePlayersFromDB(extractedNames []string) (*ParseResult, error) {
 // getAllPlayers fetches all players from the database.
 func getAllPlayers() ([]database.Player, error) {
 	rows, err := database.DB.Query(`
-		SELECT id, name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating
+		SELECT id, name, COALESCE(phone, ''), email, nickname_aliases, base_skill_rating, base_fitness_rating
 		FROM players
 	`)
 	if err != nil {
