@@ -76,7 +76,7 @@ func getPlayerByPhone(rawPhone string) (*database.Player, error) {
 	intlPhone := "+972" + phone[1:]
 	var player database.Player
 	query := fmt.Sprintf(`
-		SELECT id, name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
+		SELECT id, name, COALESCE(phone, ''), email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
 		FROM players WHERE phone IN (%s, %s)
 	`, database.Placeholder(1), database.Placeholder(2))
 	err = database.DB.QueryRow(query, phone, intlPhone).Scan(&player.ID, &player.Name, &player.Phone, &player.Email, &player.NicknameAliases,
@@ -231,10 +231,11 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 
 // PlayerResponse represents a player in API responses.
 type PlayerResponse struct {
-	ID     int    `json:"id"`
-	Name   string `json:"name"`
-	Tier   int    `json:"tier"`    // 1=Core, 2=Regular, 3=Occasional, 4=Rare
-	IsSelf bool   `json:"is_self"` // true if this is the logged-in user
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	Tier    int    `json:"tier"`     // 1=Core, 2=Regular, 3=Occasional, 4=Rare
+	IsSelf  bool   `json:"is_self"`  // true if this is the logged-in user
+	IsGuest bool   `json:"is_guest"` // true for guests added by name only
 	// Voter's existing ratings for this player (null if not rated)
 	MySkillRating   *int    `json:"my_skill_rating,omitempty"`
 	MyFitnessRating *string `json:"my_fitness_rating,omitempty"` // "Low", "Ok", "Good", "Great", "Excellent"
@@ -258,7 +259,7 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 
 	// Get all players (including the voter), sorted by tier ASC then name ASC
 	query := fmt.Sprintf(`
-		SELECT p.id, p.name, p.tier, ar.skill_rating, ar.fitness_rating
+		SELECT p.id, p.name, p.tier, p.is_guest, ar.skill_rating, ar.fitness_rating
 		FROM players p
 		LEFT JOIN anonymous_ratings ar ON ar.target_id = p.id AND ar.voter_id = %s
 		ORDER BY p.tier ASC, p.name ASC
@@ -274,7 +275,7 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var p PlayerResponse
 		var skillRating, fitnessRating *int
-		if err := rows.Scan(&p.ID, &p.Name, &p.Tier, &skillRating, &fitnessRating); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Tier, &p.IsGuest, &skillRating, &fitnessRating); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to scan player")
 			return
 		}
@@ -673,7 +674,7 @@ func (s *Server) handleClaimAccount(w http.ResponseWriter, r *http.Request) {
 func getPlayerByEmail(email string) (*database.Player, error) {
 	var player database.Player
 	query := fmt.Sprintf(`
-		SELECT id, name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
+		SELECT id, name, COALESCE(phone, ''), email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
 		FROM players WHERE LOWER(email) = LOWER(%s)
 	`, database.Placeholder(1))
 	err := database.DB.QueryRow(query, email).Scan(&player.ID, &player.Name, &player.Phone, &player.Email, &player.NicknameAliases,

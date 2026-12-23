@@ -1,7 +1,11 @@
 package database_test
 
 import (
+	"database/sql"
+	"path/filepath"
 	"testing"
+
+	_ "github.com/mattn/go-sqlite3"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -245,6 +249,84 @@ var _ = Describe("Database", func() {
 			Expect(database.FitnessGood).To(Equal(3))
 			Expect(database.FitnessGreat).To(Equal(4))
 			Expect(database.FitnessExcellent).To(Equal(5))
+		})
+	})
+
+	Context("Versioned migrations", func() {
+		It("migrates an existing pre-guest database without losing data", func() {
+			// Build a database with the old schema (phone UNIQUE NOT NULL,
+			// no is_guest, no schema_migrations) and real data in it.
+			database.Close()
+			dbPath := filepath.Join(GinkgoT().TempDir(), "old.db")
+			raw, err := sql.Open("sqlite3", dbPath)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = raw.Exec(`
+				CREATE TABLE players (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					name TEXT NOT NULL,
+					phone TEXT UNIQUE NOT NULL,
+					email TEXT UNIQUE,
+					nickname_aliases TEXT,
+					base_skill_rating REAL DEFAULT 5.0,
+					base_fitness_rating REAL DEFAULT 3.0,
+					is_admin INTEGER DEFAULT 0,
+					tier INTEGER DEFAULT 3
+				);
+				CREATE TABLE anonymous_ratings (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					voter_id INTEGER REFERENCES players(id),
+					target_id INTEGER REFERENCES players(id),
+					skill_rating INTEGER CHECK (skill_rating BETWEEN 1 AND 10),
+					fitness_rating INTEGER CHECK (fitness_rating BETWEEN 1 AND 5),
+					UNIQUE(voter_id, target_id)
+				);
+				INSERT INTO players (id, name, phone, email, is_admin, tier)
+					VALUES (1, 'Omer', '+972501111111', 'omer@example.com', 1, 1),
+					       (2, 'Dan', '+972502222222', NULL, 0, 2);
+				INSERT INTO anonymous_ratings (voter_id, target_id, skill_rating, fitness_rating)
+					VALUES (1, 2, 8, 4);
+			`)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(raw.Close()).To(Succeed())
+
+			// Init runs the versioned migrations.
+			Expect(database.Init(dbPath)).To(Succeed())
+
+			// Existing data survived, with is_guest defaulting to false.
+			var name, email string
+			var isGuest int
+			err = database.DB.QueryRow(
+				`SELECT name, email, is_guest FROM players WHERE id = 1`).Scan(&name, &email, &isGuest)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(name).To(Equal("Omer"))
+			Expect(email).To(Equal("omer@example.com"))
+			Expect(isGuest).To(Equal(0))
+
+			var ratingCount int
+			err = database.DB.QueryRow(`SELECT COUNT(*) FROM anonymous_ratings`).Scan(&ratingCount)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(ratingCount).To(Equal(1))
+
+			// Guests can now be inserted without a phone, more than once
+			// (NULLs do not collide under UNIQUE).
+			_, err = database.DB.Exec(
+				`INSERT INTO players (name, phone, is_guest) VALUES ('Guest A', NULL, 1), ('Guest B', NULL, 1)`)
+			Expect(err).NotTo(HaveOccurred())
+
+			// Migration 1 is recorded exactly once, and re-running Init
+			// (next deploy) is a no-op.
+			var applied int
+			err = database.DB.QueryRow(
+				`SELECT COUNT(*) FROM schema_migrations WHERE version = 1`).Scan(&applied)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(applied).To(Equal(1))
+
+			database.Close()
+			Expect(database.Init(dbPath)).To(Succeed())
+			var playerCount int
+			err = database.DB.QueryRow(`SELECT COUNT(*) FROM players`).Scan(&playerCount)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(playerCount).To(Equal(4))
 		})
 	})
 })

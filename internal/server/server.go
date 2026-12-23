@@ -29,24 +29,33 @@
 //	  - fitness_category: "Low" (1), "Ok" (2), "Good" (3), "Great" (4), "Excellent" (5)
 //	  - Response: {"success": true, "saved_count": 5}
 //
-// ## Admin Dashboard (requires is_admin=1)
+// ## Generate / Upload (any signed-in user)
+//
+// Despite the /api/admin/ prefix, these are open to every signed-in user.
+// Only POST /api/admin/players (below) is admin-only.
 //
 //	POST /api/admin/upload
 //	  - Upload WhatsApp chat zip file, parse and extract 12 players
-//	  - Requires: session cookie (admin only)
+//	  - Requires: session cookie
 //	  - Content-Type: multipart/form-data
 //	  - Form field: "chat_file" (the .zip file)
 //	  - Response: {"players": [...], "unresolved": [...]}
 //
 //	POST /api/admin/generate-teams
 //	  - Generate balanced teams from 12 players (by ID or name)
-//	  - Requires: session cookie (admin only)
+//	  - Requires: session cookie
 //	  - Body: {"players": [{"id": 1}, {"name": "Guest"}, ...], "consider_fitness": true}
 //	  - Response: {"home": {...}, "away": {...}, "skill_delta": 0.5, "total_cost": 1.5}
 //
+//	POST /api/admin/players
+//	  - Add a player or guest (admin only, is_admin checked in DB)
+//	  - Body: {"name": "Guest Name", "is_guest": true} or
+//	          {"name": "New Player", "phone": "0501234567", "tier": 3}
+//	  - Response: 201 {"id": 42, "name": "...", "tier": 3, "is_guest": true}
+//
 //	POST /api/admin/recalculate-base-ratings
 //	  - Recalculate all players' base ratings from anonymous peer ratings
-//	  - Requires: session cookie (admin only)
+//	  - Requires: session cookie
 //	  - Response: {"success": true, "players_updated": 15}
 //
 // # cURL Examples
@@ -60,12 +69,12 @@
 //	  -d '[{"target_id": 2, "skill_rating": 8, "fitness_category": "Good"}]' \
 //	  -b cookies.txt
 //
-//	# Upload chat file (admin only)
+//	# Upload chat file
 //	curl -X POST http://localhost:8080/api/admin/upload \
 //	  -F "chat_file=@WhatsApp Chat.zip" \
 //	  -b cookies.txt
 //
-//	# Generate teams (admin only)
+//	# Generate teams
 //	curl -X POST http://localhost:8080/api/admin/generate-teams \
 //	  -H "Content-Type: application/json" \
 //	  -d '{"players": [{"id":1},{"id":2},{"name":"Guest"},...], "consider_fitness": true}' \
@@ -83,7 +92,7 @@ import (
 	"os"
 	"time"
 
-	_ "friends-football/internal/database" // Used in requireAdmin (temporarily disabled)
+	"friends-football/internal/database"
 )
 
 const (
@@ -144,11 +153,15 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/draft/current", s.handleSaveCurrentDraft)
 	s.mux.HandleFunc("POST /api/draft/teams", s.handleSaveTeams)
 
-	// Admin endpoints (require admin role)
-	s.mux.HandleFunc("POST /api/admin/upload", s.requireAdmin(s.handleUploadChat))
-	s.mux.HandleFunc("POST /api/admin/generate-teams", s.requireAdmin(s.handleGenerateTeams))
-	s.mux.HandleFunc("POST /api/admin/recalculate-base-ratings", s.requireAdmin(s.handleRecalculateBaseRatings))
-	s.mux.HandleFunc("POST /api/admin/resolve-aliases", s.requireAdmin(s.handleResolveAliases))
+	// Generate/upload endpoints: open to every signed-in user (Din's
+	// decision — only adding players and entering results are admin-only).
+	s.mux.HandleFunc("POST /api/admin/upload", s.requireAuth(s.handleUploadChat))
+	s.mux.HandleFunc("POST /api/admin/generate-teams", s.requireAuth(s.handleGenerateTeams))
+	s.mux.HandleFunc("POST /api/admin/recalculate-base-ratings", s.requireAuth(s.handleRecalculateBaseRatings))
+	s.mux.HandleFunc("POST /api/admin/resolve-aliases", s.requireAuth(s.handleResolveAliases))
+
+	// Admin-only endpoints
+	s.mux.HandleFunc("POST /api/admin/players", s.requireAdmin(s.handleCreatePlayer))
 
 	// Health check and deployed-version identification
 	s.mux.HandleFunc("GET /health", s.handleHealth)
@@ -188,30 +201,38 @@ func (s *Server) registerStaticFiles() {
 	})
 }
 
-// requireAdmin wraps a handler to enforce admin-only access.
-// TEMPORARILY DISABLED: Allow all authenticated users to access admin endpoints
+// requireAuth wraps a handler to require a signed-in user. Most endpoints
+// are open to every signed-in friend; see requireAdmin for the exceptions.
+func (s *Server) requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if _, err := getSessionPlayerID(r); err != nil {
+			writeError(w, http.StatusUnauthorized, "Not authenticated")
+			return
+		}
+		next(w, r)
+	}
+}
+
+// requireAdmin wraps a handler to enforce admin-only access, checking
+// is_admin in the database on every request.
 func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		_, err := getSessionPlayerID(r)
+		playerID, err := getSessionPlayerID(r)
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, "Not authenticated")
 			return
 		}
 
-		// TODO: Re-enable admin check when ready
-		// // Check if player is admin
-		// var isAdmin bool
-		// query := fmt.Sprintf(`SELECT is_admin FROM players WHERE id = %s`, database.Placeholder(1))
-		// err = database.DB.QueryRow(query, playerID).Scan(&isAdmin)
-		// if err != nil {
-		// 	writeError(w, http.StatusUnauthorized, "Player not found")
-		// 	return
-		// }
-		//
-		// if !isAdmin {
-		// 	writeError(w, http.StatusForbidden, "Only the manager can do that!")
-		// 	return
-		// }
+		var isAdmin bool
+		query := fmt.Sprintf(`SELECT is_admin FROM players WHERE id = %s`, database.Placeholder(1))
+		if err := database.DB.QueryRow(query, playerID).Scan(&isAdmin); err != nil {
+			writeError(w, http.StatusUnauthorized, "Player not found")
+			return
+		}
+		if !isAdmin {
+			writeError(w, http.StatusForbidden, "Only admins can do that")
+			return
+		}
 
 		next(w, r)
 	}

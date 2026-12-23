@@ -43,13 +43,14 @@ const sqliteSchema = `
 CREATE TABLE IF NOT EXISTS players (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
-    phone TEXT UNIQUE NOT NULL,
+    phone TEXT UNIQUE,
     email TEXT UNIQUE,
     nickname_aliases TEXT,
     base_skill_rating REAL DEFAULT 5.0,
     base_fitness_rating REAL DEFAULT 3.0,
     is_admin INTEGER DEFAULT 0,
-    tier INTEGER DEFAULT 3
+    tier INTEGER DEFAULT 3,
+    is_guest INTEGER DEFAULT 0
 );
 
 -- Anonymous Peer Ratings Table
@@ -93,13 +94,14 @@ const postgresSchema = `
 CREATE TABLE IF NOT EXISTS players (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
-    phone TEXT UNIQUE NOT NULL,
+    phone TEXT UNIQUE,
     email TEXT UNIQUE,
     nickname_aliases TEXT,
     base_skill_rating DOUBLE PRECISION DEFAULT 5.0,
     base_fitness_rating DOUBLE PRECISION DEFAULT 3.0,
     is_admin BOOLEAN DEFAULT FALSE,
-    tier INTEGER DEFAULT 3
+    tier INTEGER DEFAULT 3,
+    is_guest BOOLEAN DEFAULT FALSE
 );
 
 -- Anonymous Peer Ratings Table
@@ -148,6 +150,7 @@ type Player struct {
 	BaseFitnessRating float64
 	IsAdmin           bool
 	Tier              int // 1=Core, 2=Regular, 3=Occasional, 4=Rare
+	IsGuest           bool
 }
 
 // Init opens a database connection with automatic driver selection.
@@ -202,6 +205,9 @@ func initSQLite(dbPath string) error {
 	if err != nil {
 		return fmt.Errorf("failed to open SQLite database: %w", err)
 	}
+	// SQLite allows one writer at a time; a single connection also keeps
+	// per-connection pragmas (foreign_keys) and :memory: databases coherent.
+	DB.SetMaxOpenConns(1)
 
 	// Verify the connection is valid
 	if err = DB.Ping(); err != nil {
@@ -227,7 +233,10 @@ func initSQLite(dbPath string) error {
 	return nil
 }
 
-// migrate executes the DDL statements based on the active driver.
+// migrate executes the base DDL (CREATE TABLE IF NOT EXISTS) for the active
+// driver, then applies any pending versioned migrations. The base schema
+// always describes the current shape for fresh databases; versioned steps
+// bring existing databases up to date.
 func migrate() error {
 	var schema string
 	switch ActiveDriver {
@@ -237,12 +246,182 @@ func migrate() error {
 		schema = sqliteSchema
 	}
 
-	_, err := DB.Exec(schema)
-	if err != nil {
+	if _, err := DB.Exec(schema); err != nil {
 		return fmt.Errorf("migration failed: %w", err)
+	}
+	if err := runVersionedMigrations(); err != nil {
+		return err
 	}
 	log.Printf("Database migrations completed (%s)", ActiveDriver)
 	return nil
+}
+
+// schemaMigration is one versioned, idempotent schema change. Steps must be
+// safe to run against a database that already has the change (e.g. a fresh
+// database created from the current base schema).
+type schemaMigration struct {
+	version int
+	name    string
+	apply   func(tx *sql.Tx) error
+}
+
+// migrations is the ordered list of schema changes beyond the original
+// CREATE TABLE IF NOT EXISTS schema. Append new steps; never edit old ones.
+var migrations = []schemaMigration{
+	{version: 1, name: "players.phone nullable + players.is_guest", apply: migratePlayersGuest},
+}
+
+// runVersionedMigrations applies pending migrations in order, each in its
+// own transaction, recording applied versions in schema_migrations.
+func runVersionedMigrations() error {
+	if _, err := DB.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
+		version INTEGER PRIMARY KEY,
+		name TEXT NOT NULL,
+		applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+	)`); err != nil {
+		return fmt.Errorf("failed to create schema_migrations: %w", err)
+	}
+
+	for _, m := range migrations {
+		var count int
+		query := fmt.Sprintf(`SELECT COUNT(*) FROM schema_migrations WHERE version = %s`, Placeholder(1))
+		if err := DB.QueryRow(query, m.version).Scan(&count); err != nil {
+			return fmt.Errorf("failed to check migration %d: %w", m.version, err)
+		}
+		if count > 0 {
+			continue
+		}
+
+		// SQLite table rebuilds need foreign keys off, and the pragma is a
+		// no-op inside a transaction, so toggle it around the transaction.
+		if ActiveDriver == DriverSQLite {
+			if _, err := DB.Exec("PRAGMA foreign_keys = OFF;"); err != nil {
+				return fmt.Errorf("migration %d: failed to disable foreign keys: %w", m.version, err)
+			}
+		}
+		err := applyMigration(m)
+		if ActiveDriver == DriverSQLite {
+			if _, pragmaErr := DB.Exec("PRAGMA foreign_keys = ON;"); pragmaErr != nil && err == nil {
+				err = fmt.Errorf("migration %d: failed to re-enable foreign keys: %w", m.version, pragmaErr)
+			}
+		}
+		if err != nil {
+			return err
+		}
+		log.Printf("Applied schema migration %d: %s", m.version, m.name)
+	}
+	return nil
+}
+
+func applyMigration(m schemaMigration) error {
+	tx, err := DB.Begin()
+	if err != nil {
+		return fmt.Errorf("migration %d: failed to begin: %w", m.version, err)
+	}
+	defer tx.Rollback()
+
+	if err := m.apply(tx); err != nil {
+		return fmt.Errorf("migration %d (%s) failed: %w", m.version, m.name, err)
+	}
+	insert := fmt.Sprintf(`INSERT INTO schema_migrations (version, name) VALUES (%s, %s)`, Placeholder(1), Placeholder(2))
+	if _, err := tx.Exec(insert, m.version, m.name); err != nil {
+		return fmt.Errorf("migration %d: failed to record: %w", m.version, err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("migration %d: failed to commit: %w", m.version, err)
+	}
+	return nil
+}
+
+// migratePlayersGuest makes players.phone nullable (guests have no phone)
+// and adds players.is_guest.
+func migratePlayersGuest(tx *sql.Tx) error {
+	if ActiveDriver == DriverPostgres {
+		if _, err := tx.Exec(`ALTER TABLE players ALTER COLUMN phone DROP NOT NULL`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`ALTER TABLE players ADD COLUMN IF NOT EXISTS is_guest BOOLEAN NOT NULL DEFAULT FALSE`); err != nil {
+			return err
+		}
+		return nil
+	}
+
+	// SQLite cannot drop NOT NULL or add a column with all constraints in
+	// place, so rebuild the table when the current shape is outdated.
+	columns, err := sqliteTableColumns(tx, "players")
+	if err != nil {
+		return err
+	}
+	phone, hasPhone := columns["phone"]
+	_, hasGuest := columns["is_guest"]
+	if hasPhone && !phone.notNull && hasGuest {
+		return nil // Fresh database already on the current schema.
+	}
+
+	guestExpr := "0"
+	if hasGuest {
+		guestExpr = "is_guest"
+	}
+	statements := []string{
+		`CREATE TABLE players_new (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			phone TEXT UNIQUE,
+			email TEXT UNIQUE,
+			nickname_aliases TEXT,
+			base_skill_rating REAL DEFAULT 5.0,
+			base_fitness_rating REAL DEFAULT 3.0,
+			is_admin INTEGER DEFAULT 0,
+			tier INTEGER DEFAULT 3,
+			is_guest INTEGER DEFAULT 0
+		)`,
+		fmt.Sprintf(`INSERT INTO players_new
+			(id, name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier, is_guest)
+			SELECT id, name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier, %s
+			FROM players`, guestExpr),
+		`DROP TABLE players`,
+		`ALTER TABLE players_new RENAME TO players`,
+		`CREATE INDEX IF NOT EXISTS idx_players_phone ON players(phone)`,
+	}
+	// legacy_alter_table keeps other tables' REFERENCES players(id) pointing
+	// at "players" instead of being rewritten to "players_new" on rename.
+	if _, err := tx.Exec(`PRAGMA legacy_alter_table = ON`); err != nil {
+		return err
+	}
+	for _, stmt := range statements {
+		if _, err := tx.Exec(stmt); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(`PRAGMA legacy_alter_table = OFF`); err != nil {
+		return err
+	}
+	return nil
+}
+
+type sqliteColumn struct {
+	notNull bool
+}
+
+func sqliteTableColumns(tx *sql.Tx, table string) (map[string]sqliteColumn, error) {
+	rows, err := tx.Query(fmt.Sprintf(`PRAGMA table_info(%s)`, table))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	columns := make(map[string]sqliteColumn)
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull, pk int
+		var defaultValue sql.NullString
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &defaultValue, &pk); err != nil {
+			return nil, err
+		}
+		columns[name] = sqliteColumn{notNull: notNull != 0}
+	}
+	return columns, rows.Err()
 }
 
 // Close safely closes the database connection.
@@ -294,7 +473,7 @@ func GetPlayersByIDs(ids []int) ([]Player, error) {
 	}
 
 	placeholders, args := BuildInClause(ids)
-	query := fmt.Sprintf(`SELECT id, name, phone, email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
+	query := fmt.Sprintf(`SELECT id, name, COALESCE(phone, ''), email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier, is_guest
 	          FROM players WHERE id IN (%s)`, placeholders)
 
 	rows, err := DB.Query(query, args...)
@@ -306,7 +485,7 @@ func GetPlayersByIDs(ids []int) ([]Player, error) {
 	var players []Player
 	for rows.Next() {
 		var p Player
-		if err := rows.Scan(&p.ID, &p.Name, &p.Phone, &p.Email, &p.NicknameAliases, &p.BaseSkillRating, &p.BaseFitnessRating, &p.IsAdmin, &p.Tier); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Phone, &p.Email, &p.NicknameAliases, &p.BaseSkillRating, &p.BaseFitnessRating, &p.IsAdmin, &p.Tier, &p.IsGuest); err != nil {
 			return nil, fmt.Errorf("failed to scan player: %w", err)
 		}
 		players = append(players, p)
