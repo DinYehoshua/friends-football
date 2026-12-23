@@ -160,6 +160,12 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/admin/recalculate-base-ratings", s.requireAuth(s.handleRecalculateBaseRatings))
 	s.mux.HandleFunc("POST /api/admin/resolve-aliases", s.requireAuth(s.handleResolveAliases))
 
+	// Match History + statistics (score entry is admin-only)
+	s.mux.HandleFunc("GET /api/history", s.handleGetHistory)
+	s.mux.HandleFunc("PUT /api/history/{match_date}/score", s.requireAdmin(s.handleSetMatchScore))
+	s.mux.HandleFunc("GET /api/stats/me", s.handleGetMyStats)
+	s.mux.HandleFunc("GET /api/stats/players", s.handleGetAllStats)
+
 	// Admin-only endpoints
 	s.mux.HandleFunc("POST /api/admin/players", s.requireAdmin(s.handleCreatePlayer))
 

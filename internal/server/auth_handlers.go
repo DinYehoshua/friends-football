@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net/http"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -236,6 +237,8 @@ type PlayerResponse struct {
 	Tier    int    `json:"tier"`     // 1=Core, 2=Regular, 3=Occasional, 4=Rare
 	IsSelf  bool   `json:"is_self"`  // true if this is the logged-in user
 	IsGuest bool   `json:"is_guest"` // true for guests added by name only
+	// Appearances in the last 365 days (Match History); primary sort key
+	Attendance int `json:"attendance"`
 	// Voter's existing ratings for this player (null if not rated)
 	MySkillRating   *int    `json:"my_skill_rating,omitempty"`
 	MyFitnessRating *string `json:"my_fitness_rating,omitempty"` // "Low", "Ok", "Good", "Great", "Excellent"
@@ -243,7 +246,8 @@ type PlayerResponse struct {
 
 // handleGetPlayers returns all players including the logged-in user, with voter's existing ratings.
 // The current user is marked with is_self: true.
-// Results are sorted by tier ASC (Core first) then name ASC.
+// Results are sorted by attendance (last 365 days) DESC, then tier ASC,
+// then name ASC — regulars first, tier breaks ties (Din, 2026-12-23).
 //
 //	GET /api/players
 //	Requires: session cookie
@@ -257,12 +261,16 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("[Players] %s fetching player list", getPlayerName(voterID))
 
-	// Get all players (including the voter), sorted by tier ASC then name ASC
+	attendance, err := database.GetAttendanceCounts()
+	if err != nil {
+		log.Printf("[Players] Error fetching attendance: %v", err)
+		attendance = map[int]int{}
+	}
+
 	query := fmt.Sprintf(`
 		SELECT p.id, p.name, p.tier, p.is_guest, ar.skill_rating, ar.fitness_rating
 		FROM players p
 		LEFT JOIN anonymous_ratings ar ON ar.target_id = p.id AND ar.voter_id = %s
-		ORDER BY p.tier ASC, p.name ASC
 	`, database.Placeholder(1))
 	rows, err := database.DB.Query(query, voterID)
 	if err != nil {
@@ -288,8 +296,18 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 			category := mapFitnessToCategory(*fitnessRating)
 			p.MyFitnessRating = &category
 		}
+		p.Attendance = attendance[p.ID]
 		players = append(players, p)
 	}
+	sort.Slice(players, func(i, j int) bool {
+		if players[i].Attendance != players[j].Attendance {
+			return players[i].Attendance > players[j].Attendance
+		}
+		if players[i].Tier != players[j].Tier {
+			return players[i].Tier < players[j].Tier
+		}
+		return players[i].Name < players[j].Name
+	})
 
 	if players == nil {
 		players = []PlayerResponse{} // Return empty array instead of null

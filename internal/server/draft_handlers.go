@@ -22,10 +22,26 @@ type SaveDraftRequest struct {
 	GuestNames []string `json:"guest_names"`
 }
 
-// SaveTeamsRequest represents the request to save teams (names only).
+// SaveTeamsRequest represents the request to save teams. Names are kept
+// for the draft display; the optional parallel ID arrays (0 = guest /
+// resolve by name) let Match History link real player records.
 type SaveTeamsRequest struct {
-	BlueTeam  []string `json:"blue_team"`
-	WhiteTeam []string `json:"white_team"`
+	BlueTeam     []string `json:"blue_team"`
+	WhiteTeam    []string `json:"white_team"`
+	BlueTeamIDs  []int    `json:"blue_team_ids,omitempty"`
+	WhiteTeamIDs []int    `json:"white_team_ids,omitempty"`
+}
+
+func teamMembers(names []string, ids []int) []database.TeamMember {
+	members := make([]database.TeamMember, 0, len(names))
+	for i, name := range names {
+		m := database.TeamMember{Name: name}
+		if i < len(ids) {
+			m.ID = ids[i]
+		}
+		members = append(members, m)
+	}
+	return members
 }
 
 // handleGetCurrentDraft returns the draft for the upcoming Saturday.
@@ -117,8 +133,8 @@ func (s *Server) handleSaveCurrentDraft(w http.ResponseWriter, r *http.Request) 
 // handleSaveTeams saves the final team assignments for the upcoming Saturday.
 //
 //	POST /api/draft/teams
-//	Requires: session cookie (admin only)
-//	Body: {"blue_team": ["Player1", "Player2"], "white_team": ["Player3", "Player4"]}
+//	Requires: session cookie
+//	Body: {"blue_team": ["Player1"], "white_team": ["Player3"], "blue_team_ids": [1], "white_team_ids": [3]}
 //	Response: {"success": true, "match_date": "2026-06-27"}
 func (s *Server) handleSaveTeams(w http.ResponseWriter, r *http.Request) {
 	playerID, err := getSessionPlayerID(r)
@@ -137,6 +153,15 @@ func (s *Server) handleSaveTeams(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("[Draft] Error saving teams: %v", err)
 		writeError(w, http.StatusInternalServerError, "Failed to save teams")
+		return
+	}
+
+	// The last saved teams for a Saturday are its Match History entry.
+	if err := database.SaveMatchTeams(database.GetUpcomingSaturday(),
+		teamMembers(req.BlueTeam, req.BlueTeamIDs),
+		teamMembers(req.WhiteTeam, req.WhiteTeamIDs), playerID); err != nil {
+		log.Printf("[History] Error saving match teams: %v", err)
+		writeError(w, http.StatusInternalServerError, "Teams saved to draft, but failed to save to match history")
 		return
 	}
 

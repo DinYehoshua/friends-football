@@ -78,6 +78,30 @@ CREATE TABLE IF NOT EXISTS weekly_drafts (
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Match History (one row per Saturday; see history.go)
+CREATE TABLE IF NOT EXISTS matches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_date TEXT UNIQUE NOT NULL,
+    score_blue INTEGER,
+    score_white INTEGER,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_by INTEGER REFERENCES players(id),
+    score_updated_by INTEGER REFERENCES players(id),
+    score_updated_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS match_players (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_id INTEGER NOT NULL REFERENCES matches(id),
+    player_id INTEGER REFERENCES players(id),
+    guest_name TEXT,
+    team TEXT NOT NULL CHECK (team IN ('blue','white')),
+    goals INTEGER,
+    assists INTEGER,
+    UNIQUE(match_id, player_id)
+);
+
 -- Index for faster lookups by phone number
 CREATE INDEX IF NOT EXISTS idx_players_phone ON players(phone);
 
@@ -127,6 +151,30 @@ CREATE TABLE IF NOT EXISTS weekly_drafts (
     score_white INTEGER,
     created_by INTEGER REFERENCES players(id),
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Match History (one row per Saturday; see history.go)
+CREATE TABLE IF NOT EXISTS matches (
+    id SERIAL PRIMARY KEY,
+    match_date TEXT UNIQUE NOT NULL,
+    score_blue INTEGER,
+    score_white INTEGER,
+    status TEXT NOT NULL DEFAULT 'draft',
+    created_by INTEGER REFERENCES players(id),
+    score_updated_by INTEGER REFERENCES players(id),
+    score_updated_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS match_players (
+    id SERIAL PRIMARY KEY,
+    match_id INTEGER NOT NULL REFERENCES matches(id),
+    player_id INTEGER REFERENCES players(id),
+    guest_name TEXT,
+    team TEXT NOT NULL CHECK (team IN ('blue','white')),
+    goals INTEGER,
+    assists INTEGER,
+    UNIQUE(match_id, player_id)
 );
 
 -- Index for faster lookups by phone number
@@ -269,6 +317,7 @@ type schemaMigration struct {
 // CREATE TABLE IF NOT EXISTS schema. Append new steps; never edit old ones.
 var migrations = []schemaMigration{
 	{version: 1, name: "players.phone nullable + players.is_guest", apply: migratePlayersGuest},
+	{version: 2, name: "matches + match_players with weekly_drafts backfill", apply: migrateMatchHistory},
 }
 
 // runVersionedMigrations applies pending migrations in order, each in its

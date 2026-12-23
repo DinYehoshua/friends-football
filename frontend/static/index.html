@@ -994,7 +994,7 @@
                 <button id="tab-rate" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors" onclick="showView('rate')">
                     Rate Players
                 </button>
-                <button id="tab-history" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors text-text-secondary" onclick="handleHistoryTabClick(event)">
+                <button id="tab-history" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors text-text-secondary" onclick="showView('history')">
                     Match History
                 </button>
                 <button id="tab-admin" class="nav-tab px-4 py-2 text-sm rounded-lg transition-colors" onclick="showView('admin')">
@@ -1074,6 +1074,15 @@
                 <button class="add-player-btn hidden flex-shrink-0 border border-border rounded-lg px-3 py-2 text-sm text-text-secondary hover:border-accent hover:text-accent transition-colors" onclick="openAddPlayerModal()">+ Add Player</button>
             </div>
 
+            <!-- My Stats (last 365 days, from Match History) -->
+            <div id="my-stats" class="mx-4 mb-3 rounded-xl border border-border bg-white/5 px-4 py-3 hidden">
+                <div class="flex items-center justify-between">
+                    <span class="text-sm font-semibold">My Stats</span>
+                    <span class="text-xs text-text-secondary">last year</span>
+                </div>
+                <div id="my-stats-body" class="mt-2 text-sm text-text-secondary">Loading…</div>
+            </div>
+
             <!-- Roster with charcoal container -->
             <div class="roster-container flex-1 mx-4 content-with-sticky-footer-small">
                 <!-- Table header -->
@@ -1106,6 +1115,15 @@
                     </button>
                 </div>
             </div>
+        </div>
+
+        <!-- View: Match History feed -->
+        <div id="view-history" class="view hidden p-4 max-w-2xl mx-auto safe-bottom">
+            <h2 class="text-xl font-semibold mb-1">Match History</h2>
+            <p class="text-text-secondary text-sm mb-4">Saturday after Saturday — Blues vs Whites.</p>
+            <div id="history-list" class="space-y-4"></div>
+            <div id="history-state" class="text-center text-text-secondary text-sm py-8">Loading…</div>
+            <button id="history-more-btn" class="hidden w-full border border-border rounded-lg py-3 mt-4 text-text-secondary hover:border-accent hover:text-accent transition-colors text-sm" onclick="loadMoreHistory()">Load older matches</button>
         </div>
 
         <!-- View C: Generate Kohot (Admin) -->
@@ -1579,6 +1597,12 @@
                 document.getElementById('nav-tabs').classList.remove('hidden');
                 document.getElementById('tab-rate').classList.add('text-accent', 'bg-accent/10');
                 document.getElementById('tab-rate').classList.remove('text-text-secondary');
+            } else if (view === 'history') {
+                document.getElementById('view-history').classList.remove('hidden');
+                document.getElementById('nav-tabs').classList.remove('hidden');
+                document.getElementById('tab-history').classList.add('text-accent', 'bg-accent/10');
+                document.getElementById('tab-history').classList.remove('text-text-secondary');
+                loadHistory();
             } else if (view === 'admin') {
                 // Show the manual selection view as the default for Generate Kohot
                 document.getElementById('view-manual-selection').classList.remove('hidden');
@@ -1638,51 +1662,147 @@
             }, 3000);
         }
 
-        // Handle Match History tab click - show "Coming Soon" tooltip for everyone
-        function handleHistoryTabClick(e) {
-            e.preventDefault();
-            showComingSoonTooltip(e.target);
+        // ============ Match History ============
+        let historyBefore = null; // pagination cursor (oldest date loaded)
+
+        function formatMatchDate(dateStr) {
+            const d = new Date(dateStr + 'T12:00:00');
+            return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
         }
 
-        function showComingSoonTooltip(targetElement) {
-            // Remove any existing tooltip
-            const existingTooltip = document.querySelector('.admin-tooltip');
-            if (existingTooltip) {
-                existingTooltip.remove();
+        function historyTeamHtml(players, label, colorClass) {
+            const items = players.map(p =>
+                `<li class="truncate">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary">(guest)</span>' : ''}</li>`).join('');
+            return `<div class="flex-1 min-w-0">
+                        <div class="text-xs font-semibold tracking-wide ${colorClass} mb-1">${label}</div>
+                        <ul class="text-sm space-y-0.5">${items || '<li class="text-text-secondary">—</li>'}</ul>
+                    </div>`;
+        }
+
+        function historyCardHtml(m) {
+            const hasScore = m.score_blue !== null && m.score_blue !== undefined;
+            const score = hasScore ? `${m.score_blue} – ${m.score_white}` : '—';
+            const adminEdit = isAdmin ? `
+                    <div class="mt-3 flex items-center justify-center gap-2">
+                        <input id="score-blue-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
+                               value="${hasScore ? m.score_blue : ''}" placeholder="Blue"
+                               class="w-20 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
+                        <span class="text-text-secondary">–</span>
+                        <input id="score-white-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
+                               value="${hasScore ? m.score_white : ''}" placeholder="White"
+                               class="w-20 bg-[#1A1A1A] border border-border rounded-lg px-2 py-1.5 text-sm text-center focus:border-accent focus:outline-none">
+                        <button onclick="saveMatchScore('${m.match_date}')"
+                                class="border border-border rounded-lg px-3 py-1.5 text-sm text-text-secondary hover:border-accent hover:text-accent transition-colors">
+                            ${hasScore ? 'Update result' : 'Save result'}
+                        </button>
+                    </div>` : '';
+            return `<div class="rounded-2xl border border-border bg-white/5 p-4">
+                        <div class="text-center text-sm text-text-secondary mb-2">${formatMatchDate(m.match_date)}</div>
+                        <div class="text-center text-3xl font-bold mb-3">${score}</div>
+                        <div class="flex gap-4">
+                            ${historyTeamHtml(m.blue, 'BLUE', 'text-accent-blue')}
+                            ${historyTeamHtml(m.white, 'WHITE', 'text-text-primary')}
+                        </div>
+                        ${adminEdit}
+                    </div>`;
+        }
+
+        async function fetchHistoryPage(before) {
+            const params = new URLSearchParams({ limit: '20' });
+            if (before) params.set('before', before);
+            const res = await fetch('/api/history?' + params.toString());
+            if (!res.ok) throw new Error('Failed to load history');
+            return res.json();
+        }
+
+        async function loadHistory() {
+            const list = document.getElementById('history-list');
+            const state = document.getElementById('history-state');
+            const moreBtn = document.getElementById('history-more-btn');
+            list.innerHTML = '';
+            state.textContent = 'Loading…';
+            state.classList.remove('hidden');
+            moreBtn.classList.add('hidden');
+            historyBefore = null;
+            try {
+                const matches = await fetchHistoryPage(null);
+                if (matches.length === 0) {
+                    state.textContent = 'No matches yet. Saved teams for a Saturday will appear here.';
+                    return;
+                }
+                state.classList.add('hidden');
+                list.innerHTML = matches.map(historyCardHtml).join('');
+                historyBefore = matches[matches.length - 1].match_date;
+                moreBtn.classList.toggle('hidden', matches.length < 20);
+            } catch (err) {
+                state.textContent = 'Could not load match history. Pull to retry by reopening this tab.';
             }
+        }
 
-            // Create tooltip
-            const tooltip = document.createElement('div');
-            tooltip.className = 'admin-tooltip';
-            tooltip.textContent = 'Coming Soon';
-            document.body.appendChild(tooltip);
-
-            // Position tooltip below the button
-            const rect = targetElement.getBoundingClientRect();
-            const tooltipWidth = tooltip.offsetWidth;
-            let left = rect.left + (rect.width / 2) - (tooltipWidth / 2);
-
-            // Ensure tooltip doesn't overflow viewport on mobile
-            const padding = 8;
-            if (left < padding) {
-                left = padding;
-            } else if (left + tooltipWidth > window.innerWidth - padding) {
-                left = window.innerWidth - tooltipWidth - padding;
+        async function loadMoreHistory() {
+            const list = document.getElementById('history-list');
+            const moreBtn = document.getElementById('history-more-btn');
+            moreBtn.disabled = true;
+            try {
+                const matches = await fetchHistoryPage(historyBefore);
+                if (matches.length > 0) {
+                    list.insertAdjacentHTML('beforeend', matches.map(historyCardHtml).join(''));
+                    historyBefore = matches[matches.length - 1].match_date;
+                }
+                moreBtn.classList.toggle('hidden', matches.length < 20);
+            } catch (err) {
+                showToast('Could not load older matches');
+            } finally {
+                moreBtn.disabled = false;
             }
+        }
 
-            tooltip.style.top = `${rect.bottom + 8}px`;
-            tooltip.style.left = `${left}px`;
+        async function saveMatchScore(matchDate) {
+            const blue = parseInt(document.getElementById('score-blue-' + matchDate).value, 10);
+            const white = parseInt(document.getElementById('score-white-' + matchDate).value, 10);
+            if (isNaN(blue) || isNaN(white) || blue < 0 || blue > 99 || white < 0 || white > 99) {
+                showToast('Enter both scores (0–99)');
+                return;
+            }
+            try {
+                const res = await fetch(`/api/history/${matchDate}/score`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ score_blue: blue, score_white: white })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    showToast(data.error || 'Failed to save result');
+                    return;
+                }
+                showToast('Result saved');
+                loadHistory();
+                loadMyStats();
+            } catch (err) {
+                showToast('Connection error');
+            }
+        }
 
-            // Trigger animation
-            requestAnimationFrame(() => {
-                tooltip.classList.add('show');
-            });
-
-            // Auto-remove after 3 seconds
-            setTimeout(() => {
-                tooltip.classList.remove('show');
-                setTimeout(() => tooltip.remove(), 200);
-            }, 3000);
+        async function loadMyStats() {
+            const card = document.getElementById('my-stats');
+            const body = document.getElementById('my-stats-body');
+            try {
+                const res = await fetch('/api/stats/me');
+                if (!res.ok) return;
+                const st = await res.json();
+                card.classList.remove('hidden');
+                if (st.played === 0) {
+                    body.textContent = 'No matches in the last year yet — your record will build up from Match History.';
+                    return;
+                }
+                const winPct = st.scored_matches > 0 ? ` · Win ${Math.round(st.win_percent)}%` : '';
+                const basedOn = st.scored_matches > 0 && st.scored_matches < st.played
+                    ? ` <span class="text-xs">(W-D-L from ${st.scored_matches} matches with scores)</span>` : '';
+                body.innerHTML = `Played <strong class="text-text-primary">${st.played}</strong> · ` +
+                    `W ${st.wins} – D ${st.draws} – L ${st.losses}${winPct}${basedOn}`;
+            } catch (err) {
+                // Stats are decorative on this screen; keep the card hidden.
+            }
         }
 
         // ============ Google OAuth ============
@@ -2019,6 +2139,7 @@
 
                 visibleCount = 0;
                 renderPlayers();
+                loadMyStats();
             } catch (err) {
                 console.error(err);
             }
@@ -2073,7 +2194,7 @@
                     <div class="roster-row ${stateClass}" data-player-id="${p.id}">
                         <!-- Player name (no tier badge) -->
                         <div class="min-w-0">
-                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary border border-border rounded px-1">Guest</span>' : ''}</span>
+                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary border border-border rounded px-1">Guest</span>' : ''}${p.attendance ? ` <span class="text-xs text-text-secondary">· ${p.attendance} games</span>` : ''}</span>
                         </div>
 
                         <!-- Fitness dropdown (center) -->
@@ -2562,9 +2683,10 @@
             const container = document.getElementById('player-selection-list');
             const searchQuery = (document.getElementById('player-search-input')?.value || '').trim().toLowerCase();
 
-            // Sort players by tier (ascending) then by name
+            // Sort by attendance (last year) descending, tier as tie-break
             // allPlayers now includes the current user from API
             let sortedPlayers = [...allPlayers].sort((a, b) => {
+                if ((b.attendance || 0) !== (a.attendance || 0)) return (b.attendance || 0) - (a.attendance || 0);
                 if (a.tier !== b.tier) return a.tier - b.tier;
                 return a.name.localeCompare(b.name);
             });
@@ -3140,8 +3262,8 @@
             window.scrollTo(0, 0);
 
             // Store teams with skills for swapping calculations
-            whiteTeam = data.home.players.map(p => ({ name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
-            blueTeam = data.away.players.map(p => ({ name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
+            whiteTeam = data.home.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
+            blueTeam = data.away.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
             teamSkills = {
                 white: data.home.total_skill,
                 blue: data.away.total_skill
@@ -3162,9 +3284,14 @@
             // Scroll to top of page
             window.scrollTo(0, 0);
 
-            // Store teams - saved teams only have names, no skill/fitness
-            whiteTeam = savedWhiteTeam.map(name => ({ name, skill: 5, fitness: 3 }));
-            blueTeam = savedBlueTeam.map(name => ({ name, skill: 5, fitness: 3 }));
+            // Store teams - saved teams only have names, no skill/fitness.
+            // Resolve IDs by unique name so re-saving keeps history linked.
+            const idByName = (name) => {
+                const matches = allPlayers.filter(p => p.name === name);
+                return matches.length === 1 ? matches[0].id : 0;
+            };
+            whiteTeam = savedWhiteTeam.map(name => ({ id: idByName(name), name, skill: 5, fitness: 3 }));
+            blueTeam = savedBlueTeam.map(name => ({ id: idByName(name), name, skill: 5, fitness: 3 }));
             teamSkills = { white: 0, blue: 0 };
 
             renderTeams();
@@ -3420,7 +3547,9 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         blue_team: blueTeam.map(p => p.name),
-                        white_team: whiteTeam.map(p => p.name)
+                        white_team: whiteTeam.map(p => p.name),
+                        blue_team_ids: blueTeam.map(p => p.id || 0),
+                        white_team_ids: whiteTeam.map(p => p.id || 0)
                     })
                 });
 
@@ -3494,8 +3623,8 @@
                 }
 
                 // Update teams with new data
-                whiteTeam = data.home.players.map(p => ({ name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
-                blueTeam = data.away.players.map(p => ({ name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
+                whiteTeam = data.home.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
+                blueTeam = data.away.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
                 teamSkills = {
                     white: data.home.total_skill,
                     blue: data.away.total_skill
