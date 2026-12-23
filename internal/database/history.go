@@ -151,18 +151,10 @@ var seedMatches = []seedMatch{
 		[]string{"Farhi", "Ohad", "Omri", "Ido", "Yarden Knafo", "Tamir"}},
 }
 
-// seedPastMatches inserts the six recorded Saturdays (migration 3).
-// Idempotent: dates that already have a match are skipped, so a Saturday
-// already backfilled from drafts is never overwritten. Names link to a
-// player only on a unique match; guests and ambiguous names stay
-// name-only and are never linked later. If none of the seed names match
-// a registered player this is not the group's database (fresh install
-// or tests), so nothing is seeded.
-func seedPastMatches(tx *sql.Tx) error {
-	nameToIDs, err := playerNameIndex(tx)
-	if err != nil {
-		return err
-	}
+// recognisedSeedNames counts seed names that match exactly one
+// registered player. Zero means this is not the group's database
+// (fresh install or tests), so seed data must not be applied.
+func recognisedSeedNames(nameToIDs map[string][]int) int {
 	recognised := 0
 	for _, m := range seedMatches {
 		for _, name := range append(append([]string{}, m.white...), m.blue...) {
@@ -171,12 +163,76 @@ func seedPastMatches(tx *sql.Tx) error {
 			}
 		}
 	}
-	if recognised == 0 {
+	return recognised
+}
+
+// fillSeedScore applies the recorded seed score to an existing match
+// for that Saturday, but only when both scores are still NULL (e.g. the
+// match was backfilled from weekly_drafts, which carried no result).
+// A manual/non-null score is never overwritten, and a partial score is
+// left untouched rather than guessed. Teams and goals are not touched.
+func fillSeedScore(tx *sql.Tx, m seedMatch) (bool, error) {
+	q := fmt.Sprintf(`UPDATE matches
+		SET score_blue = %s, score_white = %s, status = 'played'
+		WHERE match_date = %s AND score_blue IS NULL AND score_white IS NULL`,
+		Placeholder(1), Placeholder(2), Placeholder(3))
+	res, err := tx.Exec(q, m.scoreBlue, m.scoreWhite, m.date)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return err == nil && n > 0, err
+}
+
+// reconcileSeededScores is migration 4. Production deployed migrations
+// 2+3 before the seed-overlap fix: the backfill created three of the
+// seeded Saturdays (2026-11-28, 2026-12-12, 2026-12-19) with NULL
+// scores, and the seed then skipped those dates, losing the recorded
+// results. This fills both-NULL scores on existing seeded Saturdays
+// only; it creates no matches, so a fresh/test database where the seed
+// was skipped stays empty. Idempotent.
+func reconcileSeededScores(tx *sql.Tx) error {
+	nameToIDs, err := playerNameIndex(tx)
+	if err != nil {
+		return err
+	}
+	if recognisedSeedNames(nameToIDs) == 0 {
+		log.Println("Match history seed score reconciliation: no seed names match registered players, skipping")
+		return nil
+	}
+	filled := 0
+	for _, m := range seedMatches {
+		ok, err := fillSeedScore(tx, m)
+		if err != nil {
+			return err
+		}
+		if ok {
+			filled++
+		}
+	}
+	log.Printf("Match history seed score reconciliation: %d existing matches filled with recorded scores", filled)
+	return nil
+}
+
+// seedPastMatches inserts the six recorded Saturdays (migration 3).
+// Idempotent: a date that already has a match (e.g. backfilled from
+// drafts) keeps its teams, but a both-NULL score is filled from the
+// recorded result. Names link to a player only on a unique match;
+// guests and ambiguous names stay name-only and are never linked
+// later. If none of the seed names match a registered player this is
+// not the group's database (fresh install or tests), so nothing is
+// seeded.
+func seedPastMatches(tx *sql.Tx) error {
+	nameToIDs, err := playerNameIndex(tx)
+	if err != nil {
+		return err
+	}
+	if recognisedSeedNames(nameToIDs) == 0 {
 		log.Println("Match history seed: no seed names match registered players, skipping")
 		return nil
 	}
 
-	created, linked, guests := 0, 0, 0
+	created, linked, guests, filled := 0, 0, 0, 0
 	for _, m := range seedMatches {
 		var existing int
 		q := fmt.Sprintf(`SELECT COUNT(*) FROM matches WHERE match_date = %s`, Placeholder(1))
@@ -184,6 +240,13 @@ func seedPastMatches(tx *sql.Tx) error {
 			return err
 		}
 		if existing > 0 {
+			ok, err := fillSeedScore(tx, m)
+			if err != nil {
+				return err
+			}
+			if ok {
+				filled++
+			}
 			continue
 		}
 		matchID, err := insertMatch(tx, m.date, m.scoreBlue, m.scoreWhite, "played", nil)
@@ -213,7 +276,7 @@ func seedPastMatches(tx *sql.Tx) error {
 			}
 		}
 	}
-	log.Printf("Match history seed: %d matches created, %d players linked by unique name, %d kept as guest names", created, linked, guests)
+	log.Printf("Match history seed: %d matches created, %d players linked by unique name, %d kept as guest names, %d existing scores filled", created, linked, guests, filled)
 	return nil
 }
 
