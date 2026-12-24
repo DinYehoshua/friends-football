@@ -1621,6 +1621,9 @@
                     <!-- Roster rows rendered here -->
                 </div>
                 <div id="players-sentinel" class="h-2"></div>
+                <div class="px-4 py-4 text-center">
+                    <button class="remove-players-btn hidden history-action-btn" onclick="openRemovePlayersModal()">Remove players</button>
+                </div>
             </div>
             <div id="autosave-status" class="autosave-toast" role="status" aria-live="polite"></div>
 
@@ -2023,6 +2026,22 @@
                     <button id="add-player-submit" class="flex-1 btn-primary py-2.5 text-sm disabled:opacity-50" onclick="submitAddPlayer()">Add</button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Remove players modal (admin only): archive, never delete.
+         History stays; restore from the Archived section below. -->
+    <div id="remove-players-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto bg-black/80 backdrop-blur-sm p-4 pt-[6dvh]" onclick="if (event.target === this) closeRemovePlayersModal()">
+        <div class="w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-xl history-card border border-white/15 p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="remove-players-title">
+            <h3 id="remove-players-title" class="text-lg font-semibold mb-1">Remove players</h3>
+            <p class="text-sm text-text-secondary mb-4">Removed players disappear from Ratings and Generate, but their match history stays. You can restore them anytime.</p>
+            <div id="remove-players-list" class="space-y-1"></div>
+            <div id="archived-players-section" class="mt-5 hidden">
+                <h4 class="text-sm font-semibold mb-2">Archived</h4>
+                <div id="archived-players-list" class="space-y-1"></div>
+            </div>
+            <p id="remove-players-error" class="text-red-500 text-sm mt-3 hidden"></p>
+            <button class="w-full border border-white/15 rounded-lg py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors mt-4" onclick="closeRemovePlayersModal()">Close</button>
         </div>
     </div>
 
@@ -2884,7 +2903,7 @@
 
         // ============ Add Player (admin only) ============
         function refreshAdminUI() {
-            document.querySelectorAll('.add-player-btn').forEach(btn => {
+            document.querySelectorAll('.add-player-btn, .remove-players-btn').forEach(btn => {
                 btn.classList.toggle('hidden', !isAdmin);
             });
         }
@@ -2901,6 +2920,77 @@
             const modal = document.getElementById('add-player-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
+        }
+
+        // ============ Remove players (admin only, archive) ============
+        async function openRemovePlayersModal() {
+            const modal = document.getElementById('remove-players-modal');
+            document.getElementById('remove-players-error').classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            await renderRemovePlayers();
+        }
+
+        function closeRemovePlayersModal() {
+            const modal = document.getElementById('remove-players-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function renderRemovePlayers() {
+            const list = document.getElementById('remove-players-list');
+            list.innerHTML = allPlayers
+                .filter(p => !p.is_guest && p.id !== myPlayerId)
+                .map(p => `
+                    <div class="team-edit-row">
+                        <span class="team-edit-name">${escapeHtml(p.name)}
+                            <span class="text-xs text-text-secondary">· ${p.attendance || 0} games</span></span>
+                        <button class="team-edit-remove" aria-label="Remove ${escapeHtml(p.name)}"
+                            onclick="confirmArchivePlayer(${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}', ${p.attendance || 0})">−</button>
+                    </div>`).join('') ||
+                '<p class="text-sm text-text-secondary">No players to remove.</p>';
+            try {
+                const res = await fetch('/api/admin/archived-players');
+                const archived = res.ok ? await res.json() : [];
+                const section = document.getElementById('archived-players-section');
+                section.classList.toggle('hidden', archived.length === 0);
+                document.getElementById('archived-players-list').innerHTML = archived.map(p => `
+                    <div class="team-edit-row">
+                        <span class="team-edit-name">${escapeHtml(p.name)}
+                            <span class="text-xs text-text-secondary">· ${p.appearances} games</span></span>
+                        <button class="team-edit-remove" style="color: var(--accent, #4ade80)" aria-label="Restore ${escapeHtml(p.name)}"
+                            onclick="restorePlayer(${p.id})">+</button>
+                    </div>`).join('');
+            } catch (err) { /* archived section stays hidden */ }
+        }
+
+        async function confirmArchivePlayer(id, name, games) {
+            if (!confirm(`Remove ${name}?\n${games} games in the last year. Their history stays, and you can restore them anytime.`)) return;
+            await setPlayerArchived(id, true);
+        }
+
+        async function restorePlayer(id) {
+            await setPlayerArchived(id, false);
+        }
+
+        async function setPlayerArchived(id, archive) {
+            const errorEl = document.getElementById('remove-players-error');
+            try {
+                const res = await fetch(`/api/admin/players/${id}/${archive ? 'archive' : 'restore'}`, { method: 'POST' });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    errorEl.textContent = data.error || 'Something went wrong';
+                    errorEl.classList.remove('hidden');
+                    return;
+                }
+                errorEl.classList.add('hidden');
+                showToast(archive ? 'Player removed' : 'Player restored');
+                await loadPlayers();
+                await renderRemovePlayers();
+            } catch (err) {
+                errorEl.textContent = 'Connection error';
+                errorEl.classList.remove('hidden');
+            }
         }
 
         async function submitAddPlayer() {

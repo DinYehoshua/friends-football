@@ -1006,7 +1006,7 @@ func GetPlayerStats() (map[int]*PlayerStats, error) {
 // GetPlayerStatsAt is GetPlayerStats with a supplied time for cutoff tests.
 func GetPlayerStatsAt(now time.Time) (map[int]*PlayerStats, error) {
 	stats := make(map[int]*PlayerStats)
-	rows, err := DB.Query(`SELECT id, name FROM players`)
+	rows, err := DB.Query(`SELECT id, name FROM players WHERE archived_at IS NULL`)
 	if err != nil {
 		return nil, err
 	}

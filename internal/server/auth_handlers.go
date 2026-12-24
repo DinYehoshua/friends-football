@@ -78,7 +78,7 @@ func getPlayerByPhone(rawPhone string) (*database.Player, error) {
 	var player database.Player
 	query := fmt.Sprintf(`
 		SELECT id, name, COALESCE(phone, ''), email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
-		FROM players WHERE phone IN (%s, %s)
+		FROM players WHERE archived_at IS NULL AND phone IN (%s, %s)
 	`, database.Placeholder(1), database.Placeholder(2))
 	err = database.DB.QueryRow(query, phone, intlPhone).Scan(&player.ID, &player.Name, &player.Phone, &player.Email, &player.NicknameAliases,
 		&player.BaseSkillRating, &player.BaseFitnessRating, &player.IsAdmin, &player.Tier)
@@ -212,7 +212,7 @@ func (s *Server) handleAuthMe(w http.ResponseWriter, r *http.Request) {
 	// Get player info
 	var name string
 	var isAdmin bool
-	query := fmt.Sprintf(`SELECT name, is_admin FROM players WHERE id = %s`, database.Placeholder(1))
+	query := fmt.Sprintf(`SELECT name, is_admin FROM players WHERE id = %s AND archived_at IS NULL`, database.Placeholder(1))
 	err = database.DB.QueryRow(query, playerID).Scan(&name, &isAdmin)
 	if err != nil {
 		writeError(w, http.StatusUnauthorized, "Player not found")
@@ -273,6 +273,7 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 		SELECT p.id, p.name, p.tier, p.is_guest, ar.skill_rating, ar.fitness_rating
 		FROM players p
 		LEFT JOIN anonymous_ratings ar ON ar.target_id = p.id AND ar.voter_id = %s
+		WHERE p.archived_at IS NULL
 	`, database.Placeholder(1))
 	rows, err := database.DB.Query(query, voterID)
 	if err != nil {
@@ -705,7 +706,7 @@ func getPlayerByEmail(email string) (*database.Player, error) {
 	var player database.Player
 	query := fmt.Sprintf(`
 		SELECT id, name, COALESCE(phone, ''), email, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier
-		FROM players WHERE LOWER(email) = LOWER(%s)
+		FROM players WHERE archived_at IS NULL AND LOWER(email) = LOWER(%s)
 	`, database.Placeholder(1))
 	err := database.DB.QueryRow(query, email).Scan(&player.ID, &player.Name, &player.Phone, &player.Email, &player.NicknameAliases,
 		&player.BaseSkillRating, &player.BaseFitnessRating, &player.IsAdmin, &player.Tier)
