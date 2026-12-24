@@ -41,49 +41,107 @@ type RegisteredPlayer struct {
 	Name string `json:"name"`
 }
 
-// handleUploadChat processes an uploaded WhatsApp chat zip file.
+const (
+	maxScreenshots     = 6
+	maxScreenshotBytes = 8 << 20 // 8MB per screenshot
+	maxUploadBytes     = 32 << 20
+)
+
+var screenshotMIMETypes = map[string]bool{
+	"image/png": true, "image/jpeg": true, "image/webp": true,
+}
+
+// validateScreenshot sniffs the real content type (never trusts the
+// client-declared type or filename) and enforces the size cap.
+func validateScreenshot(data []byte) (string, error) {
+	if len(data) == 0 {
+		return "", fmt.Errorf("empty screenshot")
+	}
+	if len(data) > maxScreenshotBytes {
+		return "", fmt.Errorf("screenshot over 8MB")
+	}
+	mime := http.DetectContentType(data)
+	if i := strings.IndexByte(mime, ';'); i >= 0 {
+		mime = mime[:i]
+	}
+	if !screenshotMIMETypes[mime] {
+		return "", fmt.Errorf("unsupported image type %q (use PNG, JPEG, or WebP)", mime)
+	}
+	return mime, nil
+}
+
+// handleUploadChat processes registration input: either screenshot(s)
+// of the WhatsApp registration, or the exported chat zip. Both end in
+// the same resolve flow; neither is stored.
 //
 //	POST /api/admin/upload
 //	Content-Type: multipart/form-data
-//	Form field: "chat_file" (the .zip file)
+//	Form fields: "screenshots" (1-6 images) OR "chat_file" (the .zip)
 //	Response: {"players": [...], "unresolved": [...]}
 func (s *Server) handleUploadChat(w http.ResponseWriter, r *http.Request) {
 	adminID, _ := getSessionPlayerID(r)
 	adminName := getPlayerName(adminID)
-	log.Printf("[Upload] %s starting chat upload", adminName)
+	log.Printf("[Upload] %s starting registration upload", adminName)
 	start := time.Now()
 
-	// Parse multipart form (max 10MB)
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
+	if err := r.ParseMultipartForm(maxUploadBytes); err != nil {
 		writeError(w, http.StatusBadRequest, "failed to parse form data")
 		return
 	}
 
-	// Get uploaded file
-	file, _, err := r.FormFile("chat_file")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "chat_file is required")
+	// Screenshots path (preferred: quick to take and upload).
+	var screenshots []parser.Screenshot
+	if r.MultipartForm != nil {
+		for _, header := range r.MultipartForm.File["screenshots"] {
+			f, err := header.Open()
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "failed to read screenshot")
+				return
+			}
+			data, err := io.ReadAll(io.LimitReader(f, maxScreenshotBytes+1))
+			f.Close()
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "failed to read screenshot")
+				return
+			}
+			mime, err := validateScreenshot(data)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err.Error())
+				return
+			}
+			screenshots = append(screenshots, parser.Screenshot{MIMEType: mime, Data: data})
+		}
+	}
+	if len(screenshots) > maxScreenshots {
+		writeError(w, http.StatusBadRequest, "up to 6 screenshots at a time")
 		return
 	}
-	defer file.Close()
 
-	// Read file content
-	zipData, err := io.ReadAll(file)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to read file")
-		return
+	// Chat-export path (unchanged fallback).
+	var chatContent string
+	if len(screenshots) == 0 {
+		file, _, err := r.FormFile("chat_file")
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "upload registration screenshots or a chat .zip")
+			return
+		}
+		defer file.Close()
+		zipData, err := io.ReadAll(file)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to read file")
+			return
+		}
+		chatContent, err = parser.ExtractChatFromZipBytes(zipData)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid zip file: "+err.Error())
+			return
+		}
+		log.Printf("[Upload] Extracted chat content (%d chars)", len(chatContent))
+	} else {
+		log.Printf("[Upload] %d screenshot(s)", len(screenshots))
 	}
-	log.Printf("[Upload] Read %d bytes from zip file", len(zipData))
 
-	// Extract chat content from zip
-	chatContent, err := parser.ExtractChatFromZipBytes(zipData)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid zip file: "+err.Error())
-		return
-	}
-	log.Printf("[Upload] Extracted chat content (%d chars)", len(chatContent))
-
-	// Create parser and parse chat
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
 
@@ -94,9 +152,13 @@ func (s *Server) handleUploadChat(w http.ResponseWriter, r *http.Request) {
 	}
 	defer p.Close()
 
-	// Parse and resolve players
-	log.Println("[Upload] Calling Gemini API to parse chat...")
-	result, err := p.ParseAndResolve(ctx, chatContent)
+	log.Println("[Upload] Calling Gemini API to parse registration...")
+	var result *parser.ParseResult
+	if len(screenshots) > 0 {
+		result, err = p.ParseScreenshotsAndResolve(ctx, screenshots)
+	} else {
+		result, err = p.ParseAndResolve(ctx, chatContent)
+	}
 	if err != nil {
 		log.Printf("[Upload] Gemini parsing failed: %v", err)
 		// Check if it's the AI overloaded error - return clean 503

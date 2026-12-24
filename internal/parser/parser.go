@@ -297,12 +297,49 @@ func IsFatalError(err error) bool {
 	return false
 }
 
+// Screenshot is one registration screenshot for Gemini vision parsing.
+type Screenshot struct {
+	MIMEType string // image/png, image/jpeg, or image/webp
+	Data     []byte
+}
+
+// screenshotPrompt adapts the chat prompt to screenshot input.
+func screenshotPrompt() string {
+	return systemPrompt() + `
+
+INPUT FORMAT - SCREENSHOTS:
+The input is one or more screenshots of the WhatsApp group, in chronological order. Read the sender name shown above each message bubble (the sender of the registration is who registered, unless the message registers someone else). Hebrew text may render right-to-left; read names exactly as shown. Ignore the phone status bar, timestamps, and any messages unrelated to registration. Apply the same running-count logic across all screenshots together.`
+}
+
+// ParseScreenshots extracts 12 attending players from registration
+// screenshots via Gemini vision. Images are sent to Gemini only for
+// this call; nothing is stored.
+func (p *Parser) ParseScreenshots(ctx context.Context, shots []Screenshot) ([]string, error) {
+	return p.parseParts(ctx, buildScreenshotParts(shots))
+}
+
+// buildScreenshotParts is the exact Gemini request payload: prompt
+// text first, then one image Blob per screenshot, in order.
+func buildScreenshotParts(shots []Screenshot) []genai.Part {
+	parts := []genai.Part{genai.Text(screenshotPrompt())}
+	for _, shot := range shots {
+		parts = append(parts, genai.Blob{MIMEType: shot.MIMEType, Data: shot.Data})
+	}
+	return parts
+}
+
 // ParseChat extracts 12 attending players from a WhatsApp chat text content.
 // It tries multiple models in order, falling back only on rate limit errors.
 func (p *Parser) ParseChat(ctx context.Context, chatContent string) ([]string, error) {
 	// Trim chat history to last 8 days to avoid token limit issues
 	trimmedContent := TrimChatHistory(chatContent)
 	prompt := fmt.Sprintf("%s\n\nWhatsApp Chat Content:\n%s", systemPrompt(), trimmedContent)
+	return p.parseParts(ctx, []genai.Part{genai.Text(prompt)})
+}
+
+// parseParts runs the model fallback loop for one prompt (text or
+// text+images) and validates the exactly-12 JSON name array.
+func (p *Parser) parseParts(ctx context.Context, parts []genai.Part) ([]string, error) {
 
 	var lastErr error
 
@@ -310,7 +347,7 @@ func (p *Parser) ParseChat(ctx context.Context, chatContent string) ([]string, e
 		log.Printf("[Parser] Trying model: %s", modelName)
 		model := p.createModel(modelName)
 
-		resp, err := model.GenerateContent(ctx, genai.Text(prompt))
+		resp, err := model.GenerateContent(ctx, parts...)
 		if err != nil {
 			lastErr = err
 
@@ -519,6 +556,16 @@ func normalizeString(s string) string {
 // ParseAndResolve parses chat content and resolves players in one call.
 func (p *Parser) ParseAndResolve(ctx context.Context, chatContent string) (*ParseResult, error) {
 	names, err := p.ParseChat(ctx, chatContent)
+	if err != nil {
+		return nil, err
+	}
+	return ResolvePlayersFromDB(names)
+}
+
+// ParseScreenshotsAndResolve parses registration screenshots and
+// resolves players in one call (same downstream flow as chat export).
+func (p *Parser) ParseScreenshotsAndResolve(ctx context.Context, shots []Screenshot) (*ParseResult, error) {
+	names, err := p.ParseScreenshots(ctx, shots)
 	if err != nil {
 		return nil, err
 	}

@@ -1113,18 +1113,44 @@
         .stat-tile.stat-win .stat-value { color: #30D158; }
         .stat-tile.stat-draw .stat-value { color: #FFD60A; }
         .stat-tile.stat-loss .stat-value { color: #FF6961; }
-        /* Autosave status pill (replaces Save/Load More bar) */
-        .autosave-status {
-            min-height: 28px;
+        body.no-page-scroll { overflow: hidden; height: 100dvh; }
+        /* Screen title (mockup): big, no subtitle, blends into pitch */
+        .screen-title {
+            font-size: clamp(34px, 9vw, 42px);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.05;
+            color: #FFFFFF;
+        }
+        /* Autosave toast: small, bottom-center, fades in/out.
+           Errors stay until retried (no auto-hide). */
+        .autosave-toast {
+            position: fixed;
+            left: 50%;
+            bottom: calc(72px + env(safe-area-inset-bottom));
+            transform: translate(-50%, 8px);
+            z-index: 70;
             display: flex;
             align-items: center;
-            justify-content: flex-end;
             gap: 8px;
-            padding: 2px 16px 6px;
-            font-size: 12px;
-            color: #B9D8C4;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(4, 30, 19, 0.92);
+            border: 1px solid rgba(255,255,255,0.18);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+            font-size: 13px;
+            font-weight: 600;
+            color: #E8F5EC;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
         }
-        .autosave-status .autosave-error { color: #FF6961; }
+        .autosave-toast.show {
+            opacity: 1;
+            transform: translate(-50%, 0);
+            pointer-events: auto;
+        }
+        .autosave-toast .autosave-error { color: #FF6961; }
         .autosave-retry-btn {
             border: 1px solid rgba(255,255,255,0.22);
             background: rgba(255,255,255,0.08);
@@ -1243,18 +1269,25 @@
             color: #9DB8A8;
             font-style: italic;
         }
+        /* Goals badge: a glass ball, so the number reads as goals */
         .goals-circle {
-            width: 26px;
-            height: 26px;
+            width: 27px;
+            height: 27px;
             border-radius: 50%;
-            border: 1.5px solid rgba(255,255,255,0.28);
+            border: 1.5px solid rgba(255,255,255,0.45);
+            background:
+                radial-gradient(circle at 32% 26%, rgba(255,255,255,0.65), rgba(255,255,255,0.14) 42%, rgba(0,0,0,0.28) 100%);
+            box-shadow: inset 0 -3px 6px rgba(0,0,0,0.35), inset 0 2px 3px rgba(255,255,255,0.35), 0 2px 6px rgba(0,0,0,0.35);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
             display: inline-flex;
             align-items: center;
             justify-content: center;
             font-size: 13px;
-            font-weight: 700;
+            font-weight: 800;
             flex-shrink: 0;
             color: #FFFFFF;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.6);
         }
         .goals-circle.filled-white {
             border-color: #30D158;
@@ -1311,15 +1344,21 @@
         }
         /* Team editor picker */
         .team-edit-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
-        .team-edit-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+        .team-edit-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
         .team-edit-name.guest { color: #9DB8A8; font-style: italic; }
         .team-edit-replace {
             flex-shrink: 0; font-size: 13px; font-weight: 600;
             border: 1px solid rgba(255,255,255,0.20); background: rgba(255,255,255,0.07);
             border-radius: 999px; padding: 5px 12px;
         }
+        .team-edit-remove {
+            flex-shrink: 0; width: 28px; height: 28px; font-size: 17px; font-weight: 700;
+            line-height: 1; color: #FF6961;
+            border: 1px solid rgba(255,105,97,0.40); background: rgba(255,105,97,0.10);
+            border-radius: 999px;
+        }
         .team-picker { margin-top: 10px; }
-        .team-picker-list { max-height: 240px; overflow-y: auto; margin-top: 8px; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; }
+        .team-picker-list { max-height: 320px; overflow-y: auto; margin-top: 8px; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; }
         .team-picker-option { display: block; width: 100%; text-align: left; padding: 10px 14px; font-size: 15px; border-bottom: 1px solid rgba(255,255,255,0.06); }
         .team-picker-option:last-child { border-bottom: none; }
         .team-picker-option:active { background: rgba(255,255,255,0.12); }
@@ -1463,14 +1502,12 @@
     </style>
 </head>
 <body class="bg-pitch text-text-primary">
-    <!-- Top brand bar; screen navigation is the bottom bar below -->
-    <nav class="fixed top-0 left-0 right-0 z-50 border-b border-white/10" style="background: linear-gradient(180deg, rgba(9,63,38,0.92), rgba(4, 23, 15, 0.92)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);">
-        <div class="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
+    <!-- Brand row (mockup): logo + name blend into the screen, no bar,
+         no separator; screen navigation is the bottom bar below -->
+    <nav>
+        <div class="max-w-2xl mx-auto px-4 pt-4 pb-1 flex items-center gap-3">
             <span class="inline-flex items-center justify-center w-10 h-10 rounded-full text-xl" style="background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.28), rgba(48,209,88,0.18) 55%, rgba(4,40,26,0.55)); border: 1.5px solid rgba(255,255,255,0.35); box-shadow: 0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.35);" aria-hidden="true">👬</span>
-            <span class="flex flex-col leading-tight">
-                <a href="#" onclick="showView('rate'); return false;" class="text-lg font-extrabold tracking-tight cursor-pointer" style="text-decoration: none;">Friends Football</a>
-                <span class="text-[11px] font-medium tracking-wide" style="color:#B9D8C4;">Saturday football</span>
-            </span>
+            <a href="#" onclick="showView('rate'); return false;" class="text-[17px] font-semibold tracking-tight cursor-pointer" style="text-decoration: none; color:#D9EADF;">Friends Football</a>
         </div>
     </nav>
 
@@ -1493,7 +1530,7 @@
     </nav>
 
     <!-- Main Content -->
-    <main class="pt-14 min-h-screen" style="padding-bottom: calc(76px + env(safe-area-inset-bottom));">
+    <main class="min-h-screen" style="padding-bottom: calc(76px + env(safe-area-inset-bottom));">
         <!-- View A: Login Screen (Google SSO Only) -->
         <div id="view-login" class="view p-4 max-w-md mx-auto mt-20">
             <div class="text-center mb-12">
@@ -1553,13 +1590,12 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom)); overflow: hidden;">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 57px - 58px - env(safe-area-inset-bottom)); overflow: hidden;">
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-3xl font-extrabold tracking-tight mb-1">Player Ratings</h2>
-                    <p id="rate-subtitle" class="privacy-note">Ratings are anonymous — nobody sees who rated whom.</p>
+                    <h2 class="screen-title">Ratings</h2>
                 </div>
-                <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ Add Player</button>
+                <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
             </div>
 
             <!-- My Stats (last 365 days, from Match History) -->
@@ -1572,7 +1608,7 @@
             </div>
 
             <!-- Roster with charcoal container -->
-            <div id="roster-scroll" class="roster-container flex-1 mx-4">
+            <div id="roster-scroll" class="roster-container flex-1 mx-4 mb-3">
                 <!-- Table header -->
                 <div class="roster-header">
                     <span>Player</span>
@@ -1586,14 +1622,13 @@
                 </div>
                 <div id="players-sentinel" class="h-2"></div>
             </div>
-            <div id="autosave-status" class="autosave-status" role="status" aria-live="polite"></div>
+            <div id="autosave-status" class="autosave-toast" role="status" aria-live="polite"></div>
 
         </div>
 
         <!-- View: Match History feed -->
         <div id="view-history" class="view hidden pitch-lines p-4 max-w-2xl mx-auto safe-bottom">
-            <h2 class="text-4xl font-extrabold tracking-tight mt-2">Match History</h2>
-            <p class="text-[#B9D8C4] mt-1 mb-5">Saturday after Saturday — Whites vs Blues</p>
+            <h2 class="screen-title mb-4">Match History</h2>
             <div id="history-list" class="space-y-4"></div>
             <div id="history-state" class="text-center text-[#B9D8C4] text-sm py-8">Loading…</div>
             <div id="history-sentinel" class="h-2"></div>
@@ -1612,10 +1647,10 @@
                         >
                             ←
                         </button>
-                        <h2 class="text-xl font-semibold">Upload WhatsApp Chat</h2>
+                        <h2 class="text-xl font-semibold">Upload Registration</h2>
                     </div>
                     <div class="text-text-secondary text-sm">
-                        <p class="mb-2">Upload your WhatsApp chat to auto-detect registrations:</p>
+                        <p class="mb-2">Screenshot the registration in the WhatsApp group and upload it — or upload the exported chat (.zip):</p>
                         <div class="bg-surface/50 rounded-lg p-3 space-y-2">
                             <div class="flex items-start gap-2">
                                 <span class="text-accent font-medium">1.</span>
@@ -1623,47 +1658,39 @@
                             </div>
                             <div class="flex items-start gap-2">
                                 <span class="text-accent font-medium">2.</span>
-                                <span>Tap the group name to open settings</span>
+                                <span>Screenshot the messages where players registered (a few screenshots are fine)</span>
                             </div>
                             <div class="flex items-start gap-2">
                                 <span class="text-accent font-medium">3.</span>
-                                <span>Scroll down and select <strong class="text-text-primary">Export Chat</strong></span>
-                            </div>
-                            <div class="flex items-start gap-2">
-                                <span class="text-accent font-medium">4.</span>
-                                <span>Choose <strong class="text-text-primary">Without Media</strong></span>
-                            </div>
-                            <div class="flex items-start gap-2">
-                                <span class="text-accent font-medium">5.</span>
-                                <span>Save the file and upload it below</span>
+                                <span>Upload them below — or export the chat (.zip, Without Media) and upload that instead</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <p class="privacy-note mb-3">Privacy: the chat export is sent to Gemini only to identify who registered for Saturday. The app does not store the chat.</p>
+                <p class="privacy-note mb-3">Privacy: screenshots or the chat export are sent to Gemini only to identify who registered for Saturday. The app does not store them.</p>
                 <div
                     id="drop-zone"
                     class="drop-zone rounded-xl p-12 text-center cursor-pointer"
                     role="button"
                     tabindex="0"
-                    aria-label="Upload WhatsApp chat export (.zip)"
+                    aria-label="Upload registration screenshots or WhatsApp chat export (.zip)"
                     onclick="document.getElementById('file-input').click()"
                     onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); document.getElementById('file-input').click(); }"
                     ondragover="handleDragOver(event)"
                     ondragleave="handleDragLeave(event)"
                     ondrop="handleFileDrop(event)"
                 >
-                    <input type="file" id="file-input" accept=".zip" class="hidden" onchange="handleFileSelect(event)">
+                    <input type="file" id="file-input" accept=".zip,image/png,image/jpeg,image/webp" multiple class="hidden" onchange="handleFileSelect(event)">
                     <!-- Icon area -->
                     <div class="text-4xl mb-4">
                         <span id="drop-zone-icon">📁</span>
                         <span id="drop-zone-spinner" class="hidden inline-block w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin"></span>
                     </div>
                     <!-- Main text -->
-                    <p id="drop-zone-title" class="text-text-primary font-medium">Tap to upload chat file</p>
+                    <p id="drop-zone-title" class="text-text-primary font-medium">Tap to upload screenshots</p>
                     <!-- Secondary text -->
-                    <p id="drop-zone-subtitle" class="text-text-disabled text-sm mt-2">WhatsApp exported .zip</p>
+                    <p id="drop-zone-subtitle" class="text-text-disabled text-sm mt-2">Registration screenshots, or WhatsApp exported .zip</p>
                 </div>
 
                 <p id="upload-error" class="text-red-500 text-sm text-center mt-4 hidden whitespace-pre-line"></p>
@@ -1879,14 +1906,14 @@
         </div>
 
         <!-- View D: Who's Playing? (Player Selection) - Flexbox layout -->
-        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom));">
+        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 58px - env(safe-area-inset-bottom));">
             <!-- Header (flex-shrink-0) -->
-            <div id="manual-selection-header" class="flex-shrink-0 bg-pitch border-b border-white/15">
+            <div id="manual-selection-header" class="flex-shrink-0">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-3">
                     <div class="flex items-center gap-3 mb-2">
                         <div class="flex-1">
                             <div class="flex items-center justify-between">
-                                <h2 class="text-xl font-semibold">Who's Playing This Week?</h2>
+                                <h2 class="screen-title">Generate</h2>
                                 <div class="selection-counter" id="selection-counter">
                                     <span class="count" id="selection-count">0</span>
                                     <span class="max">/ 12</span>
@@ -1913,7 +1940,7 @@
                             ✕
                         </button>
                     </div>
-                    <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ Add Player</button>
+                    <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
                     </div>
                 </div>
             </div>
@@ -1967,9 +1994,9 @@
 
 
     <!-- Add Player modal (admin only) -->
-    <div id="add-player-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4" onclick="if (event.target === this) closeAddPlayerModal()">
-        <div class="w-full max-w-sm rounded-xl history-card border border-white/15 p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="add-player-title">
-            <h3 id="add-player-title" class="text-lg font-semibold mb-4">Add Player</h3>
+    <div id="add-player-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto bg-black/80 backdrop-blur-sm p-4 pt-[6dvh]" onclick="if (event.target === this) closeAddPlayerModal()">
+        <div class="w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-xl history-card border border-white/15 p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="add-player-title">
+            <h3 id="add-player-title" class="text-lg font-semibold mb-4">New player</h3>
             <div class="space-y-3">
                 <div>
                     <label for="add-player-name" class="block text-sm text-text-secondary mb-1">Name</label>
@@ -2024,7 +2051,8 @@
 
         function setUserGreeting(name) {
             // Update subtitle with personalized greeting
-            document.getElementById('rate-subtitle').textContent = `Hi ${name}, ratings are anonymous.`;
+            const rateSubtitle = document.getElementById('rate-subtitle');
+            if (rateSubtitle) rateSubtitle.textContent = `Hi ${name}, ratings are anonymous.`;
         }
 
         // Teams state
@@ -2077,6 +2105,7 @@
             }
             if (currentView === 'rate' && view !== 'rate') flushAutosave();
             currentView = view;
+            document.body.classList.toggle('no-page-scroll', view === 'rate' || view === 'admin');
             // Keep the URL in sync without scroll jumps or extra history
             // entries when the change came from the hash itself.
             if (view !== 'login' && !routingFromHash && location.hash !== VIEW_HASHES[view]) {
@@ -2187,7 +2216,7 @@
                 const filled = p.goals !== null && p.goals !== undefined;
                 const me = myPlayerId && p.player_id === myPlayerId;
                 return `<li class="history-player${p.is_guest ? ' guest' : ''}${me ? ' me' : ''}">
-                            <span class="goals-circle${filled ? ' filled-' + side : ' empty'}" title="${filled ? 'Goals' : ''}">${filled ? p.goals : ''}</span>
+                            <span class="goals-circle${filled ? ' filled-' + side : ' empty'}" title="${filled ? '⚽ Goals' : ''}" aria-label="${filled ? p.goals + ' goals' : ''}">${filled ? p.goals : ''}</span>
                             <span class="name">${escapeHtml(p.name)}</span>
                         </li>`;
             }).join('');
@@ -2421,8 +2450,8 @@
         }
 
         // ===== Admin team editor (typo-proof picker) =====
-        // Edit mode lists both teams; each row has Replace, plus Add
-        // player per team. Choosing opens a searchable picker of
+        // Edit mode lists both teams; each row has a minus to remove, plus Add
+        // player per team; minus removes a player. Adding opens a tappable picker of
         // registered players (selected by ID) with an explicit
         // "Add guest" free-name option. The Edit teams button becomes
         // Save while editing.
@@ -2480,7 +2509,7 @@
                     ${st[side].map((slot, i) => `
                         <div class="team-edit-row">
                             <span class="team-edit-name${slot.guest_name ? ' guest' : ''}">${escapeHtml(slot.player_id ? slot.name : slot.guest_name)}${slot.guest_name ? ' (guest)' : ''}</span>
-                            <button class="team-edit-replace" onclick="openTeamPicker('${matchDate}', '${side}', ${i})">Replace</button>
+                            <button class="team-edit-remove" aria-label="Remove ${escapeHtml(slot.player_id ? slot.name : slot.guest_name)} from ${label}" onclick="removeTeamSlot('${matchDate}', '${side}', ${i})">−</button>
                         </div>`).join('')}
                     <button class="team-edit-replace mt-2" onclick="openTeamPicker('${matchDate}', '${side}', -1)">+ Add player</button>
                 </div>`;
@@ -2495,34 +2524,43 @@
                 </div>`;
         }
 
+        // No search/keyboard (Din): a plain tappable list of registered
+        // players who are NOT already playing that Saturday, plus an
+        // explicit name-only guest row. Rare flow: clear over fast.
         function openTeamPicker(matchDate, side, index) {
             const picker = document.getElementById('team-picker-' + matchDate);
-            if (!picker) return;
-            picker.classList.remove('hidden');
-            picker.innerHTML = `
-                <input type="text" placeholder="Search players…" aria-label="Search players"
-                       class="history-input w-full" oninput="filterTeamPicker('${matchDate}', this.value)">
-                <div class="team-picker-list" id="team-picker-list-${matchDate}"></div>`;
+            const st = teamEditState[matchDate];
+            if (!picker || !st) return;
             picker.dataset.side = side;
             picker.dataset.index = index;
-            filterTeamPicker(matchDate, '');
-            picker.querySelector('input').focus({ preventScroll: true });
-        }
-
-        function filterTeamPicker(matchDate, query) {
-            const st = teamEditState[matchDate];
-            const list = document.getElementById('team-picker-list-' + matchDate);
-            if (!st || !list) return;
             const usedIds = new Set([...st.white, ...st.blue]
                 .map(slot => slot.player_id).filter(Boolean));
-            const q = query.trim().toLowerCase();
             const options = allPlayers
-                .filter(p => !p.is_guest && (!q || p.name.toLowerCase().includes(q)))
-                .map(p => `<button class="team-picker-option" ${usedIds.has(p.id) ? 'disabled' : ''}
-                    onclick="chooseTeamSlot('${matchDate}', ${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}')">${escapeHtml(p.name)}${usedIds.has(p.id) ? ' — already playing' : ''}</button>`)
+                .filter(p => !p.is_guest && !usedIds.has(p.id))
+                .map(p => `<button class="team-picker-option"
+                    onclick="chooseTeamSlot('${matchDate}', ${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}')">${escapeHtml(p.name)}</button>`)
                 .join('');
-            list.innerHTML = (options || '<div class="team-picker-option text-text-secondary">No players match</div>') +
-                `<button class="team-picker-option" onclick="chooseGuestSlot('${matchDate}')">＋ Add guest (name only)…</button>`;
+            picker.innerHTML =
+                `<div class="text-sm font-semibold mt-1">Add to ${side === 'blue' ? 'Blues' : 'Whites'}</div>` +
+                `<div class="team-picker-list">${options ||
+                    '<div class="team-picker-option text-text-secondary">Everyone registered is already playing</div>'}` +
+                `<button class="team-picker-option" onclick="chooseGuestSlot('${matchDate}')">＋ Add guest (name only)…</button></div>` +
+                `<button class="text-sm text-text-secondary underline underline-offset-2 mt-2" onclick="closeTeamPicker('${matchDate}')">Cancel</button>`;
+            picker.classList.remove('hidden');
+            picker.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function removeTeamSlot(matchDate, side, index) {
+            const st = teamEditState[matchDate];
+            if (!st) return;
+            st[side].splice(index, 1);
+            closeTeamPicker(matchDate);
+            renderTeamEdit(matchDate);
+        }
+
+        function closeTeamPicker(matchDate) {
+            const picker = document.getElementById('team-picker-' + matchDate);
+            if (picker) { picker.classList.add('hidden'); picker.innerHTML = ''; }
         }
 
         function applyTeamSlot(matchDate, slot) {
@@ -3166,17 +3204,25 @@
             if (!autosaveInFlight && dirtyRatings.size > 0) saveRatings();
         }
 
+        let autosaveToastTimer = null;
         function setAutosaveStatus(state) {
             const el = document.getElementById('autosave-status');
             if (!el) return;
+            clearTimeout(autosaveToastTimer);
             if (state === 'saving' || state === 'pending') {
                 el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
+                el.classList.add('show');
             } else if (state === 'saved') {
                 el.textContent = 'Saved \u2713';
+                el.classList.add('show');
+                // Fade out after ~1.8s; errors never auto-hide.
+                autosaveToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
             } else if (state === 'error') {
                 el.innerHTML = '<span class="autosave-error">Could not save ratings.</span>' +
                     '<button type="button" class="autosave-retry-btn" onclick="flushAutosave()">Retry</button>';
+                el.classList.add('show');
             } else {
+                el.classList.remove('show');
                 el.textContent = '';
             }
         }
@@ -3268,20 +3314,30 @@
         function handleFileDrop(e) {
             e.preventDefault();
             e.currentTarget.classList.remove('active');
-            const file = e.dataTransfer.files[0];
-            if (file) uploadFile(file);
+            if (e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files]);
         }
 
         function handleFileSelect(e) {
-            const file = e.target.files[0];
-            if (file) uploadFile(file);
+            if (e.target.files.length) uploadFiles([...e.target.files]);
+            e.target.value = '';
         }
 
-        async function uploadFile(file) {
+        // Either one chat-export .zip, or 1-6 registration screenshots.
+        async function uploadFiles(files) {
             if (isUploadInProgress) return;
-
-            if (!file.name.endsWith('.zip')) {
-                showUploadError('Please upload a .zip file');
+            const isZip = f => f.name.toLowerCase().endsWith('.zip');
+            const isImage = f => ['image/png', 'image/jpeg', 'image/webp'].includes(f.type);
+            const screenshots = files.filter(isImage);
+            if (!(files.length === 1 && isZip(files[0])) && screenshots.length !== files.length) {
+                showUploadError('Upload registration screenshots (PNG/JPEG/WebP), or one WhatsApp .zip export');
+                return;
+            }
+            if (screenshots.length > 6) {
+                showUploadError('Up to 6 screenshots at a time');
+                return;
+            }
+            if (screenshots.some(f => f.size > 8 * 1024 * 1024)) {
+                showUploadError('Each screenshot must be under 8MB');
                 return;
             }
 
@@ -3294,7 +3350,8 @@
             document.getElementById('upload-error').classList.add('hidden');
 
             const formData = new FormData();
-            formData.append('chat_file', file);
+            if (screenshots.length) screenshots.forEach(f => formData.append('screenshots', f));
+            else formData.append('chat_file', files[0]);
 
             try {
                 const res = await fetch('/api/admin/upload', {
@@ -3351,17 +3408,17 @@
             if (isLoading) {
                 icon.classList.add('hidden');
                 spinner.classList.remove('hidden');
-                title.textContent = 'Parsing chat file...';
+                title.textContent = 'Reading registration...';
                 title.classList.remove('text-text-primary');
                 title.classList.add('text-text-secondary');
                 subtitle.textContent = 'This may take a moment';
             } else {
                 icon.classList.remove('hidden');
                 spinner.classList.add('hidden');
-                title.textContent = 'Tap to upload chat file';
+                title.textContent = 'Tap to upload screenshots';
                 title.classList.remove('text-text-secondary');
                 title.classList.add('text-text-primary');
-                subtitle.textContent = 'WhatsApp exported .zip';
+                subtitle.textContent = 'Registration screenshots, or WhatsApp exported .zip';
             }
         }
 
