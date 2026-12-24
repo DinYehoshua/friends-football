@@ -334,17 +334,6 @@
         .fitness-select.dormant:hover {
             border-color: #2C2C2E;
         }
-        /* Save button states */
-        .save-btn-inactive {
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255,255,255,0.10);
-            color: rgba(255,255,255,0.38);
-            pointer-events: none;
-        }
-        .save-btn-active {
-            background: #30D158;
-            color: #000000;
-        }
         /* Rate Friends - Table container with sticky header and hidden scrollbar */
         #view-rate .roster-container {
             overflow-y: scroll;
@@ -1117,22 +1106,26 @@
         .stat-tile.stat-win .stat-value { color: #30D158; }
         .stat-tile.stat-draw .stat-value { color: #FFD60A; }
         .stat-tile.stat-loss .stat-value { color: #FF6961; }
-        /* Load More: obviously enabled on touch, not hover-only */
-        .load-more-btn {
+        /* Autosave status pill (replaces Save/Load More bar) */
+        .autosave-status {
+            min-height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 2px 16px 6px;
+            font-size: 12px;
+            color: #B9D8C4;
+        }
+        .autosave-status .autosave-error { color: #FF6961; }
+        .autosave-retry-btn {
             border: 1px solid rgba(255,255,255,0.22);
             background: rgba(255,255,255,0.08);
             color: #FFFFFF;
+            border-radius: 999px;
+            padding: 2px 12px;
             font-weight: 600;
             -webkit-tap-highlight-color: transparent;
-        }
-        .load-more-btn:active:not(:disabled) {
-            background: rgba(255,255,255,0.16);
-        }
-        .load-more-btn:disabled {
-            border-color: rgba(255,255,255,0.10);
-            background: transparent;
-            color: #48484A;
-            font-weight: 400;
         }
 
         /* ===== Match History cards ===== */
@@ -1446,7 +1439,7 @@
             </div>
 
             <!-- Roster with charcoal container -->
-            <div class="roster-container flex-1 mx-4 content-with-sticky-footer-small">
+            <div id="roster-scroll" class="roster-container flex-1 mx-4">
                 <!-- Table header -->
                 <div class="roster-header">
                     <span>Player</span>
@@ -1458,27 +1451,10 @@
                 <div id="players-list">
                     <!-- Roster rows rendered here -->
                 </div>
+                <div id="players-sentinel" class="h-2"></div>
             </div>
+            <div id="autosave-status" class="autosave-status" role="status" aria-live="polite"></div>
 
-            <div id="ratings-controls" class="flex-shrink-0 mobile-sticky-footer px-4 py-2.5 hidden">
-                <div class="flex gap-3">
-                    <button
-                        id="load-more-btn"
-                        onclick="loadMorePlayers()"
-                        type="button"
-                        class="load-more-btn flex-1 rounded-lg py-2 transition-colors text-sm"
-                    >
-                        Load More
-                    </button>
-                    <button
-                        id="save-btn"
-                        onclick="saveRatingsManually()"
-                        class="flex-1 font-semibold py-2 rounded-lg transition-all text-sm save-btn-inactive"
-                    >
-                        Save Ratings
-                    </button>
-                </div>
-            </div>
         </div>
 
         <!-- View: Match History feed -->
@@ -1908,7 +1884,10 @@
         const BATCH_SIZE = 15;
         let ratings = {}; // { playerId: { skill, fitness } }
         let touched = new Set(); // Track which players have been interacted with
-        let hasUnsavedChanges = false;
+        // Autosave: player IDs with rating changes not yet confirmed saved.
+        let dirtyRatings = new Set();
+        let autosaveTimer = null;
+        let autosaveInFlight = false;
 
         function setUserGreeting(name) {
             // Update subtitle with personalized greeting
@@ -1963,6 +1942,7 @@
             if (view !== 'login' && !isAuthenticated) {
                 view = 'login';
             }
+            if (currentView === 'rate' && view !== 'rate') flushAutosave();
             currentView = view;
             // Keep the URL in sync without scroll jumps or extra history
             // entries when the change came from the hash itself.
@@ -2849,8 +2829,6 @@
 
         function renderPlayers() {
             const container = document.getElementById('players-list');
-            const ratingsControls = document.getElementById('ratings-controls');
-            const loadMoreBtn = document.getElementById('load-more-btn');
 
             // Determine how many to show
             const toShow = Math.min(visibleCount + BATCH_SIZE, allPlayers.length);
@@ -2936,21 +2914,6 @@
                 }
             }
 
-            // Always show controls when there are players
-            if (allPlayers.length > 0) {
-                ratingsControls.classList.remove('hidden');
-            }
-
-            // Update load more button state
-            if (visibleCount < allPlayers.length) {
-                loadMoreBtn.disabled = false;
-                loadMoreBtn.textContent = 'Load More';
-            } else {
-                loadMoreBtn.disabled = true;
-                loadMoreBtn.textContent = 'No more players';
-            }
-
-            updateSaveButtonState();
         }
 
         // Adjust skill by delta (+1 or -1)
@@ -2972,8 +2935,7 @@
                 }
             }
 
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
+            markRatingDirty(playerId);
         }
 
         // Set skill directly from input
@@ -2992,8 +2954,7 @@
             inputEl.classList.remove('skill-rated', 'skill-dormant');
             inputEl.classList.add(getSkillColorClass(val));
 
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
+            markRatingDirty(playerId);
         }
 
         // Set fitness value (integer 1-5)
@@ -3010,8 +2971,7 @@
                 }
             }
 
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
+            markRatingDirty(playerId);
         }
 
         // Activate a dormant player row
@@ -3043,92 +3003,122 @@
             if (type === 'skill') {
                 activatePlayer(playerId);
                 ratings[playerId].skill = parseInt(value);
+                markRatingDirty(playerId);
             } else {
                 setFitness(playerId, value);
             }
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
         }
 
-        // Update save button visual state based on unsaved changes
-        function updateSaveButtonState() {
-            const btn = document.getElementById('save-btn');
-            if (hasUnsavedChanges) {
-                btn.classList.remove('save-btn-inactive');
-                btn.classList.add('save-btn-active');
+        // ============ Ratings autosave ============
+        // Every change is saved automatically after ~1s of quiet, batched
+        // into the existing POST /api/ratings payload. Saves are serialized
+        // (one in flight at a time) and a player only leaves the dirty set
+        // when the value the server confirmed still matches the screen, so
+        // rapid +/- taps can never be overwritten out of order. Failures
+        // keep the changes pending with a visible Retry.
+        function markRatingDirty(playerId) {
+            dirtyRatings.add(playerId);
+            setAutosaveStatus('pending');
+            scheduleAutosave();
+        }
+
+        function scheduleAutosave() {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = setTimeout(flushAutosave, 1000);
+        }
+
+        function flushAutosave() {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = null;
+            if (!autosaveInFlight && dirtyRatings.size > 0) saveRatings();
+        }
+
+        function setAutosaveStatus(state) {
+            const el = document.getElementById('autosave-status');
+            if (!el) return;
+            if (state === 'saving' || state === 'pending') {
+                el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
+            } else if (state === 'saved') {
+                el.textContent = 'Saved \u2713';
+            } else if (state === 'error') {
+                el.innerHTML = '<span class="autosave-error">Could not save ratings.</span>' +
+                    '<button type="button" class="autosave-retry-btn" onclick="flushAutosave()">Retry</button>';
             } else {
-                btn.classList.remove('save-btn-active');
-                btn.classList.add('save-btn-inactive');
+                el.textContent = '';
             }
-        }
-
-        let isLoadingMore = false;
-        async function loadMorePlayers() {
-            if (isLoadingMore) return;
-            isLoadingMore = true;
-            const btn = document.getElementById('load-more-btn');
-            btn.disabled = true;
-            try {
-                // Save current ratings first, then show the next batch.
-                // A single tap always loads; it is never spent on
-                // hover/focus (the enabled state is styled for touch).
-                await saveRatings();
-                renderPlayers();
-            } finally {
-                isLoadingMore = false;
-            }
-        }
-
-        async function saveRatingsManually() {
-            if (!hasUnsavedChanges) return;
-
-            const btn = document.getElementById('save-btn');
-            const originalText = btn.textContent;
-            btn.textContent = 'Saving...';
-
-            await saveRatings();
-
-            btn.textContent = 'Saved!';
-            setTimeout(() => {
-                btn.textContent = originalText;
-                updateSaveButtonState();
-            }, 1500);
         }
 
         async function saveRatings() {
-            // Build batch of ratings for visible players
-            const batch = [];
-            for (let i = 0; i < visibleCount; i++) {
-                const p = allPlayers[i];
-                const r = ratings[p.id];
-                if (r) {
-                    // Convert fitness integer to label for API
-                    const fitnessLabel = FITNESS_OPTIONS.find(f => f.value === r.fitness)?.label || 'Ok';
-                    batch.push({
-                        target_id: p.id,
-                        skill_rating: r.skill,
-                        fitness_category: fitnessLabel
-                    });
-                }
-            }
+            if (autosaveInFlight || dirtyRatings.size === 0) return;
+            autosaveInFlight = true;
+            setAutosaveStatus('saving');
 
-            if (batch.length === 0) return;
+            // Snapshot what we are about to send, so changes made while
+            // the request is in flight stay dirty and save next round.
+            const snapshot = new Map();
+            const batch = [];
+            dirtyRatings.forEach(playerId => {
+                const r = ratings[playerId];
+                if (!r) return;
+                snapshot.set(playerId, { skill: r.skill, fitness: r.fitness });
+                batch.push({
+                    target_id: playerId,
+                    skill_rating: r.skill,
+                    fitness_category: FITNESS_OPTIONS.find(f => f.value === r.fitness)?.label || 'Ok'
+                });
+            });
+            if (batch.length === 0) {
+                autosaveInFlight = false;
+                dirtyRatings.clear();
+                setAutosaveStatus('');
+                return;
+            }
 
             try {
                 const res = await fetch('/api/ratings', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(batch)
+                    body: JSON.stringify(batch),
+                    keepalive: true
                 });
-
-                if (res.ok) {
-                    hasUnsavedChanges = false;
-                    updateSaveButtonState();
+                if (!res.ok) throw new Error('Save failed: ' + res.status);
+                snapshot.forEach((sent, playerId) => {
+                    const r = ratings[playerId];
+                    if (r && r.skill === sent.skill && r.fitness === sent.fitness) {
+                        dirtyRatings.delete(playerId);
+                    }
+                });
+                autosaveInFlight = false;
+                if (dirtyRatings.size > 0) {
+                    scheduleAutosave();
+                } else {
+                    setAutosaveStatus('saved');
                 }
             } catch (err) {
                 console.error('Failed to save ratings:', err);
+                autosaveInFlight = false;
+                // Changes stay in dirtyRatings: Retry, the next change,
+                // or leaving the tab will try again. Nothing is dropped.
+                setAutosaveStatus('error');
             }
         }
+
+        // Flush pending saves when the page is backgrounded/closed.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushAutosave();
+        });
+
+        // Infinite scroll: next batch loads as the roster end nears.
+        // renderPlayers() rebuilds rows for the new visibleCount; the
+        // roster container keeps its scroll position because content
+        // above the fold is unchanged.
+        const playersObserver = new IntersectionObserver(entries => {
+            if (!entries.some(e => e.isIntersecting)) return;
+            if (visibleCount > 0 && visibleCount < allPlayers.length) {
+                renderPlayers();
+            }
+        }, { root: document.getElementById('roster-scroll'), rootMargin: '400px' });
+        playersObserver.observe(document.getElementById('players-sentinel'));
 
         // ============ Admin: Upload ============
         let isUploadInProgress = false;
