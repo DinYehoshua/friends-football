@@ -266,6 +266,71 @@ var _ = Describe("Match History", func() {
 		})
 	})
 
+	Describe("PUT /api/history/{date}/teams picker payload validation", func() {
+		It("accepts player IDs + explicit guest; guest never links by name", func() {
+			date := seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
+			admin := loginAsPlayer("+972509090909")
+			// Guest named exactly like a registered player (Dan) must stay
+			// a name-only guest, not silently link to Dan's record.
+			req := makeJSONRequest("PUT", "/api/history/"+date+"/teams",
+				map[string]interface{}{
+					"blue":  []map[string]interface{}{{"player_id": 1}, {"guest_name": "Dan"}},
+					"white": []map[string]interface{}{{"player_id": 3}},
+				})
+			req.AddCookie(admin)
+			w := httptest.NewRecorder()
+			testServer.ServeHTTP(w, req)
+			Expect(w.Code).To(Equal(http.StatusOK))
+
+			matches, err := database.GetHistory(20, "")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(matches[0].Blue).To(HaveLen(2))
+			Expect(matches[0].Blue[1].Name).To(Equal("Dan"))
+			Expect(matches[0].Blue[1].IsGuest).To(BeTrue())
+			Expect(matches[0].Blue[1].PlayerID).To(Equal(0))
+		})
+
+		It("rejects unknown IDs, duplicates, and ambiguous slots", func() {
+			date := seedMatch(7,
+				[]database.TeamMember{{ID: 1, Name: "Omer"}},
+				[]database.TeamMember{{ID: 2, Name: "Dan"}}, nil, nil)
+			admin := loginAsPlayer("+972509090909")
+			put := func(body map[string]interface{}) int {
+				req := makeJSONRequest("PUT", "/api/history/"+date+"/teams", body)
+				req.AddCookie(admin)
+				w := httptest.NewRecorder()
+				testServer.ServeHTTP(w, req)
+				return w.Code
+			}
+			// Unknown player ID.
+			Expect(put(map[string]interface{}{
+				"blue":  []map[string]interface{}{{"player_id": 99999}},
+				"white": []map[string]interface{}{{"player_id": 2}},
+			})).To(Equal(http.StatusBadRequest))
+			// Same player on both teams.
+			Expect(put(map[string]interface{}{
+				"blue":  []map[string]interface{}{{"player_id": 1}},
+				"white": []map[string]interface{}{{"player_id": 1}},
+			})).To(Equal(http.StatusBadRequest))
+			// Slot with both a player and a guest name.
+			Expect(put(map[string]interface{}{
+				"blue":  []map[string]interface{}{{"player_id": 1, "guest_name": "X"}},
+				"white": []map[string]interface{}{{"player_id": 2}},
+			})).To(Equal(http.StatusBadRequest))
+			// Empty slot / empty team.
+			Expect(put(map[string]interface{}{
+				"blue":  []map[string]interface{}{{}},
+				"white": []map[string]interface{}{{"player_id": 2}},
+			})).To(Equal(http.StatusBadRequest))
+			Expect(put(map[string]interface{}{
+				"blue":  []map[string]interface{}{},
+				"white": []map[string]interface{}{{"player_id": 2}},
+			})).To(Equal(http.StatusBadRequest))
+		})
+	})
+
 	Describe("PUT /api/history/{date}/my-goals", func() {
 		It("lets a participant enter, edit and clear only their own goals", func() {
 			date := seedMatch(7,

@@ -48,6 +48,10 @@ type MatchPlayer struct {
 type TeamMember struct {
 	ID   int
 	Name string
+	// Guest marks an explicit name-only guest entry. Such a member is
+	// never linked to a player record, even if the name happens to
+	// match one (guests stay guests; Din, 2026-12-23).
+	Guest bool
 }
 
 // PlayerStats aggregates one player's last-365-days record.
@@ -499,6 +503,9 @@ func normalizeTeamMembers(tx *sql.Tx, blue, white []TeamMember) ([]TeamMember, [
 		normalized := make([]TeamMember, 0, len(members))
 		for _, member := range members {
 			member.Name = strings.TrimSpace(member.Name)
+			if member.Guest && member.ID > 0 {
+				return nil, ErrInvalidTeams
+			}
 			if member.ID > 0 {
 				name, ok := idToName[member.ID]
 				if !ok {
@@ -507,9 +514,11 @@ func normalizeTeamMembers(tx *sql.Tx, blue, white []TeamMember) ([]TeamMember, [
 				member.Name = name
 			} else if member.Name == "" {
 				continue
-			} else if ids := nameToIDs[strings.ToLower(member.Name)]; len(ids) == 1 {
-				member.ID = ids[0]
-				member.Name = idToName[member.ID]
+			} else if !member.Guest {
+				if ids := nameToIDs[strings.ToLower(member.Name)]; len(ids) == 1 {
+					member.ID = ids[0]
+					member.Name = idToName[member.ID]
+				}
 			}
 			key := memberIdentityKey(member)
 			if seen[key] {
@@ -542,6 +551,9 @@ func teamMemberNames(members []TeamMember) []string {
 // resolveMember links a team member to a player record when possible:
 // an explicit ID wins; otherwise a unique name match; otherwise guest.
 func resolveMember(nameToIDs map[string][]int, m TeamMember) TeamMember {
+	if m.Guest {
+		return TeamMember{Name: strings.TrimSpace(m.Name), Guest: true}
+	}
 	if m.ID > 0 {
 		return m
 	}
