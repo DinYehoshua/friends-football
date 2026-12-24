@@ -1343,6 +1343,123 @@
             border-color: #30D158;
             outline: none;
         }
+
+        /* ===== Shared design tokens (mockup line, all 3 screens) =====
+           Ratings, History and Generate surface all read these, so the
+           screens cannot drift apart: one glass card, one pill control. */
+        :root {
+            --card-bg: linear-gradient(180deg, rgba(13, 74, 44, 0.62), rgba(4, 34, 22, 0.82));
+            --card-border: 1px solid rgba(255,255,255,0.14);
+            --card-radius: 20px;
+            --card-shadow: 0 12px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
+            --glass-bg: rgba(255,255,255,0.07);
+            --glass-bg-hover: rgba(255,255,255,0.13);
+            --glass-border: 1px solid rgba(255,255,255,0.20);
+            --glass-border-hover: rgba(255,255,255,0.38);
+            --ink: #FFFFFF;
+            --ink-soft: #B9D8C4;
+            --ink-faint: rgba(255,255,255,0.45);
+        }
+        .glass-card {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--card-radius);
+            box-shadow: var(--card-shadow);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        /* History + Ratings + My Stats cards share the token card */
+        .history-card, .roster-container {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--card-radius);
+            box-shadow: var(--card-shadow);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        #view-rate .roster-header, .roster-header {
+            background: rgba(6, 44, 28, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255,255,255,0.14);
+        }
+        .roster-header span { color: var(--ink-soft); }
+        /* My Stats tiles: lighter glass, same family as History */
+        .stat-tile {
+            background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+            border: var(--glass-border);
+            border-radius: 16px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
+        }
+        /* Pill controls: fitness dropdown + skill stepper, no gray boxes */
+        .fitness-select, .fitness-select-compact {
+            background-color: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 999px;
+            color: var(--ink);
+            font-weight: 600;
+        }
+        .fitness-select:hover, .fitness-select-compact:hover {
+            background-color: var(--glass-bg-hover);
+            border-color: var(--glass-border-hover);
+        }
+        .fitness-select:focus, .fitness-select-compact:focus {
+            border-color: rgba(255,255,255,0.55);
+        }
+        .fitness-select.dormant, .fitness-select-compact.dormant {
+            color: var(--ink-faint);
+            border-color: rgba(255,255,255,0.12);
+            background-color: rgba(255,255,255,0.03);
+        }
+        .counter-widget, .guest-counter-widget {
+            background: transparent;
+            border: none;
+            padding: 0;
+            gap: 6px;
+        }
+        .counter-btn {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 50%;
+            color: var(--ink);
+        }
+        .counter-btn.minus, .counter-btn.plus { color: var(--ink); }
+        .counter-btn:hover, .counter-btn.minus:hover, .counter-btn.plus:hover {
+            background: var(--glass-bg-hover);
+            border-color: var(--glass-border-hover);
+            color: var(--ink);
+        }
+        .counter-btn:active { background: rgba(255,255,255,0.20); }
+        .dormant .counter-btn {
+            background: rgba(255,255,255,0.03);
+            border-color: rgba(255,255,255,0.12);
+            color: var(--ink-faint);
+        }
+        .skill-dormant { color: var(--ink-faint); }
+        /* Generate surface cards/controls on the same tokens */
+        .player-input-card, .player-select-card {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 16px;
+        }
+        .player-input-card:focus-within {
+            border-color: rgba(255,255,255,0.55);
+            background: var(--glass-bg-hover);
+        }
+        .btn-secondary {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 999px;
+        }
+        .btn-secondary:hover { background: var(--glass-bg-hover); }
+        .history-action-btn {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+        }
+        .history-action-btn:hover {
+            background: var(--glass-bg-hover);
+            border-color: var(--glass-border-hover);
+        }
     </style>
 </head>
 <body class="bg-pitch text-text-primary">
@@ -1446,7 +1563,7 @@
             </div>
 
             <!-- My Stats (last 365 days, from Match History) -->
-            <div id="my-stats" class="mx-4 mb-3 rounded-2xl border border-white/10 px-4 py-3 hidden" style="background: linear-gradient(180deg, rgba(10,61,36,0.55), rgba(4,30,19,0.75)); box-shadow: 0 10px 30px rgba(0,0,0,0.35);">
+            <div id="my-stats" class="glass-card mx-4 mb-3 px-4 py-3 hidden">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-semibold">My Stats</span>
                     <span class="text-xs text-text-secondary">Last 365 days</span>
