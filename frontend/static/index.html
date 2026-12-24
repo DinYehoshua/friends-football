@@ -1018,6 +1018,18 @@
             border-radius: 50%;
             pointer-events: none;
         }
+        /* Loading / empty / error states (History design language) */
+        .state-block { text-align: center; color: #B9D8C4; font-size: 0.875rem; padding: 2rem 1rem; }
+        .state-spinner { display: inline-block; width: 1.25rem; height: 1.25rem; border: 2px solid rgba(255,255,255,0.25); border-top-color: #fff; border-radius: 9999px; animation: state-spin 0.8s linear infinite; vertical-align: -0.3rem; margin-right: 0.5rem; }
+        @keyframes state-spin { to { transform: rotate(360deg); } }
+        .state-retry-btn { margin-top: 0.75rem; }
+        .privacy-note { color: #B9D8C4; font-size: 0.8rem; line-height: 1.45; }
+        /* Visible keyboard focus everywhere */
+        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+            outline: 2px solid #fff; outline-offset: 2px;
+        }
+        .drop-zone:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
         .bottom-nav {
             position: fixed;
             left: 0;
@@ -1419,7 +1431,7 @@
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-3xl font-extrabold tracking-tight mb-1">Player Ratings</h2>
-                    <p id="rate-subtitle" class="text-text-secondary text-sm">Ratings are anonymous.</p>
+                    <p id="rate-subtitle" class="privacy-note">Ratings are anonymous — nobody sees who rated whom.</p>
                 </div>
                 <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ Add Player</button>
             </div>
@@ -1442,6 +1454,7 @@
                     <span class="text-center">Skill</span>
                 </div>
 
+                <div id="players-state" class="state-block" role="status"><span class="state-spinner" aria-hidden="true"></span>Loading players…</div>
                 <div id="players-list">
                     <!-- Roster rows rendered here -->
                 </div>
@@ -1519,10 +1532,15 @@
                     </div>
                 </div>
 
+                <p class="privacy-note mb-3">Privacy: the chat export is sent to Gemini only to identify who registered for Saturday. The app does not store the chat.</p>
                 <div
                     id="drop-zone"
                     class="drop-zone rounded-xl p-12 text-center cursor-pointer"
+                    role="button"
+                    tabindex="0"
+                    aria-label="Upload WhatsApp chat export (.zip)"
                     onclick="document.getElementById('file-input').click()"
+                    onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); document.getElementById('file-input').click(); }"
                     ondragover="handleDragOver(event)"
                     ondragleave="handleDragLeave(event)"
                     ondrop="handleFileDrop(event)"
@@ -1810,9 +1828,9 @@
                             <div class="text-xs text-text-secondary">Players not in the system</div>
                         </div>
                         <div class="guest-counter-widget">
-                            <button class="counter-btn minus" onclick="adjustGuestCount(-1)">−</button>
+                            <button class="counter-btn minus" onclick="adjustGuestCount(-1)" aria-label="Remove a guest">−</button>
                             <span class="guest-count" id="guest-count">0</span>
-                            <button class="counter-btn plus" onclick="adjustGuestCount(1)">+</button>
+                            <button class="counter-btn plus" onclick="adjustGuestCount(1)" aria-label="Add a guest">+</button>
                         </div>
                     </div>
                     <!-- Buttons row -->
@@ -1928,6 +1946,16 @@
         }
 
         // ============ Views ============
+        // Hash routing: #/ratings, #/history, #/generate.
+        const VIEW_HASHES = { rate: '#/ratings', history: '#/history', admin: '#/generate' };
+        const HASH_VIEWS = { '#/ratings': 'rate', '#/history': 'history', '#/generate': 'admin' };
+        let currentView = null;
+        let routingFromHash = false;
+
+        function viewFromHash() {
+            return HASH_VIEWS[location.hash] || 'rate';
+        }
+
         function showView(view) {
             // Guard: internal screens require a confirmed session. Clicking the
             // logo/tabs while signed out (or while the session check is still
@@ -1935,8 +1963,14 @@
             if (view !== 'login' && !isAuthenticated) {
                 view = 'login';
             }
+            currentView = view;
+            // Keep the URL in sync without scroll jumps or extra history
+            // entries when the change came from the hash itself.
+            if (view !== 'login' && !routingFromHash && location.hash !== VIEW_HASHES[view]) {
+                history.pushState(null, '', VIEW_HASHES[view]);
+            }
             document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => { t.classList.remove('active'); t.removeAttribute('aria-current'); });
             const navTabs = document.getElementById('nav-tabs');
 
             if (view === 'login') {
@@ -1946,20 +1980,32 @@
                 document.getElementById('view-rate').classList.remove('hidden');
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-rate').classList.add('active');
+                document.getElementById('tab-rate').setAttribute('aria-current', 'page');
             } else if (view === 'history') {
                 document.getElementById('view-history').classList.remove('hidden');
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-history').classList.add('active');
+                document.getElementById('tab-history').setAttribute('aria-current', 'page');
                 loadHistory();
             } else if (view === 'admin') {
                 // Show the manual selection view as the default for Generate Kohot
                 document.getElementById('view-manual-selection').classList.remove('hidden');
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
                 // Load the current draft
                 loadCurrentDraft();
             }
         }
+
+        window.addEventListener('hashchange', () => {
+            if (!isAuthenticated) return;
+            const view = viewFromHash();
+            if (view === currentView) return;
+            routingFromHash = true;
+            showView(view);
+            routingFromHash = false;
+        });
 
         function updateNavTabs() {
             // All three screens are open to every signed-in player;
@@ -2137,7 +2183,7 @@
             const list = document.getElementById('history-list');
             const state = document.getElementById('history-state');
             list.innerHTML = '';
-            state.textContent = 'Loading…';
+            state.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Loading matches…';
             state.classList.remove('hidden');
             historyBefore = null;
             historyExhausted = false;
@@ -2153,7 +2199,7 @@
                 historyBefore = matches[matches.length - 1].match_date;
                 historyExhausted = matches.length < 20;
             } catch (err) {
-                state.textContent = 'Could not load match history. Reopen this tab to retry.';
+                state.innerHTML = 'Could not load match history.<br><button class="history-action-btn state-retry-btn" onclick="loadHistory()">Retry</button>';
             }
         }
 
@@ -2422,9 +2468,11 @@
         async function loadMyStats() {
             const card = document.getElementById('my-stats');
             const body = document.getElementById('my-stats-body');
+            card.classList.remove('hidden');
+            body.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Loading your stats…';
             try {
                 const res = await fetch('/api/stats/me');
-                if (!res.ok) return;
+                if (!res.ok) throw new Error('Failed to load stats');
                 const st = await res.json();
                 card.classList.remove('hidden');
                 if (st.played === 0) {
@@ -2443,7 +2491,7 @@
                     tile('Win %', winPct) +
                     `</div>`;
             } catch (err) {
-                // Stats are decorative on this screen; keep the card hidden.
+                body.innerHTML = 'Could not load your stats. <button class="history-action-btn state-retry-btn" onclick="loadMyStats()">Retry</button>';
             }
         }
 
@@ -2539,7 +2587,7 @@
                         setUserGreeting(data.name);
                         updateNavTabs();
                         await loadPlayers();
-                        showView('rate');
+                        showView(viewFromHash());
                         return 'authenticated';
                     }
                     if (res.status === 401) {
@@ -2599,7 +2647,7 @@
                     setUserGreeting(data.name);
                     updateNavTabs();
                     await loadPlayers();
-                    showView('rate');
+                    showView(viewFromHash());
                 } else if (data.status === 'needs_claim') {
                     // Show claim modal
                     pendingClaimToken = data.claim_token;
@@ -2667,7 +2715,7 @@
                 setUserGreeting(data.name);
                 updateNavTabs();
                 await loadPlayers();
-                showView('rate');
+                showView(viewFromHash());
             } catch (err) {
                 errorEl.textContent = 'Connection error';
                 errorEl.classList.remove('hidden');
@@ -2747,6 +2795,11 @@
         }
 
         async function loadPlayers() {
+            const rosterState = document.getElementById('players-state');
+            if (allPlayers.length === 0 && rosterState) {
+                rosterState.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Loading players…';
+                rosterState.classList.remove('hidden');
+            }
             try {
                 const res = await fetch('/api/players');
                 if (!res.ok) {
@@ -2787,6 +2840,10 @@
                 loadMyStats();
             } catch (err) {
                 console.error(err);
+                if (rosterState && allPlayers.length === 0) {
+                    rosterState.innerHTML = 'Could not load players.<br><button class="history-action-btn state-retry-btn" onclick="loadPlayers()">Retry</button>';
+                    rosterState.classList.remove('hidden');
+                }
             }
         }
 
@@ -2843,7 +2900,7 @@
                         </div>
 
                         <!-- Fitness dropdown (center) -->
-                        <select class="fitness-select${!isActive ? ' dormant' : ''}" onchange="setFitness(${p.id}, this.value)">
+                        <select class="fitness-select${!isActive ? ' dormant' : ''}" aria-label="Fitness for ${escapeHtml(p.name).replace(/"/g, '&quot;')}" onchange="setFitness(${p.id}, this.value)">
                             ${FITNESS_OPTIONS.map(f => `
                                 <option value="${f.value}" ${currentFitness === f.value ? 'selected' : ''}>${f.label}</option>
                             `).join('')}
@@ -2851,7 +2908,7 @@
 
                         <!-- Skill counter widget (right) -->
                         <div class="counter-widget">
-                            <button class="counter-btn minus" onclick="adjustSkill(${p.id}, -1)" aria-label="Decrease skill">−</button>
+                            <button class="counter-btn minus" onclick="adjustSkill(${p.id}, -1)" aria-label="Decrease skill for ${escapeHtml(p.name).replace(/"/g, '&quot;')}">−</button>
                             <input
                                 type="text"
                                 class="skill-display ${skillColorClass}"
@@ -2861,7 +2918,7 @@
                                 onfocus="this.select()"
                                 readonly
                             >
-                            <button class="counter-btn plus" onclick="adjustSkill(${p.id}, 1)" aria-label="Increase skill">+</button>
+                            <button class="counter-btn plus" onclick="adjustSkill(${p.id}, 1)" aria-label="Increase skill for ${escapeHtml(p.name).replace(/"/g, '&quot;')}">+</button>
                         </div>
                     </div>
                 `;
@@ -2869,6 +2926,15 @@
 
             container.innerHTML = html;
             visibleCount = toShow;
+            const rosterState = document.getElementById('players-state');
+            if (rosterState) {
+                if (allPlayers.length === 0) {
+                    rosterState.textContent = 'No players yet. An admin can add the first player.';
+                    rosterState.classList.remove('hidden');
+                } else {
+                    rosterState.classList.add('hidden');
+                }
+            }
 
             // Always show controls when there are players
             if (allPlayers.length > 0) {
@@ -3204,6 +3270,7 @@
             document.getElementById('nav-tabs').classList.remove('hidden');
             document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
             document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
 
             renderPlayerSelectionList();
             updateSelectionCounter();
@@ -3359,6 +3426,9 @@
                 `;
             }).join('');
 
+            if (sortedPlayers.length === 0) {
+                html = `<div class="state-block" role="status">${searchQuery ? 'No players match your search.' : 'No players yet. An admin can add the first player.'}</div>`;
+            }
             container.innerHTML = html;
 
             // Update guest count display
@@ -3495,6 +3565,7 @@
             document.getElementById('nav-tabs').classList.remove('hidden');
             document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
             document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
 
             showEditStep(players);
         }
@@ -4592,6 +4663,7 @@
                 document.getElementById('nav-tabs').classList.remove('hidden');
                 document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
                 document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
                 cameFromManualStep = false; // Reset for next navigation
                 // Re-render with previous selections preserved
                 renderPlayerSelectionList();
