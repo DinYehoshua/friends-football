@@ -988,24 +988,31 @@
         /* ===== Pitch theme + bottom navigation (approved design) ===== */
         body {
             background:
-                radial-gradient(ellipse 90% 55% at 50% -5%, rgba(48, 209, 88, 0.34), transparent 62%),
-                repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 72px, transparent 72px 144px),
-                linear-gradient(180deg, #0e5a34 0%, #083d24 45%, #052e1b 100%);
+                radial-gradient(ellipse 90% 50% at 50% -5%, rgba(48, 209, 88, 0.36), transparent 62%),
+                radial-gradient(ellipse 60% 40% at 110% 0%, rgba(10, 132, 255, 0.20), transparent 60%),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.045) 0 64px, rgba(0,0,0,0.05) 64px 128px),
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 72px, transparent 72px 144px),
+                linear-gradient(180deg, #0f6138 0%, #093f26 45%, #04281a 100%);
             background-attachment: fixed;
+        }
+        /* Center circle lives on a fixed layer behind all content, so
+           pitch markings never cut through cards. */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -190px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 380px;
+            height: 380px;
+            border: 2px solid rgba(255,255,255,0.10);
+            border-radius: 50%;
+            box-shadow: inset 0 0 0 2px rgba(255,255,255,0.03);
+            pointer-events: none;
+            z-index: -1;
         }
         .pitch-lines {
             position: relative;
-        }
-        .pitch-lines::before {
-            content: '';
-            position: absolute;
-            top: -70px;
-            right: -90px;
-            width: 280px;
-            height: 280px;
-            border: 2px solid rgba(255,255,255,0.16);
-            border-radius: 50%;
-            pointer-events: none;
         }
         /* Loading / empty / error states (History design language) */
         .state-block { text-align: center; color: #B9D8C4; font-size: 0.875rem; padding: 2rem 1rem; }
@@ -1130,11 +1137,13 @@
 
         /* ===== Match History cards ===== */
         .history-card {
-            background: linear-gradient(180deg, rgba(10, 61, 36, 0.55), rgba(4, 30, 19, 0.75));
-            border: 1px solid rgba(255,255,255,0.12);
+            background: linear-gradient(180deg, rgba(13, 74, 44, 0.62), rgba(4, 34, 22, 0.82));
+            border: 1px solid rgba(255,255,255,0.14);
             border-radius: 20px;
             padding: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+            box-shadow: 0 12px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
         .history-date {
             font-size: 14px;
@@ -1257,12 +1266,20 @@
         }
         .history-actions {
             display: flex;
-            align-items: center;
-            gap: 10px;
+            align-items: stretch;
+            gap: 8px;
             margin-top: 14px;
             border-top: 1px solid rgba(255,255,255,0.10);
             padding-top: 12px;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
+        }
+        .history-actions > .history-action-btn {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 7px 4px;
+            font-size: 13px;
+            white-space: nowrap;
+            text-align: center;
         }
         .history-action-btn {
             border: 1px solid rgba(255,255,255,0.18);
@@ -1277,19 +1294,15 @@
             background: rgba(255,255,255,0.12);
             border-color: rgba(255,255,255,0.35);
         }
-        .history-edit-teams {
-            margin-left: auto;
-        }
         .history-status.won { color: #7CF2A5; border-color: rgba(48,209,88,0.55); background: rgba(48,209,88,0.14); font-weight: 700; }
         .history-status.lost { color: #FFB3AE; border-color: rgba(255,105,97,0.5); background: rgba(255,105,97,0.12); font-weight: 700; }
         .history-status.draw { color: #FFE27A; border-color: rgba(255,214,10,0.5); background: rgba(255,214,10,0.10); font-weight: 700; }
         .history-player.me {
-            background: rgba(255,255,255,0.10);
-            border-radius: 10px;
-            padding: 3px 8px 3px 4px;
-            margin: 0 -8px 0 -4px;
-            font-weight: 700;
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16), 0 0 14px rgba(255,255,255,0.10);
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 3px 6px 3px 3px;
+            margin: 0 -6px 0 -3px;
+            font-weight: 600;
         }
         .goals-circle.empty {
             width: 26px; height: 26px;
@@ -1334,10 +1347,13 @@
 </head>
 <body class="bg-pitch text-text-primary">
     <!-- Top brand bar; screen navigation is the bottom bar below -->
-    <nav class="fixed top-0 left-0 right-0 z-50 border-b border-white/10" style="background: rgba(4, 23, 15, 0.92); backdrop-filter: blur(12px);">
+    <nav class="fixed top-0 left-0 right-0 z-50 border-b border-white/10" style="background: linear-gradient(180deg, rgba(9,63,38,0.92), rgba(4, 23, 15, 0.92)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);">
         <div class="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
-            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-accent/60 text-lg" aria-hidden="true">👬</span>
-            <a href="#" onclick="showView('rate'); return false;" class="text-lg font-semibold tracking-tight cursor-pointer" style="text-decoration: none;">Friends Football</a>
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-full text-xl" style="background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.28), rgba(48,209,88,0.18) 55%, rgba(4,40,26,0.55)); border: 1.5px solid rgba(255,255,255,0.35); box-shadow: 0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.35);" aria-hidden="true">👬</span>
+            <span class="flex flex-col leading-tight">
+                <a href="#" onclick="showView('rate'); return false;" class="text-lg font-extrabold tracking-tight cursor-pointer" style="text-decoration: none;">Friends Football</a>
+                <span class="text-[11px] font-medium tracking-wide" style="color:#B9D8C4;">Saturday football</span>
+            </span>
         </div>
     </nav>
 
@@ -2055,7 +2071,7 @@
                 const me = myPlayerId && p.player_id === myPlayerId;
                 return `<li class="history-player${p.is_guest ? ' guest' : ''}${me ? ' me' : ''}">
                             <span class="goals-circle${filled ? ' filled-' + side : ' empty'}" title="${filled ? 'Goals' : ''}">${filled ? p.goals : ''}</span>
-                            <span class="name">${escapeHtml(p.name)}${me ? ' (you)' : ''}</span>
+                            <span class="name">${escapeHtml(p.name)}</span>
                         </li>`;
             }).join('');
             return `<div>
