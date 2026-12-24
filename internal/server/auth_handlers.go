@@ -238,9 +238,10 @@ type PlayerResponse struct {
 	IsSelf  bool   `json:"is_self"`  // true if this is the logged-in user
 	IsGuest bool   `json:"is_guest"` // true for guests added by name only
 	// Appearances in the last 365 days (Match History); primary sort
-	// key. Admin-only visibility (Din, 2026-12-24): omitted entirely
-	// for non-admin viewers, though sorting still uses it server-side.
-	Attendance int `json:"attendance,omitempty"`
+	// key only. Never exposed in the response, to anyone (PR11);
+	// sorting uses it server-side. A player's own count is in
+	// /api/stats/me.
+	Attendance int `json:"-"`
 	// Voter's existing ratings for this player (null if not rated)
 	MySkillRating   *int    `json:"my_skill_rating,omitempty"`
 	MyFitnessRating *string `json:"my_fitness_rating,omitempty"` // "Low", "Ok", "Good", "Great", "Excellent"
@@ -311,16 +312,6 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 		}
 		return players[i].Name < players[j].Name
 	})
-
-	// Attendance counts are admin-only. Sorting above already used
-	// them; strip the values before responding to a regular player so
-	// the API itself does not leak other players' counts. A player's
-	// own played count remains available via /api/stats/me.
-	if viewerIsAdmin, err := isAdminPlayer(voterID); err != nil || !viewerIsAdmin {
-		for i := range players {
-			players[i].Attendance = 0
-		}
-	}
 
 	if players == nil {
 		players = []PlayerResponse{} // Return empty array instead of null

@@ -288,7 +288,7 @@ var _ = Describe("Parser", func() {
 				Expect(result.Players[2].Name).To(Equal("אורן ברוידא"))
 			})
 
-			It("resolves partial Hebrew names via substring match", func() {
+			It("never auto-selects a partial Hebrew name; it becomes a candidate", func() {
 				extractedNames := []string{
 					"דין יוסף הגדול", "Dan", "Niv", "Yossi", "Amit", "Roi",
 					"Gal", "Tomer", "Oren", "Ben", "Lior", "Shai",
@@ -296,8 +296,12 @@ var _ = Describe("Parser", func() {
 
 				result, err := parser.ResolvePlayersFromDB(extractedNames)
 				Expect(err).NotTo(HaveOccurred())
-				// "דין יוסף הגדול" contains "דין יוסף"
-				Expect(result.Players[0].Name).To(Equal("דין יוסף"))
+				// "דין יוסף הגדול" contains "דין יוסף", but partial
+				// matches never auto-select (PR11) — a human picks.
+				Expect(result.Players[0].ID).To(Equal(-1))
+				Expect(result.UnresolvedPlayers).To(HaveLen(1))
+				Expect(result.UnresolvedPlayers[0].Candidates).To(HaveLen(1))
+				Expect(result.UnresolvedPlayers[0].Candidates[0].Name).To(Equal("דין יוסף"))
 			})
 
 			It("resolves mixed Hebrew and English aliases", func() {
@@ -312,6 +316,151 @@ var _ = Describe("Parser", func() {
 				Expect(result.Players[1].Name).To(Equal("גל כהן"))
 				Expect(result.Players[2].Name).To(Equal("אורן ברוידא"))
 			})
+		})
+	})
+
+	Context("Matching rules (PR11: unique exact only)", func() {
+		BeforeEach(func() {
+			err := database.Init(":memory:")
+			Expect(err).NotTo(HaveOccurred())
+			seedTestPlayers()
+		})
+
+		AfterEach(func() {
+			database.Close()
+		})
+
+		insert := func(name string, phone interface{}, aliases string, isGuest int) int64 {
+			res, err := database.DB.Exec(`
+				INSERT INTO players (name, phone, nickname_aliases, base_skill_rating, base_fitness_rating, is_guest)
+				VALUES (?, ?, ?, 6.0, 2.0, ?)`, name, phone, aliases, isGuest)
+			Expect(err).NotTo(HaveOccurred())
+			id, err := res.LastInsertId()
+			Expect(err).NotTo(HaveOccurred())
+			return id
+		}
+
+		candidateNames := func(u parser.UnresolvedPlayer) []string {
+			names := []string{}
+			for _, c := range u.Candidates {
+				names = append(names, c.Name)
+			}
+			return names
+		}
+
+		It("auto-selects a unique exact alias (alias learning)", func() {
+			insert("הדר חדד", "+972501234567", `["הדר"]`, 0)
+			result, err := parser.ResolvePlayersFromDB([]string{"הדר"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.UnresolvedPlayers).To(BeEmpty())
+			Expect(result.Players[0].Name).To(Equal("הדר חדד"))
+		})
+
+		It("never auto-selects a first-name-only partial match", func() {
+			insert("הדר חדד", "+972501234567", `[]`, 0)
+			result, err := parser.ResolvePlayersFromDB([]string{"הדר"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Players[0].ID).To(Equal(-1))
+			Expect(result.UnresolvedPlayers).To(HaveLen(1))
+			Expect(candidateNames(result.UnresolvedPlayers[0])).To(Equal([]string{"הדר חדד"}))
+		})
+
+		It("asks when a guest record and a regular's alias share the exact name (Hadar incident)", func() {
+			guestID := insert("הדר", nil, `[]`, 1)
+			regularID := insert("הדר חדד", "+972501234567", `["הדר"]`, 0)
+			result, err := parser.ResolvePlayersFromDB([]string{"הדר"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Players[0].ID).To(Equal(-1))
+			Expect(result.UnresolvedPlayers).To(HaveLen(1))
+			candidates := result.UnresolvedPlayers[0].Candidates
+			Expect(candidates).To(HaveLen(2))
+			byID := map[int]parser.Candidate{}
+			for _, c := range candidates {
+				byID[c.ID] = c
+			}
+			Expect(byID[int(guestID)].IsGuest).To(BeTrue())
+			Expect(byID[int(regularID)].IsGuest).To(BeFalse())
+		})
+
+		It("asks on a shared alias (two Omers) instead of guessing", func() {
+			insert("Yotam A", "+972501234561", `["יותם"]`, 0)
+			insert("Yotam B", "+972501234562", `["יותם"]`, 0)
+			result, err := parser.ResolvePlayersFromDB([]string{"יותם"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Players[0].ID).To(Equal(-1))
+			Expect(candidateNames(result.UnresolvedPlayers[0])).To(ConsistOf("Yotam A", "Yotam B"))
+
+			// A first-name partial of both is likewise only candidates.
+			result, err = parser.ResolvePlayersFromDB([]string{"Yotam"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Players[0].ID).To(Equal(-1))
+			Expect(candidateNames(result.UnresolvedPlayers[0])).To(ConsistOf("Yotam A", "Yotam B"))
+		})
+
+		It("does not capture Friend Omer onto Omer", func() {
+			for _, label := range []string{"חבר עומר", "Friend Omer"} {
+				result, err := parser.ResolvePlayersFromDB([]string{label})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result.Players[0].ID).To(Equal(-1), label)
+				Expect(result.UnresolvedPlayers[0].Candidates).To(BeEmpty(), label)
+			}
+		})
+
+		It("auto-selects an exact guest record named חבר עומר", func() {
+			guestID := insert("חבר עומר", nil, `[]`, 1)
+			result, err := parser.ResolvePlayersFromDB([]string{"חבר עומר"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.UnresolvedPlayers).To(BeEmpty())
+			Expect(result.Players[0].ID).To(Equal(int(guestID)))
+			Expect(result.Players[0].IsGuest).To(BeTrue())
+		})
+
+		It("matches an unsaved contact by phone, +972 or 0 form", func() {
+			// Omer is seeded with +972501111111.
+			for _, phone := range []string{"+972501111111", "+972 50-111-1111", "0501111111", "972501111111"} {
+				result, err := parser.ResolveEntriesFromDB([]parser.ExtractedEntry{
+					{Name: phone, Phone: phone},
+				})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result.UnresolvedPlayers).To(BeEmpty(), phone)
+				Expect(result.Players[0].Name).To(Equal("Omer"), phone)
+			}
+		})
+
+		It("carries phone and stripped profile name on unresolved entries", func() {
+			result, err := parser.ResolveEntriesFromDB([]parser.ExtractedEntry{
+				{Name: "~Stranger", Phone: "+972501234599", ProfileName: "~Stranger"},
+			})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Players[0].ID).To(Equal(-1))
+			u := result.UnresolvedPlayers[0]
+			Expect(u.ExtractedName).To(Equal("Stranger"))
+			Expect(u.Phone).To(Equal("+972501234599"))
+			Expect(u.ProfileName).To(Equal("Stranger"))
+			Expect(u.Candidates).To(BeEmpty())
+		})
+
+		It("includes last_played on candidates", func() {
+			hadadID := insert("הדר חדד", "+972501234567", `[]`, 0)
+			_, err := database.DB.Exec(`INSERT INTO matches (id, match_date) VALUES (1, '2026-12-19')`)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = database.DB.Exec(`INSERT INTO match_players (match_id, player_id, team) VALUES (1, ?, 'blue')`, hadadID)
+			Expect(err).NotTo(HaveOccurred())
+
+			result, err := parser.ResolvePlayersFromDB([]string{"הדר"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.UnresolvedPlayers[0].Candidates).To(HaveLen(1))
+			Expect(result.UnresolvedPlayers[0].Candidates[0].LastPlayed).To(Equal("2026-12-19"))
+		})
+
+		It("ignores archived players entirely", func() {
+			id := insert("Archived Guy", "+972501234563", `[]`, 0)
+			_, err := database.DB.Exec(`UPDATE players SET archived_at = CURRENT_TIMESTAMP WHERE id = ?`, id)
+			Expect(err).NotTo(HaveOccurred())
+			result, err := parser.ResolvePlayersFromDB([]string{"Archived Guy"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Players[0].ID).To(Equal(-1))
+			Expect(result.UnresolvedPlayers[0].Candidates).To(BeEmpty())
 		})
 	})
 

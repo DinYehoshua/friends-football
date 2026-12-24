@@ -44,10 +44,26 @@
 //	  - Response: {"players": [...], "unresolved": [...]}
 //
 //	POST /api/admin/generate-teams
-//	  - Generate balanced teams from 12 players (by ID or name)
+//	  - Generate balanced teams from 12 players (by ID or name); fitness
+//	    always counts. Ratings/totals are never exposed in the response.
 //	  - Requires: session cookie
-//	  - Body: {"players": [{"id": 1}, {"name": "Guest"}, ...], "consider_fitness": true}
-//	  - Response: {"home": {...}, "away": {...}, "skill_delta": 0.5, "total_cost": 1.5}
+//	  - Body: {"players": [{"id": 1}, {"name": "Guest"}, ...]}
+//	  - Response: {"home": {"players": [...]}, "away": {"players": [...]}}
+//
+//	POST /api/guests
+//	  - Add a guest player record (any signed-in user); the adder's
+//	    skill/fitness are saved as their anonymous rating of the guest
+//	  - Body: {"name": "Moshe", "skill": 6, "fitness": 3, "phone": "050...", "alias": "Mosh", "force": false}
+//	  - 409 with candidates on an exact name/alias/phone match (phone
+//	    matches cannot be forced)
+//
+//	PATCH /api/guests/{id}
+//	  - Rename a guest and/or save the editor's rating (any signed-in user)
+//	  - Body: {"name": "Itamar", "skill": 6, "fitness": 3}
+//
+//	POST /api/admin/players/{id}/make-regular
+//	  - Convert a guest to a regular player in place (admin only)
+//	  - Body: {"name": "Moshe Levi", "phone": "0501234567", "tier": 2}
 //
 //	POST /api/admin/players
 //	  - Add a player (admin only, is_admin checked in DB; phone required)
@@ -92,7 +108,7 @@
 //	# Generate teams
 //	curl -X POST http://localhost:8080/api/admin/generate-teams \
 //	  -H "Content-Type: application/json" \
-//	  -d '{"players": [{"id":1},{"id":2},{"name":"Guest"},...], "consider_fitness": true}' \
+//	  -d '{"players": [{"id":1},{"id":2},{"name":"Guest"},...]}' \
 //	  -b cookies.txt
 package server
 
@@ -169,6 +185,11 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/draft/current", s.handleSaveCurrentDraft)
 	s.mux.HandleFunc("POST /api/draft/teams", s.requireAdmin(s.handleSaveTeams))
 
+	// Guests: any signed-in user may add/rename a guest; converting a
+	// guest to a regular player is admin-only (below).
+	s.mux.HandleFunc("POST /api/guests", s.requireAuth(s.handleCreateGuest))
+	s.mux.HandleFunc("PATCH /api/guests/{id}", s.requireAuth(s.handleUpdateGuest))
+
 	// Generate/upload endpoints: open to every signed-in user (Din's
 	// decision — only adding players and saving/editing teams are
 	// admin-only).
@@ -194,6 +215,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("GET /api/admin/archived-players", s.requireAdmin(s.handleListArchivedPlayers))
 	s.mux.HandleFunc("POST /api/admin/players/{id}/archive", s.requireAdmin(s.handleArchivePlayer))
 	s.mux.HandleFunc("POST /api/admin/players/{id}/restore", s.requireAdmin(s.handleRestorePlayer))
+	s.mux.HandleFunc("POST /api/admin/players/{id}/make-regular", s.requireAdmin(s.handleMakeRegular))
 
 	// Health check and deployed-version identification
 	s.mux.HandleFunc("GET /health", s.handleHealth)

@@ -2,25 +2,25 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 
 	"friends-football/internal/database"
 )
 
-// DraftResponse represents the current draft state.
+// DraftResponse represents the current draft state. The selection is
+// player IDs only — guests are player records (PR11).
 type DraftResponse struct {
-	MatchDate  string   `json:"match_date"`
-	PlayerIDs  []int    `json:"player_ids"`
-	GuestNames []string `json:"guest_names"`
-	BlueTeam   []string `json:"blue_team,omitempty"`
-	WhiteTeam  []string `json:"white_team,omitempty"`
+	MatchDate string   `json:"match_date"`
+	PlayerIDs []int    `json:"player_ids"`
+	BlueTeam  []string `json:"blue_team,omitempty"`
+	WhiteTeam []string `json:"white_team,omitempty"`
 }
 
-// SaveDraftRequest represents the request to save a draft.
+// SaveDraftRequest represents the request to save a draft selection.
 type SaveDraftRequest struct {
-	PlayerIDs  []int    `json:"player_ids"`
-	GuestNames []string `json:"guest_names"`
+	PlayerIDs []int `json:"player_ids"`
 }
 
 // SaveTeamsRequest represents the request to save teams. Names are kept
@@ -50,7 +50,7 @@ func teamMembers(names []string, ids []int) []database.TeamMember {
 //
 //	GET /api/draft/current
 //	Requires: session cookie
-//	Response: {"match_date": "2026-06-27", "player_ids": [1,2,3], "guest_names": ["Guest 1"]}
+//	Response: {"match_date": "2026-06-27", "player_ids": [1,2,3]}
 func (s *Server) handleGetCurrentDraft(w http.ResponseWriter, r *http.Request) {
 	playerID, err := getSessionPlayerID(r)
 	if err != nil {
@@ -69,22 +69,24 @@ func (s *Server) handleGetCurrentDraft(w http.ResponseWriter, r *http.Request) {
 	if draft == nil {
 		log.Printf("[Draft] %s fetched empty draft for %s", getPlayerName(playerID), database.GetUpcomingSaturday())
 		writeJSON(w, http.StatusOK, DraftResponse{
-			MatchDate:  database.GetUpcomingSaturday(),
-			PlayerIDs:  []int{},
-			GuestNames: []string{},
+			MatchDate: database.GetUpcomingSaturday(),
+			PlayerIDs: []int{},
 		})
 		return
 	}
 
-	log.Printf("[Draft] %s fetched draft for %s: %d players, %d guests, teams saved: %v",
-		getPlayerName(playerID), draft.MatchDate, len(draft.PlayerIDs), len(draft.GuestNames), len(draft.BlueTeam) > 0)
+	log.Printf("[Draft] %s fetched draft for %s: %d players, teams saved: %v",
+		getPlayerName(playerID), draft.MatchDate, len(draft.PlayerIDs), len(draft.BlueTeam) > 0)
 
+	playerIDs := draft.PlayerIDs
+	if playerIDs == nil {
+		playerIDs = []int{}
+	}
 	writeJSON(w, http.StatusOK, DraftResponse{
-		MatchDate:  draft.MatchDate,
-		PlayerIDs:  draft.PlayerIDs,
-		GuestNames: draft.GuestNames,
-		BlueTeam:   draft.BlueTeam,
-		WhiteTeam:  draft.WhiteTeam,
+		MatchDate: draft.MatchDate,
+		PlayerIDs: playerIDs,
+		BlueTeam:  draft.BlueTeam,
+		WhiteTeam: draft.WhiteTeam,
 	})
 }
 
@@ -92,7 +94,7 @@ func (s *Server) handleGetCurrentDraft(w http.ResponseWriter, r *http.Request) {
 //
 //	POST /api/draft/current
 //	Requires: session cookie
-//	Body: {"player_ids": [1,2,3], "guest_names": ["Guest 1"]}
+//	Body: {"player_ids": [1,2,3]} (max 12, unique, active players)
 //	Response: {"success": true, "match_date": "2026-06-27"}
 func (s *Server) handleSaveCurrentDraft(w http.ResponseWriter, r *http.Request) {
 	playerID, err := getSessionPlayerID(r)
@@ -107,15 +109,15 @@ func (s *Server) handleSaveCurrentDraft(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Ensure slices are not nil
 	if req.PlayerIDs == nil {
 		req.PlayerIDs = []int{}
 	}
-	if req.GuestNames == nil {
-		req.GuestNames = []string{}
+	if err := validateDraftPlayerIDs(req.PlayerIDs); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
-	err = database.SaveCurrentDraft(req.PlayerIDs, req.GuestNames)
+	err = database.SaveCurrentDraft(req.PlayerIDs)
 	if err != nil {
 		log.Printf("[Draft] Error saving draft: %v", err)
 		writeError(w, http.StatusInternalServerError, "Failed to save draft")
@@ -123,8 +125,8 @@ func (s *Server) handleSaveCurrentDraft(w http.ResponseWriter, r *http.Request) 
 	}
 
 	matchDate := database.GetUpcomingSaturday()
-	log.Printf("[Draft] %s saved draft for %s: %d players, %d guests",
-		getPlayerName(playerID), matchDate, len(req.PlayerIDs), len(req.GuestNames))
+	log.Printf("[Draft] %s saved draft for %s: %d players",
+		getPlayerName(playerID), matchDate, len(req.PlayerIDs))
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"success":    true,
@@ -176,4 +178,37 @@ func (s *Server) handleSaveTeams(w http.ResponseWriter, r *http.Request) {
 		"success":    true,
 		"match_date": matchDate,
 	})
+}
+
+// validateDraftPlayerIDs enforces the shared-draft selection rules: at
+// most 12 players, no duplicates, and every ID an existing, non-archived
+// player (guests included).
+func validateDraftPlayerIDs(playerIDs []int) error {
+	if len(playerIDs) > 12 {
+		return fmt.Errorf("at most 12 players can be selected")
+	}
+	seen := make(map[int]bool, len(playerIDs))
+	for _, id := range playerIDs {
+		if id <= 0 {
+			return fmt.Errorf("invalid player id %d", id)
+		}
+		if seen[id] {
+			return fmt.Errorf("player %d is selected more than once", id)
+		}
+		seen[id] = true
+	}
+	if len(playerIDs) == 0 {
+		return nil
+	}
+	placeholders, args := database.BuildInClause(playerIDs)
+	query := fmt.Sprintf(`SELECT COUNT(*) FROM players
+		WHERE archived_at IS NULL AND id IN (%s)`, placeholders)
+	var active int
+	if err := database.DB.QueryRow(query, args...).Scan(&active); err != nil {
+		return fmt.Errorf("failed to validate players")
+	}
+	if active != len(playerIDs) {
+		return fmt.Errorf("every selected player must exist and not be archived")
+	}
+	return nil
 }

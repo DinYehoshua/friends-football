@@ -16,10 +16,12 @@ import (
 	"friends-football/internal/parser"
 )
 
-// UploadPlayerResponse represents a player in the upload response (ID + name only).
+// UploadPlayerResponse represents a player in the upload response.
+// Unresolved entries keep ID=-1 placeholders so the list stays at 12.
 type UploadPlayerResponse struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	IsGuest bool   `json:"is_guest"`
 }
 
 // UploadResponse represents the response from chat upload.
@@ -29,16 +31,23 @@ type UploadResponse struct {
 	RegisteredPlayers []RegisteredPlayer     `json:"registered_players,omitempty"` // Only included when unresolved is not empty
 }
 
-// UnresolvedResponse represents an unresolved player name.
+// UnresolvedResponse is one extracted entry that was not auto-selected
+// (no exact match, or an ambiguous exact match). Candidates are the
+// players a human may pick in the "Who is 'X'?" sheet.
 type UnresolvedResponse struct {
-	Name  string `json:"name"`
-	Index int    `json:"index"`
+	Name        string             `json:"name"`
+	Index       int                `json:"index"`
+	Phone       string             `json:"phone,omitempty"`
+	ProfileName string             `json:"profile_name,omitempty"`
+	Candidates  []parser.Candidate `json:"candidates"`
 }
 
 // RegisteredPlayer represents a player available for alias mapping.
 type RegisteredPlayer struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
+	ID         int    `json:"id"`
+	Name       string `json:"name"`
+	IsGuest    bool   `json:"is_guest"`
+	LastPlayed string `json:"last_played"`
 }
 
 const (
@@ -178,15 +187,23 @@ func (s *Server) handleUploadChat(w http.ResponseWriter, r *http.Request) {
 
 	for _, player := range result.Players {
 		response.Players = append(response.Players, UploadPlayerResponse{
-			ID:   player.ID,
-			Name: player.Name,
+			ID:      player.ID,
+			Name:    player.Name,
+			IsGuest: player.IsGuest,
 		})
 	}
 
 	for _, unresolved := range result.UnresolvedPlayers {
+		candidates := unresolved.Candidates
+		if candidates == nil {
+			candidates = []parser.Candidate{}
+		}
 		response.Unresolved = append(response.Unresolved, UnresolvedResponse{
-			Name:  unresolved.ExtractedName,
-			Index: unresolved.Index,
+			Name:        unresolved.ExtractedName,
+			Index:       unresolved.Index,
+			Phone:       unresolved.Phone,
+			ProfileName: unresolved.ProfileName,
+			Candidates:  candidates,
 		})
 	}
 
@@ -210,45 +227,42 @@ type PlayerInput struct {
 	ID      int    `json:"id,omitempty"`
 	Name    string `json:"name,omitempty"`
 	Skill   *int   `json:"skill,omitempty"`   // Temporary skill (1-10) for unrecognized players
-	Fitness *int   `json:"fitness,omitempty"` // Temporary fitness (1-3) for unrecognized players
+	Fitness *int   `json:"fitness,omitempty"` // Temporary fitness (1-5) for unrecognized players
 }
 
 // GenerateTeamsRequest represents the request body for team generation.
+// ConsiderFitness is accepted for compatibility but ignored: fitness
+// always counts (PR11, the toggle was removed).
 type GenerateTeamsRequest struct {
 	Players         []PlayerInput `json:"players"`
 	ConsiderFitness bool          `json:"consider_fitness"`
 }
 
 // TeamPlayerResponse represents a player in a generated team response.
+// Ratings are secret: no per-player skill/fitness ever leaves the server.
 type TeamPlayerResponse struct {
-	ID                int     `json:"id"`
-	Name              string  `json:"name"`
-	BaseSkillRating   float64 `json:"base_skill_rating"`
-	BaseFitnessRating float64 `json:"base_fitness_rating"`
+	ID   int    `json:"id"`
+	Name string `json:"name"`
 }
 
-// TeamResponse represents a team in the API response.
+// TeamResponse represents a team in the API response (no totals —
+// team skill/fitness sums would leak ratings).
 type TeamResponse struct {
-	Players      []TeamPlayerResponse `json:"players"`
-	TotalSkill   float64              `json:"total_skill"`
-	TotalFitness float64              `json:"total_fitness"`
+	Players []TeamPlayerResponse `json:"players"`
 }
 
 // GenerateTeamsResponse represents the response from team generation.
 type GenerateTeamsResponse struct {
-	Home       TeamResponse `json:"home"`
-	Away       TeamResponse `json:"away"`
-	SkillDelta float64      `json:"skill_delta"`
-	CostDelta  float64      `json:"fitness_delta"`
-	TotalCost  float64      `json:"total_cost"`
+	Home TeamResponse `json:"home"`
+	Away TeamResponse `json:"away"`
 }
 
 // handleGenerateTeams generates balanced teams from 12 players.
 // Players can be specified by ID (from upload response) or by name (if admin edited manually).
 //
 //	POST /api/admin/generate-teams
-//	Body: {"players": [{"id": 1}, {"id": 2}, {"name": "Guest Player"}, ...], "consider_fitness": true}
-//	Response: {"home": {...}, "away": {...}, "skill_delta": 0.5, "total_cost": 1.5}
+//	Body: {"players": [{"id": 1}, {"id": 2}, {"name": "Guest Player"}, ...]}
+//	Response: {"home": {"players": [...]}, "away": {"players": [...]}}
 func (s *Server) handleGenerateTeams(w http.ResponseWriter, r *http.Request) {
 	adminID, _ := getSessionPlayerID(r)
 	adminName := getPlayerName(adminID)
@@ -315,21 +329,18 @@ func (s *Server) handleGenerateTeams(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Step 4: Generate balanced teams
-	result, err := balancer.GenerateTeams(players, req.ConsiderFitness)
+	// Step 4: Generate balanced teams. Fitness always counts, whatever
+	// the (legacy) consider_fitness flag says.
+	result, err := balancer.GenerateTeams(players, true)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to generate teams: "+err.Error())
 		return
 	}
-	log.Printf("[Generate] Teams balanced: skill_delta=%.2f, cost=%.2f (took %v)", result.SkillDelta, result.TotalCost, time.Since(start))
+	log.Printf("[Generate] Teams balanced (took %v)", time.Since(start))
 
-	// Build response
 	response := GenerateTeamsResponse{
-		Home:       buildTeamResponse(result.Home),
-		Away:       buildTeamResponse(result.Away),
-		SkillDelta: result.SkillDelta,
-		CostDelta:  result.CostDelta,
-		TotalCost:  result.TotalCost,
+		Home: buildTeamResponse(result.Home),
+		Away: buildTeamResponse(result.Away),
 	}
 
 	writeJSON(w, http.StatusOK, response)
@@ -430,17 +441,11 @@ func buildTeamResponse(team balancer.Team) TeamResponse {
 	players := make([]TeamPlayerResponse, len(team.Players))
 	for i, p := range team.Players {
 		players[i] = TeamPlayerResponse{
-			ID:                p.ID,
-			Name:              p.Name,
-			BaseSkillRating:   p.SkillRating,
-			BaseFitnessRating: p.FitnessRating,
+			ID:   p.ID,
+			Name: p.Name,
 		}
 	}
-	return TeamResponse{
-		Players:      players,
-		TotalSkill:   team.TotalSkill,
-		TotalFitness: team.TotalFitness,
-	}
+	return TeamResponse{Players: players}
 }
 
 // RecalculateBaseRatingsResponse represents the response from base ratings recalculation.
@@ -475,18 +480,25 @@ func (s *Server) handleRecalculateBaseRatings(w http.ResponseWriter, r *http.Req
 
 // getAllRegisteredPlayers fetches all players from the database for alias mapping dropdown.
 func getAllRegisteredPlayers() ([]RegisteredPlayer, error) {
-	query := `SELECT id, name FROM players WHERE archived_at IS NULL ORDER BY name ASC`
+	query := `SELECT p.id, p.name, p.is_guest,
+		       COALESCE((SELECT MAX(m.match_date) FROM match_players mp
+		                 JOIN matches m ON m.id = mp.match_id
+		                 WHERE mp.player_id = p.id), '')
+		FROM players p WHERE p.archived_at IS NULL ORDER BY p.name ASC`
 	rows, err := database.DB.Query(query)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var players []RegisteredPlayer
+	players := []RegisteredPlayer{}
 	for rows.Next() {
 		var p RegisteredPlayer
-		if err := rows.Scan(&p.ID, &p.Name); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.IsGuest, &p.LastPlayed); err != nil {
 			return nil, err
+		}
+		if len(p.LastPlayed) > 10 {
+			p.LastPlayed = p.LastPlayed[:10]
 		}
 		players = append(players, p)
 	}
@@ -570,14 +582,14 @@ func (s *Server) handleResolveAliases(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	playerMap := make(map[int]string) // ID -> Name
+	playerMap := make(map[int]database.Player)
 	if len(playerIDs) > 0 {
 		players, err := database.GetPlayersByIDs(playerIDs)
 		if err != nil {
 			log.Printf("[ResolveAliases] Warning: failed to fetch player names: %v", err)
 		} else {
 			for _, p := range players {
-				playerMap[p.ID] = p.Name
+				playerMap[p.ID] = p
 			}
 		}
 	}
@@ -586,13 +598,15 @@ func (s *Server) handleResolveAliases(w http.ResponseWriter, r *http.Request) {
 	resultPlayers := make([]UploadPlayerResponse, len(req.Mappings))
 	for i, m := range req.Mappings {
 		if m.PlayerID > 0 {
-			name := playerMap[m.PlayerID]
+			player := playerMap[m.PlayerID]
+			name := player.Name
 			if name == "" {
 				name = m.UnresolvedName // Fallback
 			}
 			resultPlayers[i] = UploadPlayerResponse{
-				ID:   m.PlayerID,
-				Name: name,
+				ID:      m.PlayerID,
+				Name:    name,
+				IsGuest: player.IsGuest,
 			}
 		} else {
 			// Guest player

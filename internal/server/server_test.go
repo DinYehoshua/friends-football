@@ -841,9 +841,19 @@ var _ = Describe("HTTP Endpoints", func() {
 				away := resp["away"].(map[string]interface{})
 				Expect(home["players"]).To(HaveLen(6))
 				Expect(away["players"]).To(HaveLen(6))
-				Expect(resp).To(HaveKey("skill_delta"))
-				Expect(resp).To(HaveKey("fitness_delta"))
-				Expect(resp).To(HaveKey("total_cost"))
+				// Ratings are secret: no deltas, totals, or
+				// per-player ratings in the response (PR11).
+				Expect(resp).NotTo(HaveKey("skill_delta"))
+				Expect(resp).NotTo(HaveKey("fitness_delta"))
+				Expect(resp).NotTo(HaveKey("total_cost"))
+				Expect(home).NotTo(HaveKey("total_skill"))
+				Expect(home).NotTo(HaveKey("total_fitness"))
+				Expect(away).NotTo(HaveKey("total_skill"))
+				Expect(away).NotTo(HaveKey("total_fitness"))
+				for _, p := range getAllPlayersFromResponse(resp) {
+					Expect(p).NotTo(HaveKey("base_skill_rating"))
+					Expect(p).NotTo(HaveKey("base_fitness_rating"))
+				}
 			})
 		})
 
@@ -939,7 +949,7 @@ var _ = Describe("HTTP Endpoints", func() {
 		})
 
 		When("admin gives guest players (unknown names)", func() {
-			It("creates guests with default ratings", func() {
+			It("creates temporary guests without exposing ratings", func() {
 				players := makePlayerInputs(11, true)
 				players = append(players, map[string]interface{}{"name": "David's Friend"})
 
@@ -966,8 +976,8 @@ var _ = Describe("HTTP Endpoints", func() {
 				}
 				Expect(guest).NotTo(BeNil())
 				Expect(guest["id"]).To(BeEquivalentTo(-1))
-				Expect(guest["base_skill_rating"]).To(BeEquivalentTo(5.0))
-				Expect(guest["base_fitness_rating"]).To(BeEquivalentTo(3.0))
+				Expect(guest).NotTo(HaveKey("base_skill_rating"))
+				Expect(guest).NotTo(HaveKey("base_fitness_rating"))
 			})
 
 			It("supports multiple guests", func() {
