@@ -334,17 +334,6 @@
         .fitness-select.dormant:hover {
             border-color: #2C2C2E;
         }
-        /* Save button states */
-        .save-btn-inactive {
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255,255,255,0.10);
-            color: rgba(255,255,255,0.38);
-            pointer-events: none;
-        }
-        .save-btn-active {
-            background: #30D158;
-            color: #000000;
-        }
         /* Rate Friends - Table container with sticky header and hidden scrollbar */
         #view-rate .roster-container {
             overflow-y: scroll;
@@ -999,25 +988,44 @@
         /* ===== Pitch theme + bottom navigation (approved design) ===== */
         body {
             background:
-                radial-gradient(ellipse 90% 55% at 50% -5%, rgba(48, 209, 88, 0.34), transparent 62%),
-                repeating-linear-gradient(90deg, rgba(255,255,255,0.05) 0 72px, transparent 72px 144px),
-                linear-gradient(180deg, #0e5a34 0%, #083d24 45%, #052e1b 100%);
+                radial-gradient(ellipse 90% 50% at 50% -5%, rgba(48, 209, 88, 0.36), transparent 62%),
+                radial-gradient(ellipse 60% 40% at 110% 0%, rgba(10, 132, 255, 0.20), transparent 60%),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.045) 0 64px, rgba(0,0,0,0.05) 64px 128px),
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 72px, transparent 72px 144px),
+                linear-gradient(180deg, #0f6138 0%, #093f26 45%, #04281a 100%);
             background-attachment: fixed;
+        }
+        /* Center circle lives on a fixed layer behind all content, so
+           pitch markings never cut through cards. */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -190px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 380px;
+            height: 380px;
+            border: 2px solid rgba(255,255,255,0.10);
+            border-radius: 50%;
+            box-shadow: inset 0 0 0 2px rgba(255,255,255,0.03);
+            pointer-events: none;
+            z-index: -1;
         }
         .pitch-lines {
             position: relative;
         }
-        .pitch-lines::before {
-            content: '';
-            position: absolute;
-            top: -70px;
-            right: -90px;
-            width: 280px;
-            height: 280px;
-            border: 2px solid rgba(255,255,255,0.16);
-            border-radius: 50%;
-            pointer-events: none;
+        /* Loading / empty / error states (History design language) */
+        .state-block { text-align: center; color: #B9D8C4; font-size: 0.875rem; padding: 2rem 1rem; }
+        .state-spinner { display: inline-block; width: 1.25rem; height: 1.25rem; border: 2px solid rgba(255,255,255,0.25); border-top-color: #fff; border-radius: 9999px; animation: state-spin 0.8s linear infinite; vertical-align: -0.3rem; margin-right: 0.5rem; }
+        @keyframes state-spin { to { transform: rotate(360deg); } }
+        .state-retry-btn { margin-top: 0.75rem; }
+        .privacy-note { color: #B9D8C4; font-size: 0.8rem; line-height: 1.45; }
+        /* Visible keyboard focus everywhere */
+        button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+            outline: 2px solid #fff; outline-offset: 2px;
         }
+        .drop-zone:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
         .bottom-nav {
             position: fixed;
             left: 0;
@@ -1105,31 +1113,37 @@
         .stat-tile.stat-win .stat-value { color: #30D158; }
         .stat-tile.stat-draw .stat-value { color: #FFD60A; }
         .stat-tile.stat-loss .stat-value { color: #FF6961; }
-        /* Load More: obviously enabled on touch, not hover-only */
-        .load-more-btn {
+        /* Autosave status pill (replaces Save/Load More bar) */
+        .autosave-status {
+            min-height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 2px 16px 6px;
+            font-size: 12px;
+            color: #B9D8C4;
+        }
+        .autosave-status .autosave-error { color: #FF6961; }
+        .autosave-retry-btn {
             border: 1px solid rgba(255,255,255,0.22);
             background: rgba(255,255,255,0.08);
             color: #FFFFFF;
+            border-radius: 999px;
+            padding: 2px 12px;
             font-weight: 600;
             -webkit-tap-highlight-color: transparent;
-        }
-        .load-more-btn:active:not(:disabled) {
-            background: rgba(255,255,255,0.16);
-        }
-        .load-more-btn:disabled {
-            border-color: rgba(255,255,255,0.10);
-            background: transparent;
-            color: #48484A;
-            font-weight: 400;
         }
 
         /* ===== Match History cards ===== */
         .history-card {
-            background: linear-gradient(180deg, rgba(10, 61, 36, 0.55), rgba(4, 30, 19, 0.75));
-            border: 1px solid rgba(255,255,255,0.12);
+            background: linear-gradient(180deg, rgba(13, 74, 44, 0.62), rgba(4, 34, 22, 0.82));
+            border: 1px solid rgba(255,255,255,0.14);
             border-radius: 20px;
             padding: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+            box-shadow: 0 12px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
         }
         .history-date {
             font-size: 14px;
@@ -1252,12 +1266,20 @@
         }
         .history-actions {
             display: flex;
-            align-items: center;
-            gap: 10px;
+            align-items: stretch;
+            gap: 8px;
             margin-top: 14px;
             border-top: 1px solid rgba(255,255,255,0.10);
             padding-top: 12px;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
+        }
+        .history-actions > .history-action-btn {
+            flex: 1 1 0;
+            min-width: 0;
+            padding: 7px 4px;
+            font-size: 13px;
+            white-space: nowrap;
+            text-align: center;
         }
         .history-action-btn {
             border: 1px solid rgba(255,255,255,0.18);
@@ -1272,19 +1294,15 @@
             background: rgba(255,255,255,0.12);
             border-color: rgba(255,255,255,0.35);
         }
-        .history-edit-teams {
-            margin-left: auto;
-        }
         .history-status.won { color: #7CF2A5; border-color: rgba(48,209,88,0.55); background: rgba(48,209,88,0.14); font-weight: 700; }
         .history-status.lost { color: #FFB3AE; border-color: rgba(255,105,97,0.5); background: rgba(255,105,97,0.12); font-weight: 700; }
         .history-status.draw { color: #FFE27A; border-color: rgba(255,214,10,0.5); background: rgba(255,214,10,0.10); font-weight: 700; }
         .history-player.me {
-            background: rgba(255,255,255,0.10);
-            border-radius: 10px;
-            padding: 3px 8px 3px 4px;
-            margin: 0 -8px 0 -4px;
-            font-weight: 700;
-            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16), 0 0 14px rgba(255,255,255,0.10);
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 3px 6px 3px 3px;
+            margin: 0 -6px 0 -3px;
+            font-weight: 600;
         }
         .goals-circle.empty {
             width: 26px; height: 26px;
@@ -1325,14 +1343,134 @@
             border-color: #30D158;
             outline: none;
         }
+
+        /* ===== Shared design tokens (mockup line, all 3 screens) =====
+           Ratings, History and Generate surface all read these, so the
+           screens cannot drift apart: one glass card, one pill control. */
+        :root {
+            --card-bg: linear-gradient(180deg, rgba(13, 74, 44, 0.62), rgba(4, 34, 22, 0.82));
+            --card-border: 1px solid rgba(255,255,255,0.14);
+            --card-radius: 20px;
+            --card-shadow: 0 12px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
+            --glass-bg: rgba(255,255,255,0.07);
+            --glass-bg-hover: rgba(255,255,255,0.13);
+            --glass-border: 1px solid rgba(255,255,255,0.20);
+            --glass-border-hover: rgba(255,255,255,0.38);
+            --ink: #FFFFFF;
+            --ink-soft: #B9D8C4;
+            --ink-faint: rgba(255,255,255,0.45);
+        }
+        .glass-card {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--card-radius);
+            box-shadow: var(--card-shadow);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        /* History + Ratings + My Stats cards share the token card */
+        .history-card, .roster-container {
+            background: var(--card-bg);
+            border: var(--card-border);
+            border-radius: var(--card-radius);
+            box-shadow: var(--card-shadow);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        #view-rate .roster-header, .roster-header {
+            background: rgba(6, 44, 28, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid rgba(255,255,255,0.14);
+        }
+        .roster-header span { color: var(--ink-soft); }
+        /* My Stats tiles: lighter glass, same family as History */
+        .stat-tile {
+            background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
+            border: var(--glass-border);
+            border-radius: 16px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
+        }
+        /* Pill controls: fitness dropdown + skill stepper, no gray boxes */
+        .fitness-select, .fitness-select-compact {
+            background-color: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 999px;
+            color: var(--ink);
+            font-weight: 600;
+        }
+        .fitness-select:hover, .fitness-select-compact:hover {
+            background-color: var(--glass-bg-hover);
+            border-color: var(--glass-border-hover);
+        }
+        .fitness-select:focus, .fitness-select-compact:focus {
+            border-color: rgba(255,255,255,0.55);
+        }
+        .fitness-select.dormant, .fitness-select-compact.dormant {
+            color: var(--ink-faint);
+            border-color: rgba(255,255,255,0.12);
+            background-color: rgba(255,255,255,0.03);
+        }
+        .counter-widget, .guest-counter-widget {
+            background: transparent;
+            border: none;
+            padding: 0;
+            gap: 6px;
+        }
+        .counter-btn {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 50%;
+            color: var(--ink);
+        }
+        .counter-btn.minus, .counter-btn.plus { color: var(--ink); }
+        .counter-btn:hover, .counter-btn.minus:hover, .counter-btn.plus:hover {
+            background: var(--glass-bg-hover);
+            border-color: var(--glass-border-hover);
+            color: var(--ink);
+        }
+        .counter-btn:active { background: rgba(255,255,255,0.20); }
+        .dormant .counter-btn {
+            background: rgba(255,255,255,0.03);
+            border-color: rgba(255,255,255,0.12);
+            color: var(--ink-faint);
+        }
+        .skill-dormant { color: var(--ink-faint); }
+        /* Generate surface cards/controls on the same tokens */
+        .player-input-card, .player-select-card {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 16px;
+        }
+        .player-input-card:focus-within {
+            border-color: rgba(255,255,255,0.55);
+            background: var(--glass-bg-hover);
+        }
+        .btn-secondary {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            border-radius: 999px;
+        }
+        .btn-secondary:hover { background: var(--glass-bg-hover); }
+        .history-action-btn {
+            background: var(--glass-bg);
+            border: var(--glass-border);
+        }
+        .history-action-btn:hover {
+            background: var(--glass-bg-hover);
+            border-color: var(--glass-border-hover);
+        }
     </style>
 </head>
 <body class="bg-pitch text-text-primary">
     <!-- Top brand bar; screen navigation is the bottom bar below -->
-    <nav class="fixed top-0 left-0 right-0 z-50 border-b border-white/10" style="background: rgba(4, 23, 15, 0.92); backdrop-filter: blur(12px);">
+    <nav class="fixed top-0 left-0 right-0 z-50 border-b border-white/10" style="background: linear-gradient(180deg, rgba(9,63,38,0.92), rgba(4, 23, 15, 0.92)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);">
         <div class="max-w-4xl mx-auto px-4 h-14 flex items-center gap-3">
-            <span class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-accent/60 text-lg" aria-hidden="true">👬</span>
-            <a href="#" onclick="showView('rate'); return false;" class="text-lg font-semibold tracking-tight cursor-pointer" style="text-decoration: none;">Friends Football</a>
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-full text-xl" style="background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.28), rgba(48,209,88,0.18) 55%, rgba(4,40,26,0.55)); border: 1.5px solid rgba(255,255,255,0.35); box-shadow: 0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.35);" aria-hidden="true">👬</span>
+            <span class="flex flex-col leading-tight">
+                <a href="#" onclick="showView('rate'); return false;" class="text-lg font-extrabold tracking-tight cursor-pointer" style="text-decoration: none;">Friends Football</a>
+                <span class="text-[11px] font-medium tracking-wide" style="color:#B9D8C4;">Saturday football</span>
+            </span>
         </div>
     </nav>
 
@@ -1419,13 +1557,13 @@
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="text-3xl font-extrabold tracking-tight mb-1">Player Ratings</h2>
-                    <p id="rate-subtitle" class="text-text-secondary text-sm">Ratings are anonymous.</p>
+                    <p id="rate-subtitle" class="privacy-note">Ratings are anonymous — nobody sees who rated whom.</p>
                 </div>
                 <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ Add Player</button>
             </div>
 
             <!-- My Stats (last 365 days, from Match History) -->
-            <div id="my-stats" class="mx-4 mb-3 rounded-2xl border border-white/10 px-4 py-3 hidden" style="background: linear-gradient(180deg, rgba(10,61,36,0.55), rgba(4,30,19,0.75)); box-shadow: 0 10px 30px rgba(0,0,0,0.35);">
+            <div id="my-stats" class="glass-card mx-4 mb-3 px-4 py-3 hidden">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-semibold">My Stats</span>
                     <span class="text-xs text-text-secondary">Last 365 days</span>
@@ -1434,7 +1572,7 @@
             </div>
 
             <!-- Roster with charcoal container -->
-            <div class="roster-container flex-1 mx-4 content-with-sticky-footer-small">
+            <div id="roster-scroll" class="roster-container flex-1 mx-4">
                 <!-- Table header -->
                 <div class="roster-header">
                     <span>Player</span>
@@ -1442,30 +1580,14 @@
                     <span class="text-center">Skill</span>
                 </div>
 
+                <div id="players-state" class="state-block" role="status"><span class="state-spinner" aria-hidden="true"></span>Loading players…</div>
                 <div id="players-list">
                     <!-- Roster rows rendered here -->
                 </div>
+                <div id="players-sentinel" class="h-2"></div>
             </div>
+            <div id="autosave-status" class="autosave-status" role="status" aria-live="polite"></div>
 
-            <div id="ratings-controls" class="flex-shrink-0 mobile-sticky-footer px-4 py-2.5 hidden">
-                <div class="flex gap-3">
-                    <button
-                        id="load-more-btn"
-                        onclick="loadMorePlayers()"
-                        type="button"
-                        class="load-more-btn flex-1 rounded-lg py-2 transition-colors text-sm"
-                    >
-                        Load More
-                    </button>
-                    <button
-                        id="save-btn"
-                        onclick="saveRatingsManually()"
-                        class="flex-1 font-semibold py-2 rounded-lg transition-all text-sm save-btn-inactive"
-                    >
-                        Save Ratings
-                    </button>
-                </div>
-            </div>
         </div>
 
         <!-- View: Match History feed -->
@@ -1519,10 +1641,15 @@
                     </div>
                 </div>
 
+                <p class="privacy-note mb-3">Privacy: the chat export is sent to Gemini only to identify who registered for Saturday. The app does not store the chat.</p>
                 <div
                     id="drop-zone"
                     class="drop-zone rounded-xl p-12 text-center cursor-pointer"
+                    role="button"
+                    tabindex="0"
+                    aria-label="Upload WhatsApp chat export (.zip)"
                     onclick="document.getElementById('file-input').click()"
+                    onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); document.getElementById('file-input').click(); }"
                     ondragover="handleDragOver(event)"
                     ondragleave="handleDragLeave(event)"
                     ondrop="handleFileDrop(event)"
@@ -1810,9 +1937,9 @@
                             <div class="text-xs text-text-secondary">Players not in the system</div>
                         </div>
                         <div class="guest-counter-widget">
-                            <button class="counter-btn minus" onclick="adjustGuestCount(-1)">−</button>
+                            <button class="counter-btn minus" onclick="adjustGuestCount(-1)" aria-label="Remove a guest">−</button>
                             <span class="guest-count" id="guest-count">0</span>
-                            <button class="counter-btn plus" onclick="adjustGuestCount(1)">+</button>
+                            <button class="counter-btn plus" onclick="adjustGuestCount(1)" aria-label="Add a guest">+</button>
                         </div>
                     </div>
                     <!-- Buttons row -->
@@ -1890,7 +2017,10 @@
         const BATCH_SIZE = 15;
         let ratings = {}; // { playerId: { skill, fitness } }
         let touched = new Set(); // Track which players have been interacted with
-        let hasUnsavedChanges = false;
+        // Autosave: player IDs with rating changes not yet confirmed saved.
+        let dirtyRatings = new Set();
+        let autosaveTimer = null;
+        let autosaveInFlight = false;
 
         function setUserGreeting(name) {
             // Update subtitle with personalized greeting
@@ -1928,6 +2058,16 @@
         }
 
         // ============ Views ============
+        // Hash routing: #/ratings, #/history, #/generate.
+        const VIEW_HASHES = { rate: '#/ratings', history: '#/history', admin: '#/generate' };
+        const HASH_VIEWS = { '#/ratings': 'rate', '#/history': 'history', '#/generate': 'admin' };
+        let currentView = null;
+        let routingFromHash = false;
+
+        function viewFromHash() {
+            return HASH_VIEWS[location.hash] || 'rate';
+        }
+
         function showView(view) {
             // Guard: internal screens require a confirmed session. Clicking the
             // logo/tabs while signed out (or while the session check is still
@@ -1935,8 +2075,15 @@
             if (view !== 'login' && !isAuthenticated) {
                 view = 'login';
             }
+            if (currentView === 'rate' && view !== 'rate') flushAutosave();
+            currentView = view;
+            // Keep the URL in sync without scroll jumps or extra history
+            // entries when the change came from the hash itself.
+            if (view !== 'login' && !routingFromHash && location.hash !== VIEW_HASHES[view]) {
+                history.pushState(null, '', VIEW_HASHES[view]);
+            }
             document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => { t.classList.remove('active'); t.removeAttribute('aria-current'); });
             const navTabs = document.getElementById('nav-tabs');
 
             if (view === 'login') {
@@ -1946,20 +2093,32 @@
                 document.getElementById('view-rate').classList.remove('hidden');
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-rate').classList.add('active');
+                document.getElementById('tab-rate').setAttribute('aria-current', 'page');
             } else if (view === 'history') {
                 document.getElementById('view-history').classList.remove('hidden');
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-history').classList.add('active');
+                document.getElementById('tab-history').setAttribute('aria-current', 'page');
                 loadHistory();
             } else if (view === 'admin') {
                 // Show the manual selection view as the default for Generate Kohot
                 document.getElementById('view-manual-selection').classList.remove('hidden');
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
                 // Load the current draft
                 loadCurrentDraft();
             }
         }
+
+        window.addEventListener('hashchange', () => {
+            if (!isAuthenticated) return;
+            const view = viewFromHash();
+            if (view === currentView) return;
+            routingFromHash = true;
+            showView(view);
+            routingFromHash = false;
+        });
 
         function updateNavTabs() {
             // All three screens are open to every signed-in player;
@@ -2029,7 +2188,7 @@
                 const me = myPlayerId && p.player_id === myPlayerId;
                 return `<li class="history-player${p.is_guest ? ' guest' : ''}${me ? ' me' : ''}">
                             <span class="goals-circle${filled ? ' filled-' + side : ' empty'}" title="${filled ? 'Goals' : ''}">${filled ? p.goals : ''}</span>
-                            <span class="name">${escapeHtml(p.name)}${me ? ' (you)' : ''}</span>
+                            <span class="name">${escapeHtml(p.name)}</span>
                         </li>`;
             }).join('');
             return `<div>
@@ -2137,7 +2296,7 @@
             const list = document.getElementById('history-list');
             const state = document.getElementById('history-state');
             list.innerHTML = '';
-            state.textContent = 'Loading…';
+            state.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Loading matches…';
             state.classList.remove('hidden');
             historyBefore = null;
             historyExhausted = false;
@@ -2153,7 +2312,7 @@
                 historyBefore = matches[matches.length - 1].match_date;
                 historyExhausted = matches.length < 20;
             } catch (err) {
-                state.textContent = 'Could not load match history. Reopen this tab to retry.';
+                state.innerHTML = 'Could not load match history.<br><button class="history-action-btn state-retry-btn" onclick="loadHistory()">Retry</button>';
             }
         }
 
@@ -2422,9 +2581,11 @@
         async function loadMyStats() {
             const card = document.getElementById('my-stats');
             const body = document.getElementById('my-stats-body');
+            card.classList.remove('hidden');
+            body.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Loading your stats…';
             try {
                 const res = await fetch('/api/stats/me');
-                if (!res.ok) return;
+                if (!res.ok) throw new Error('Failed to load stats');
                 const st = await res.json();
                 card.classList.remove('hidden');
                 if (st.played === 0) {
@@ -2443,7 +2604,7 @@
                     tile('Win %', winPct) +
                     `</div>`;
             } catch (err) {
-                // Stats are decorative on this screen; keep the card hidden.
+                body.innerHTML = 'Could not load your stats. <button class="history-action-btn state-retry-btn" onclick="loadMyStats()">Retry</button>';
             }
         }
 
@@ -2539,7 +2700,7 @@
                         setUserGreeting(data.name);
                         updateNavTabs();
                         await loadPlayers();
-                        showView('rate');
+                        showView(viewFromHash());
                         return 'authenticated';
                     }
                     if (res.status === 401) {
@@ -2599,7 +2760,7 @@
                     setUserGreeting(data.name);
                     updateNavTabs();
                     await loadPlayers();
-                    showView('rate');
+                    showView(viewFromHash());
                 } else if (data.status === 'needs_claim') {
                     // Show claim modal
                     pendingClaimToken = data.claim_token;
@@ -2667,7 +2828,7 @@
                 setUserGreeting(data.name);
                 updateNavTabs();
                 await loadPlayers();
-                showView('rate');
+                showView(viewFromHash());
             } catch (err) {
                 errorEl.textContent = 'Connection error';
                 errorEl.classList.remove('hidden');
@@ -2747,6 +2908,11 @@
         }
 
         async function loadPlayers() {
+            const rosterState = document.getElementById('players-state');
+            if (allPlayers.length === 0 && rosterState) {
+                rosterState.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Loading players…';
+                rosterState.classList.remove('hidden');
+            }
             try {
                 const res = await fetch('/api/players');
                 if (!res.ok) {
@@ -2787,13 +2953,15 @@
                 loadMyStats();
             } catch (err) {
                 console.error(err);
+                if (rosterState && allPlayers.length === 0) {
+                    rosterState.innerHTML = 'Could not load players.<br><button class="history-action-btn state-retry-btn" onclick="loadPlayers()">Retry</button>';
+                    rosterState.classList.remove('hidden');
+                }
             }
         }
 
         function renderPlayers() {
             const container = document.getElementById('players-list');
-            const ratingsControls = document.getElementById('ratings-controls');
-            const loadMoreBtn = document.getElementById('load-more-btn');
 
             // Determine how many to show
             const toShow = Math.min(visibleCount + BATCH_SIZE, allPlayers.length);
@@ -2839,11 +3007,11 @@
                     <div class="roster-row ${stateClass}" data-player-id="${p.id}">
                         <!-- Player name (no tier badge) -->
                         <div class="min-w-0">
-                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary border border-white/15 rounded px-1">Guest</span>' : ''}${isAdmin && p.attendance ? ` <span class="text-xs text-text-secondary">· ${p.attendance} games</span>` : ''}</span>
+                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary border border-white/15 rounded px-1">Guest</span>' : ''}</span>
                         </div>
 
                         <!-- Fitness dropdown (center) -->
-                        <select class="fitness-select${!isActive ? ' dormant' : ''}" onchange="setFitness(${p.id}, this.value)">
+                        <select class="fitness-select${!isActive ? ' dormant' : ''}" aria-label="Fitness for ${escapeHtml(p.name).replace(/"/g, '&quot;')}" onchange="setFitness(${p.id}, this.value)">
                             ${FITNESS_OPTIONS.map(f => `
                                 <option value="${f.value}" ${currentFitness === f.value ? 'selected' : ''}>${f.label}</option>
                             `).join('')}
@@ -2851,7 +3019,7 @@
 
                         <!-- Skill counter widget (right) -->
                         <div class="counter-widget">
-                            <button class="counter-btn minus" onclick="adjustSkill(${p.id}, -1)" aria-label="Decrease skill">−</button>
+                            <button class="counter-btn minus" onclick="adjustSkill(${p.id}, -1)" aria-label="Decrease skill for ${escapeHtml(p.name).replace(/"/g, '&quot;')}">−</button>
                             <input
                                 type="text"
                                 class="skill-display ${skillColorClass}"
@@ -2861,7 +3029,7 @@
                                 onfocus="this.select()"
                                 readonly
                             >
-                            <button class="counter-btn plus" onclick="adjustSkill(${p.id}, 1)" aria-label="Increase skill">+</button>
+                            <button class="counter-btn plus" onclick="adjustSkill(${p.id}, 1)" aria-label="Increase skill for ${escapeHtml(p.name).replace(/"/g, '&quot;')}">+</button>
                         </div>
                     </div>
                 `;
@@ -2869,22 +3037,16 @@
 
             container.innerHTML = html;
             visibleCount = toShow;
-
-            // Always show controls when there are players
-            if (allPlayers.length > 0) {
-                ratingsControls.classList.remove('hidden');
+            const rosterState = document.getElementById('players-state');
+            if (rosterState) {
+                if (allPlayers.length === 0) {
+                    rosterState.textContent = 'No players yet. An admin can add the first player.';
+                    rosterState.classList.remove('hidden');
+                } else {
+                    rosterState.classList.add('hidden');
+                }
             }
 
-            // Update load more button state
-            if (visibleCount < allPlayers.length) {
-                loadMoreBtn.disabled = false;
-                loadMoreBtn.textContent = 'Load More';
-            } else {
-                loadMoreBtn.disabled = true;
-                loadMoreBtn.textContent = 'No more players';
-            }
-
-            updateSaveButtonState();
         }
 
         // Adjust skill by delta (+1 or -1)
@@ -2906,8 +3068,7 @@
                 }
             }
 
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
+            markRatingDirty(playerId);
         }
 
         // Set skill directly from input
@@ -2926,8 +3087,7 @@
             inputEl.classList.remove('skill-rated', 'skill-dormant');
             inputEl.classList.add(getSkillColorClass(val));
 
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
+            markRatingDirty(playerId);
         }
 
         // Set fitness value (integer 1-5)
@@ -2944,8 +3104,7 @@
                 }
             }
 
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
+            markRatingDirty(playerId);
         }
 
         // Activate a dormant player row
@@ -2977,92 +3136,122 @@
             if (type === 'skill') {
                 activatePlayer(playerId);
                 ratings[playerId].skill = parseInt(value);
+                markRatingDirty(playerId);
             } else {
                 setFitness(playerId, value);
             }
-            hasUnsavedChanges = true;
-            updateSaveButtonState();
         }
 
-        // Update save button visual state based on unsaved changes
-        function updateSaveButtonState() {
-            const btn = document.getElementById('save-btn');
-            if (hasUnsavedChanges) {
-                btn.classList.remove('save-btn-inactive');
-                btn.classList.add('save-btn-active');
+        // ============ Ratings autosave ============
+        // Every change is saved automatically after ~1s of quiet, batched
+        // into the existing POST /api/ratings payload. Saves are serialized
+        // (one in flight at a time) and a player only leaves the dirty set
+        // when the value the server confirmed still matches the screen, so
+        // rapid +/- taps can never be overwritten out of order. Failures
+        // keep the changes pending with a visible Retry.
+        function markRatingDirty(playerId) {
+            dirtyRatings.add(playerId);
+            setAutosaveStatus('pending');
+            scheduleAutosave();
+        }
+
+        function scheduleAutosave() {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = setTimeout(flushAutosave, 1000);
+        }
+
+        function flushAutosave() {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = null;
+            if (!autosaveInFlight && dirtyRatings.size > 0) saveRatings();
+        }
+
+        function setAutosaveStatus(state) {
+            const el = document.getElementById('autosave-status');
+            if (!el) return;
+            if (state === 'saving' || state === 'pending') {
+                el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
+            } else if (state === 'saved') {
+                el.textContent = 'Saved \u2713';
+            } else if (state === 'error') {
+                el.innerHTML = '<span class="autosave-error">Could not save ratings.</span>' +
+                    '<button type="button" class="autosave-retry-btn" onclick="flushAutosave()">Retry</button>';
             } else {
-                btn.classList.remove('save-btn-active');
-                btn.classList.add('save-btn-inactive');
+                el.textContent = '';
             }
-        }
-
-        let isLoadingMore = false;
-        async function loadMorePlayers() {
-            if (isLoadingMore) return;
-            isLoadingMore = true;
-            const btn = document.getElementById('load-more-btn');
-            btn.disabled = true;
-            try {
-                // Save current ratings first, then show the next batch.
-                // A single tap always loads; it is never spent on
-                // hover/focus (the enabled state is styled for touch).
-                await saveRatings();
-                renderPlayers();
-            } finally {
-                isLoadingMore = false;
-            }
-        }
-
-        async function saveRatingsManually() {
-            if (!hasUnsavedChanges) return;
-
-            const btn = document.getElementById('save-btn');
-            const originalText = btn.textContent;
-            btn.textContent = 'Saving...';
-
-            await saveRatings();
-
-            btn.textContent = 'Saved!';
-            setTimeout(() => {
-                btn.textContent = originalText;
-                updateSaveButtonState();
-            }, 1500);
         }
 
         async function saveRatings() {
-            // Build batch of ratings for visible players
-            const batch = [];
-            for (let i = 0; i < visibleCount; i++) {
-                const p = allPlayers[i];
-                const r = ratings[p.id];
-                if (r) {
-                    // Convert fitness integer to label for API
-                    const fitnessLabel = FITNESS_OPTIONS.find(f => f.value === r.fitness)?.label || 'Ok';
-                    batch.push({
-                        target_id: p.id,
-                        skill_rating: r.skill,
-                        fitness_category: fitnessLabel
-                    });
-                }
-            }
+            if (autosaveInFlight || dirtyRatings.size === 0) return;
+            autosaveInFlight = true;
+            setAutosaveStatus('saving');
 
-            if (batch.length === 0) return;
+            // Snapshot what we are about to send, so changes made while
+            // the request is in flight stay dirty and save next round.
+            const snapshot = new Map();
+            const batch = [];
+            dirtyRatings.forEach(playerId => {
+                const r = ratings[playerId];
+                if (!r) return;
+                snapshot.set(playerId, { skill: r.skill, fitness: r.fitness });
+                batch.push({
+                    target_id: playerId,
+                    skill_rating: r.skill,
+                    fitness_category: FITNESS_OPTIONS.find(f => f.value === r.fitness)?.label || 'Ok'
+                });
+            });
+            if (batch.length === 0) {
+                autosaveInFlight = false;
+                dirtyRatings.clear();
+                setAutosaveStatus('');
+                return;
+            }
 
             try {
                 const res = await fetch('/api/ratings', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(batch)
+                    body: JSON.stringify(batch),
+                    keepalive: true
                 });
-
-                if (res.ok) {
-                    hasUnsavedChanges = false;
-                    updateSaveButtonState();
+                if (!res.ok) throw new Error('Save failed: ' + res.status);
+                snapshot.forEach((sent, playerId) => {
+                    const r = ratings[playerId];
+                    if (r && r.skill === sent.skill && r.fitness === sent.fitness) {
+                        dirtyRatings.delete(playerId);
+                    }
+                });
+                autosaveInFlight = false;
+                if (dirtyRatings.size > 0) {
+                    scheduleAutosave();
+                } else {
+                    setAutosaveStatus('saved');
                 }
             } catch (err) {
                 console.error('Failed to save ratings:', err);
+                autosaveInFlight = false;
+                // Changes stay in dirtyRatings: Retry, the next change,
+                // or leaving the tab will try again. Nothing is dropped.
+                setAutosaveStatus('error');
             }
         }
+
+        // Flush pending saves when the page is backgrounded/closed.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushAutosave();
+        });
+
+        // Infinite scroll: next batch loads as the roster end nears.
+        // renderPlayers() rebuilds rows for the new visibleCount; the
+        // roster container keeps its scroll position because content
+        // above the fold is unchanged.
+        const playersObserver = new IntersectionObserver(entries => {
+            if (!entries.some(e => e.isIntersecting)) return;
+            if (visibleCount > 0 && visibleCount < allPlayers.length) {
+                renderPlayers();
+            }
+        }, { root: document.getElementById('roster-scroll'), rootMargin: '400px' });
+        playersObserver.observe(document.getElementById('players-sentinel'));
 
         // ============ Admin: Upload ============
         let isUploadInProgress = false;
@@ -3204,6 +3393,7 @@
             document.getElementById('nav-tabs').classList.remove('hidden');
             document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
             document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
 
             renderPlayerSelectionList();
             updateSelectionCounter();
@@ -3359,6 +3549,9 @@
                 `;
             }).join('');
 
+            if (sortedPlayers.length === 0) {
+                html = `<div class="state-block" role="status">${searchQuery ? 'No players match your search.' : 'No players yet. An admin can add the first player.'}</div>`;
+            }
             container.innerHTML = html;
 
             // Update guest count display
@@ -3495,6 +3688,7 @@
             document.getElementById('nav-tabs').classList.remove('hidden');
             document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
             document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
 
             showEditStep(players);
         }
@@ -4592,6 +4786,7 @@
                 document.getElementById('nav-tabs').classList.remove('hidden');
                 document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
                 document.getElementById('tab-admin').classList.add('active');
+                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
                 cameFromManualStep = false; // Reset for next navigation
                 // Re-render with previous selections preserved
                 renderPlayerSelectionList();
