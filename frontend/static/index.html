@@ -32,13 +32,13 @@
         }
         html {
             touch-action: manipulation;
-            overflow-x: hidden;
+            overflow-x: clip;
         }
         body {
             background-color: #000000;
             min-height: 100vh;
             touch-action: pan-y;
-            overflow-x: hidden;
+            overflow-x: clip;
             max-width: 100vw;
             padding-bottom: constant(safe-area-inset-bottom); /* iOS 11.0 */
             padding-bottom: env(safe-area-inset-bottom);      /* iOS 11.2+ */
@@ -342,7 +342,7 @@
             -ms-overflow-style: none; /* IE/Edge */
             /* No overscroll containment: at the top of the list the scroll
                must chain to the page so the header/Add Player stay reachable */
-            overscroll-behavior-y: auto;
+            overscroll-behavior-y: contain;
         }
         #view-rate .roster-container::-webkit-scrollbar {
             display: none; /* Chrome/Safari */
@@ -988,11 +988,11 @@
         /* ===== Pitch theme + bottom navigation (approved design) ===== */
         body {
             background:
-                radial-gradient(ellipse 90% 50% at 50% -5%, rgba(48, 209, 88, 0.36), transparent 62%),
-                radial-gradient(ellipse 60% 40% at 110% 0%, rgba(10, 132, 255, 0.20), transparent 60%),
-                repeating-linear-gradient(0deg, rgba(255,255,255,0.045) 0 64px, rgba(0,0,0,0.05) 64px 128px),
-                repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 72px, transparent 72px 144px),
-                linear-gradient(180deg, #0f6138 0%, #093f26 45%, #04281a 100%);
+                radial-gradient(ellipse 95% 55% at 50% -5%, rgba(64, 224, 110, 0.42), transparent 62%),
+                radial-gradient(ellipse 65% 42% at 112% 0%, rgba(10, 132, 255, 0.24), transparent 60%),
+                repeating-linear-gradient(0deg, rgba(255,255,255,0.065) 0 64px, rgba(0,0,0,0.06) 64px 128px),
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 72px, transparent 72px 144px),
+                linear-gradient(180deg, #126b3e 0%, #0a4a2b 45%, #052e1d 100%);
             background-attachment: fixed;
         }
         /* Center circle lives on a fixed layer behind all content, so
@@ -1005,7 +1005,7 @@
             transform: translateX(-50%);
             width: 380px;
             height: 380px;
-            border: 2px solid rgba(255,255,255,0.10);
+            border: 2px solid rgba(255,255,255,0.16);
             border-radius: 50%;
             box-shadow: inset 0 0 0 2px rgba(255,255,255,0.03);
             pointer-events: none;
@@ -1113,29 +1113,30 @@
         .stat-tile.stat-win .stat-value { color: #30D158; }
         .stat-tile.stat-draw .stat-value { color: #FFD60A; }
         .stat-tile.stat-loss .stat-value { color: #FF6961; }
-        body.no-page-scroll { overflow: hidden; height: 100dvh; }
+        html.no-page-scroll, body.no-page-scroll { overflow: hidden; overscroll-behavior: none; height: 100dvh; }
+        body.no-page-scroll { position: fixed; inset: 0; width: 100%; }
         /* Brand header: always fixed at top (Din); content scrolls
            under a soft blur/gradient, no separator line */
         .brand-bar {
-            position: sticky; top: 0; z-index: 40;
-            background: linear-gradient(180deg, rgba(4,32,20,0.88) 55%, rgba(4,32,20,0));
-            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+            padding-top: env(safe-area-inset-top);
+            background: linear-gradient(180deg, rgba(5,38,24,0.92) 62%, rgba(5,38,24,0));
+            backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
         }
-        /* Logo: frosted-glass treatment of the emoji itself (uncolored) */
-        .logo-glass {
-            background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.38), rgba(255,255,255,0.10) 55%, rgba(255,255,255,0.03));
-            border: 1.5px solid rgba(255,255,255,0.42);
-            box-shadow: inset 0 1px 2px rgba(255,255,255,0.55), inset 0 -4px 8px rgba(0,0,0,0.25), 0 4px 14px rgba(0,0,0,0.35);
-            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        /* Logo (mockup): neon-outline two figures in a glowing ring */
+        .logo-neon {
+            width: 42px; height: 42px; flex-shrink: 0;
+            filter: drop-shadow(0 0 6px rgba(110,255,190,0.85)) drop-shadow(0 0 16px rgba(64,224,140,0.45));
         }
-        .logo-glass .logo-emoji {
-            filter: grayscale(1) brightness(2.1) contrast(0.72) opacity(0.92);
-            text-shadow: 0 1px 2px rgba(255,255,255,0.35);
+        .brand-title {
+            font-size: 20px; font-weight: 600; letter-spacing: -0.01em;
+            color: #EAF6EE; text-decoration: none;
+            text-shadow: 0 1px 8px rgba(0,0,0,0.35);
         }
         /* Screen title block stays pinned under the brand bar while the
            feed scrolls beneath it (History) */
         .screen-head {
-            position: sticky; top: 56px; z-index: 30;
+            position: sticky; top: calc(62px + env(safe-area-inset-top)); z-index: 30;
             background: linear-gradient(180deg, rgba(4,32,20,0.85) 60%, rgba(4,32,20,0));
             backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
         }
@@ -1188,8 +1189,8 @@
 
         /* ===== Match History cards ===== */
         .history-card {
-            background: linear-gradient(180deg, rgba(13, 74, 44, 0.62), rgba(4, 34, 22, 0.82));
-            border: 1px solid rgba(255,255,255,0.14);
+            background: linear-gradient(180deg, rgba(18, 96, 56, 0.58), rgba(5, 40, 26, 0.84));
+            border: 1px solid rgba(255,255,255,0.16);
             border-radius: 20px;
             padding: 16px;
             box-shadow: 0 12px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
@@ -1301,7 +1302,9 @@
             width: 26px;
             height: 26px;
             border-radius: 50%;
-            border: 1.5px solid rgba(255,255,255,0.28);
+            border: none;
+            background: rgba(255,255,255,0.055);
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.06);
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -1367,7 +1370,7 @@
             margin: 0 -6px 0 -3px;
             font-weight: 600;
         }
-        .goals-circle.empty { background: transparent; }
+        .goals-circle.empty { background: rgba(255,255,255,0.055); }
         /* Team editor picker */
         .team-edit-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
         .team-edit-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
@@ -1413,7 +1416,7 @@
            Ratings, History and Generate surface all read these, so the
            screens cannot drift apart: one glass card, one pill control. */
         :root {
-            --card-bg: linear-gradient(180deg, rgba(13, 74, 44, 0.62), rgba(4, 34, 22, 0.82));
+            --card-bg: linear-gradient(180deg, rgba(18, 96, 56, 0.58), rgba(5, 40, 26, 0.84));
             --card-border: 1px solid rgba(255,255,255,0.14);
             --card-radius: 20px;
             --card-shadow: 0 12px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
@@ -1422,7 +1425,7 @@
             --glass-border: 1px solid rgba(255,255,255,0.20);
             --glass-border-hover: rgba(255,255,255,0.38);
             --ink: #FFFFFF;
-            --ink-soft: #B9D8C4;
+            --ink-soft: #C7E6D2;
             --ink-faint: rgba(255,255,255,0.45);
         }
         .glass-card {
@@ -1531,9 +1534,17 @@
     <!-- Brand row (mockup): logo + name blend into the screen, no bar,
          no separator; screen navigation is the bottom bar below -->
     <nav class="brand-bar">
-        <div class="max-w-2xl mx-auto px-4 pt-4 pb-2 flex items-center gap-3">
-            <span class="logo-glass inline-flex items-center justify-center w-10 h-10 rounded-full text-xl" aria-hidden="true"><span class="logo-emoji">👬</span></span>
-            <a href="#" onclick="showView('rate'); return false;" class="text-[17px] font-semibold tracking-tight cursor-pointer" style="text-decoration: none; color:#D9EADF;">Friends Football</a>
+        <div class="max-w-2xl mx-auto px-4 pt-3 pb-3 flex items-center gap-3">
+            <svg class="logo-neon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <circle cx="24" cy="24" r="21.5" stroke="#7CFFC4" stroke-width="1.8"/>
+                <g stroke="#EFFFF5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="17" cy="16.5" r="3.2"/>
+                    <path d="M17 20.5 L17 27 M17 22.5 L12.5 26 M17 22.5 L22.5 25.5 M17 27 L13.5 34 M17 27 L20.5 34"/>
+                    <circle cx="31" cy="16.5" r="3.2"/>
+                    <path d="M31 20.5 L31 27 M31 22.5 L35.5 26 M31 22.5 L25.5 25.5 M31 27 L27.5 34 M31 27 L34.5 34"/>
+                </g>
+            </svg>
+            <a href="#" onclick="showView('rate'); return false;" class="brand-title cursor-pointer">Friends Football</a>
         </div>
     </nav>
 
@@ -1556,7 +1567,7 @@
     </nav>
 
     <!-- Main Content -->
-    <main class="min-h-screen" style="padding-bottom: calc(76px + env(safe-area-inset-bottom));">
+    <main class="min-h-screen" style="padding-top: calc(66px + env(safe-area-inset-top)); padding-bottom: calc(64px + env(safe-area-inset-bottom));">
         <!-- View A: Login Screen (Google SSO Only) -->
         <div id="view-login" class="view p-4 max-w-md mx-auto mt-20">
             <div class="text-center mb-12">
@@ -1616,7 +1627,7 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 57px - 58px - env(safe-area-inset-bottom)); overflow: hidden;">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="screen-title">Ratings</h2>
@@ -2060,8 +2071,8 @@
 
     <!-- Remove players modal (admin only): archive, never delete.
          History stays; restore from the Archived section below. -->
-    <div id="remove-players-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto bg-black/80 backdrop-blur-sm p-4 pt-[6dvh]" onclick="if (event.target === this) closeRemovePlayersModal()">
-        <div class="w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-xl history-card border border-white/15 p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="remove-players-title">
+    <div id="remove-players-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-sm p-4" style="padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom));" onclick="if (event.target === this) closeRemovePlayersModal()">
+        <div class="w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl history-card border border-white/15 p-5 shadow-2xl" style="max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="remove-players-title">
             <h3 id="remove-players-title" class="text-lg font-semibold mb-1">Remove players</h3>
             <p class="text-sm text-text-secondary mb-4">Removed players disappear from Ratings and Generate, but their match history stays. You can restore them anytime.</p>
             <div id="remove-players-list" class="space-y-1"></div>
@@ -2153,7 +2164,9 @@
             }
             if (currentView === 'rate' && view !== 'rate') flushAutosave();
             currentView = view;
-            document.body.classList.toggle('no-page-scroll', view === 'rate' || view === 'admin');
+            const lockScroll = view === 'rate' || view === 'admin';
+            document.body.classList.toggle('no-page-scroll', lockScroll);
+            document.documentElement.classList.toggle('no-page-scroll', lockScroll);
             // Keep the URL in sync without scroll jumps or extra history
             // entries when the change came from the hash itself.
             if (view !== 'login' && !routingFromHash && location.hash !== VIEW_HASHES[view]) {
