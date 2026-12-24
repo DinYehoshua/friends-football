@@ -1114,7 +1114,32 @@
         .stat-tile.stat-draw .stat-value { color: #FFD60A; }
         .stat-tile.stat-loss .stat-value { color: #FF6961; }
         body.no-page-scroll { overflow: hidden; height: 100dvh; }
-        /* Screen title (mockup): big, no subtitle, blends into pitch */
+        /* Brand header: always fixed at top (Din); content scrolls
+           under a soft blur/gradient, no separator line */
+        .brand-bar {
+            position: sticky; top: 0; z-index: 40;
+            background: linear-gradient(180deg, rgba(4,32,20,0.88) 55%, rgba(4,32,20,0));
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        }
+        /* Logo: frosted-glass treatment of the emoji itself (uncolored) */
+        .logo-glass {
+            background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.38), rgba(255,255,255,0.10) 55%, rgba(255,255,255,0.03));
+            border: 1.5px solid rgba(255,255,255,0.42);
+            box-shadow: inset 0 1px 2px rgba(255,255,255,0.55), inset 0 -4px 8px rgba(0,0,0,0.25), 0 4px 14px rgba(0,0,0,0.35);
+            backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+        }
+        .logo-glass .logo-emoji {
+            filter: grayscale(1) brightness(2.1) contrast(0.72) opacity(0.92);
+            text-shadow: 0 1px 2px rgba(255,255,255,0.35);
+        }
+        /* Screen title block stays pinned under the brand bar while the
+           feed scrolls beneath it (History) */
+        .screen-head {
+            position: sticky; top: 56px; z-index: 30;
+            background: linear-gradient(180deg, rgba(4,32,20,0.85) 60%, rgba(4,32,20,0));
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        }
+        /* Screen title (mockup): big, blends into pitch */
         .screen-title {
             font-size: clamp(34px, 9vw, 42px);
             font-weight: 800;
@@ -1269,34 +1294,39 @@
             color: #9DB8A8;
             font-style: italic;
         }
-        /* Goals badge: a glass ball, so the number reads as goals */
+        /* Player circle: plain ring (pre-PR8 design Din loved). Only a
+           filled goals number becomes a crystal soccer ball. */
         .goals-circle {
-            width: 27px;
-            height: 27px;
+            position: relative;
+            width: 26px;
+            height: 26px;
             border-radius: 50%;
-            border: 1.5px solid rgba(255,255,255,0.45);
-            background:
-                radial-gradient(circle at 32% 26%, rgba(255,255,255,0.65), rgba(255,255,255,0.14) 42%, rgba(0,0,0,0.28) 100%);
-            box-shadow: inset 0 -3px 6px rgba(0,0,0,0.35), inset 0 2px 3px rgba(255,255,255,0.35), 0 2px 6px rgba(0,0,0,0.35);
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
+            border: 1.5px solid rgba(255,255,255,0.28);
             display: inline-flex;
             align-items: center;
             justify-content: center;
             font-size: 13px;
-            font-weight: 800;
+            font-weight: 700;
             flex-shrink: 0;
             color: #FFFFFF;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.6);
         }
-        .goals-circle.filled-white {
-            border-color: #30D158;
-            box-shadow: 0 0 8px rgba(48,209,88,0.45);
+        .goals-circle.filled-white, .goals-circle.filled-blue {
+            width: 27px; height: 27px; font-weight: 800;
+            border-color: rgba(255,255,255,0.55);
+            background:
+                radial-gradient(circle at 30% 24%, rgba(255,255,255,0.85), rgba(255,255,255,0.22) 45%, rgba(0,0,0,0.30) 100%);
+            box-shadow: inset 0 -3px 6px rgba(0,0,0,0.35), inset 0 2px 3px rgba(255,255,255,0.5), 0 2px 6px rgba(0,0,0,0.35);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.65);
+            isolation: isolate;
         }
-        .goals-circle.filled-blue {
-            border-color: #0A84FF;
-            box-shadow: 0 0 8px rgba(10,132,255,0.55);
+        /* Pentagon patch hint behind the number, like a crystal ball */
+        .goals-circle.filled-white::before, .goals-circle.filled-blue::before {
+            content: ''; position: absolute; inset: 24%; z-index: -1;
+            background: rgba(10,25,18,0.38);
+            clip-path: polygon(50% 0%, 100% 38%, 81% 100%, 19% 100%, 0% 38%);
         }
+        .goals-circle.filled-white { box-shadow: inset 0 -3px 6px rgba(0,0,0,0.35), inset 0 2px 3px rgba(255,255,255,0.5), 0 0 8px rgba(48,209,88,0.45); }
+        .goals-circle.filled-blue { box-shadow: inset 0 -3px 6px rgba(0,0,0,0.35), inset 0 2px 3px rgba(255,255,255,0.5), 0 0 8px rgba(10,132,255,0.55); }
         .history-actions {
             display: flex;
             align-items: stretch;
@@ -1337,11 +1367,7 @@
             margin: 0 -6px 0 -3px;
             font-weight: 600;
         }
-        .goals-circle.empty {
-            width: 26px; height: 26px;
-            border-color: transparent;
-            background: rgba(255,255,255,0.04);
-        }
+        .goals-circle.empty { background: transparent; }
         /* Team editor picker */
         .team-edit-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
         .team-edit-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
@@ -1504,9 +1530,9 @@
 <body class="bg-pitch text-text-primary">
     <!-- Brand row (mockup): logo + name blend into the screen, no bar,
          no separator; screen navigation is the bottom bar below -->
-    <nav>
-        <div class="max-w-2xl mx-auto px-4 pt-4 pb-1 flex items-center gap-3">
-            <span class="inline-flex items-center justify-center w-10 h-10 rounded-full text-xl" style="background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.28), rgba(48,209,88,0.18) 55%, rgba(4,40,26,0.55)); border: 1.5px solid rgba(255,255,255,0.35); box-shadow: 0 4px 14px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.35);" aria-hidden="true">👬</span>
+    <nav class="brand-bar">
+        <div class="max-w-2xl mx-auto px-4 pt-4 pb-2 flex items-center gap-3">
+            <span class="logo-glass inline-flex items-center justify-center w-10 h-10 rounded-full text-xl" aria-hidden="true"><span class="logo-emoji">👬</span></span>
             <a href="#" onclick="showView('rate'); return false;" class="text-[17px] font-semibold tracking-tight cursor-pointer" style="text-decoration: none; color:#D9EADF;">Friends Football</a>
         </div>
     </nav>
@@ -1594,6 +1620,7 @@
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="screen-title">Ratings</h2>
+                    <p id="rate-subtitle" class="privacy-note mt-1">Ratings are anonymous — nobody sees who rated whom.</p>
                 </div>
                 <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
             </div>
@@ -1630,8 +1657,10 @@
         </div>
 
         <!-- View: Match History feed -->
-        <div id="view-history" class="view hidden pitch-lines p-4 max-w-2xl mx-auto safe-bottom">
-            <h2 class="screen-title mb-4">Match History</h2>
+        <div id="view-history" class="view hidden pitch-lines p-4 pt-0 max-w-2xl mx-auto safe-bottom">
+            <div class="screen-head -mx-4 px-4 pt-2 pb-3 mb-2">
+                <h2 class="screen-title">Match History</h2>
+            </div>
             <div id="history-list" class="space-y-4"></div>
             <div id="history-state" class="text-center text-[#B9D8C4] text-sm py-8">Loading…</div>
             <div id="history-sentinel" class="h-2"></div>
