@@ -2,6 +2,7 @@ package server
 
 import (
 	"database/sql"
+	"strconv"
 	"fmt"
 	"log"
 	"net/http"
@@ -23,10 +24,11 @@ type CreatePlayerRequest struct {
 
 // CreatePlayerResponse is returned with 201 after adding a player.
 type CreatePlayerResponse struct {
-	ID      int    `json:"id"`
-	Name    string `json:"name"`
-	Phone   string `json:"phone,omitempty"`
-	Tier    int    `json:"tier"`
+	ID       int    `json:"id"`
+	Name     string `json:"name"`
+	Phone    string `json:"phone,omitempty"`
+	Tier     int    `json:"tier"`
+	Restored bool   `json:"restored,omitempty"` // true when an archived player was reactivated
 }
 
 // handleCreatePlayer adds a player. Admin-only via requireAdmin.
@@ -92,6 +94,51 @@ func (s *Server) handleCreatePlayer(w http.ResponseWriter, r *http.Request) {
 	}
 	phone := sql.NullString{String: normalized, Valid: true}
 
+	// Phone first: an archived player with this phone is restored in
+	// place (same record, history and ratings linkage preserved)
+	// instead of creating a duplicate. Name/tier update to the
+	// submitted values; a name clash with a different player is 409.
+	{
+		intlPhone := "+972" + phone.String[1:]
+		phoneQuery := fmt.Sprintf(`SELECT id, name, archived_at FROM players WHERE phone IN (%s, %s)`,
+			database.Placeholder(1), database.Placeholder(2))
+		var existingID int
+		var existingName string
+		var archivedAt sql.NullTime
+		err := database.DB.QueryRow(phoneQuery, phone.String, intlPhone).Scan(&existingID, &existingName, &archivedAt)
+		if err == nil {
+			if !archivedAt.Valid {
+				writeError(w, http.StatusConflict, fmt.Sprintf("phone number already belongs to %s", existingName))
+				return
+			}
+			nameQuery := fmt.Sprintf(`SELECT id FROM players WHERE LOWER(name) = LOWER(%s) AND id <> %s`,
+				database.Placeholder(1), database.Placeholder(2))
+			var clashID int
+			if err := database.DB.QueryRow(nameQuery, name, existingID).Scan(&clashID); err == nil {
+				writeError(w, http.StatusConflict, fmt.Sprintf("a player named %q already exists", name))
+				return
+			} else if err != sql.ErrNoRows {
+				writeError(w, http.StatusInternalServerError, "failed to check for duplicate name")
+				return
+			}
+			update := fmt.Sprintf(`UPDATE players SET archived_at = NULL, name = %s, tier = %s WHERE id = %s`,
+				database.Placeholder(1), database.Placeholder(2), database.Placeholder(3))
+			if _, err := database.DB.Exec(update, name, tier, existingID); err != nil {
+				log.Printf("[CreatePlayer] restore failed: %v", err)
+				writeError(w, http.StatusInternalServerError, "failed to restore player")
+				return
+			}
+			log.Printf("[CreatePlayer] %s restored archived player %s (id=%d)", getPlayerName(adminID), name, existingID)
+			writeJSON(w, http.StatusCreated, CreatePlayerResponse{
+				ID: existingID, Name: name, Phone: phone.String, Tier: tier, Restored: true,
+			})
+			return
+		} else if err != sql.ErrNoRows {
+			writeError(w, http.StatusInternalServerError, "failed to check for duplicate phone")
+			return
+		}
+	}
+
 	// Duplicate name (case-insensitive) -> 409.
 	var existingID int
 	nameQuery := fmt.Sprintf(`SELECT id FROM players WHERE LOWER(name) = LOWER(%s)`, database.Placeholder(1))
@@ -102,22 +149,6 @@ func (s *Server) handleCreatePlayer(w http.ResponseWriter, r *http.Request) {
 	} else if err != sql.ErrNoRows {
 		writeError(w, http.StatusInternalServerError, "failed to check for duplicate name")
 		return
-	}
-
-	// Duplicate phone (either stored format) -> 409.
-	{
-		intlPhone := "+972" + phone.String[1:]
-		phoneQuery := fmt.Sprintf(`SELECT id, name FROM players WHERE phone IN (%s, %s)`,
-			database.Placeholder(1), database.Placeholder(2))
-		var existingName string
-		err := database.DB.QueryRow(phoneQuery, phone.String, intlPhone).Scan(&existingID, &existingName)
-		if err == nil {
-			writeError(w, http.StatusConflict, fmt.Sprintf("phone number already belongs to %s", existingName))
-			return
-		} else if err != sql.ErrNoRows {
-			writeError(w, http.StatusInternalServerError, "failed to check for duplicate phone")
-			return
-		}
 	}
 
 	// Booleans are native in Postgres, 0/1 integers in SQLite.
@@ -163,4 +194,94 @@ func (s *Server) handleCreatePlayer(w http.ResponseWriter, r *http.Request) {
 func isUniqueViolation(err error) bool {
 	msg := strings.ToLower(err.Error())
 	return strings.Contains(msg, "unique") || strings.Contains(msg, "duplicate key")
+}
+
+
+// ArchivedPlayer is one row of GET /api/admin/archived-players.
+type ArchivedPlayer struct {
+	ID          int    `json:"id"`
+	Name        string `json:"name"`
+	Appearances int    `json:"appearances"` // all-time match appearances
+	ArchivedAt  string `json:"archived_at,omitempty"`
+}
+
+// handleListArchivedPlayers lists archived players for the restore UI.
+// Admin-only via requireAdmin.
+func (s *Server) handleListArchivedPlayers(w http.ResponseWriter, r *http.Request) {
+	rows, err := database.DB.Query(`
+		SELECT p.id, p.name, p.archived_at,
+		       (SELECT COUNT(*) FROM match_players mp WHERE mp.player_id = p.id)
+		FROM players p WHERE p.archived_at IS NOT NULL ORDER BY p.name ASC`)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to fetch archived players")
+		return
+	}
+	defer rows.Close()
+	players := []ArchivedPlayer{}
+	for rows.Next() {
+		var p ArchivedPlayer
+		var archivedAt sql.NullTime
+		if err := rows.Scan(&p.ID, &p.Name, &archivedAt, &p.Appearances); err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to scan archived player")
+			return
+		}
+		if archivedAt.Valid {
+			p.ArchivedAt = archivedAt.Time.Format("2006-01-02")
+		}
+		players = append(players, p)
+	}
+	if err := rows.Err(); err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to fetch archived players")
+		return
+	}
+	writeJSON(w, http.StatusOK, players)
+}
+
+// handleArchivePlayer archives a player (soft delete): hidden from
+// Ratings/Generate/pickers and unable to sign in, history untouched.
+// Admin-only; an admin cannot archive themselves.
+func (s *Server) handleArchivePlayer(w http.ResponseWriter, r *http.Request) {
+	s.setArchived(w, r, true)
+}
+
+// handleRestorePlayer reactivates an archived player. Admin-only.
+func (s *Server) handleRestorePlayer(w http.ResponseWriter, r *http.Request) {
+	s.setArchived(w, r, false)
+}
+
+func (s *Server) setArchived(w http.ResponseWriter, r *http.Request, archive bool) {
+	adminID, _ := getSessionPlayerID(r)
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid player id")
+		return
+	}
+	if archive && id == adminID {
+		writeError(w, http.StatusBadRequest, "you cannot remove yourself")
+		return
+	}
+	var query string
+	if archive {
+		query = fmt.Sprintf(`UPDATE players SET archived_at = CURRENT_TIMESTAMP
+			WHERE id = %s AND archived_at IS NULL`, database.Placeholder(1))
+	} else {
+		query = fmt.Sprintf(`UPDATE players SET archived_at = NULL
+			WHERE id = %s AND archived_at IS NOT NULL`, database.Placeholder(1))
+	}
+	res, err := database.DB.Exec(query, id)
+	if err != nil {
+		log.Printf("[ArchivePlayer] update failed: %v", err)
+		writeError(w, http.StatusInternalServerError, "failed to update player")
+		return
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		writeError(w, http.StatusNotFound, "player not found or already in that state")
+		return
+	}
+	action := "restored"
+	if archive {
+		action = "archived"
+	}
+	log.Printf("[ArchivePlayer] %s %s %s (id=%d)", getPlayerName(adminID), action, getPlayerName(id), id)
+	writeJSON(w, http.StatusOK, map[string]interface{}{"id": id, "archived": archive})
 }

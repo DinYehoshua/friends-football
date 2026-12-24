@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS players (
     base_fitness_rating REAL DEFAULT 3.0,
     is_admin INTEGER DEFAULT 0,
     tier INTEGER DEFAULT 3,
-    is_guest INTEGER DEFAULT 0
+    is_guest INTEGER DEFAULT 0,
+    archived_at TIMESTAMP
 );
 
 -- Anonymous Peer Ratings Table
@@ -125,7 +126,8 @@ CREATE TABLE IF NOT EXISTS players (
     base_fitness_rating DOUBLE PRECISION DEFAULT 3.0,
     is_admin BOOLEAN DEFAULT FALSE,
     tier INTEGER DEFAULT 3,
-    is_guest BOOLEAN DEFAULT FALSE
+    is_guest BOOLEAN DEFAULT FALSE,
+    archived_at TIMESTAMP
 );
 
 -- Anonymous Peer Ratings Table
@@ -320,6 +322,7 @@ var migrations = []schemaMigration{
 	{version: 2, name: "matches + match_players with weekly_drafts backfill", apply: migrateMatchHistory},
 	{version: 3, name: "seed six recorded past Saturdays", apply: seedPastMatches},
 	{version: 4, name: "fill recorded scores for seeded Saturdays backfilled without results", apply: reconcileSeededScores},
+	{version: 5, name: "players.archived_at (archive instead of delete)", apply: migratePlayersArchived},
 }
 
 // runVersionedMigrations applies pending migrations in order, each in its
@@ -448,6 +451,25 @@ func migratePlayersGuest(tx *sql.Tx) error {
 		return err
 	}
 	return nil
+}
+
+// migratePlayersArchived adds players.archived_at. Archived players are
+// hidden from every active list but their history rows stay untouched;
+// NULL means active. Idempotent on both drivers.
+func migratePlayersArchived(tx *sql.Tx) error {
+	if ActiveDriver == DriverPostgres {
+		_, err := tx.Exec(`ALTER TABLE players ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP`)
+		return err
+	}
+	columns, err := sqliteTableColumns(tx, "players")
+	if err != nil {
+		return err
+	}
+	if _, ok := columns["archived_at"]; ok {
+		return nil
+	}
+	_, err = tx.Exec(`ALTER TABLE players ADD COLUMN archived_at TIMESTAMP`)
+	return err
 }
 
 type sqliteColumn struct {

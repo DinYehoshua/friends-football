@@ -475,7 +475,7 @@ func (s *Server) handleRecalculateBaseRatings(w http.ResponseWriter, r *http.Req
 
 // getAllRegisteredPlayers fetches all players from the database for alias mapping dropdown.
 func getAllRegisteredPlayers() ([]RegisteredPlayer, error) {
-	query := `SELECT id, name FROM players ORDER BY name ASC`
+	query := `SELECT id, name FROM players WHERE archived_at IS NULL ORDER BY name ASC`
 	rows, err := database.DB.Query(query)
 	if err != nil {
 		return nil, err

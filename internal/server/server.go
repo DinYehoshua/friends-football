@@ -191,6 +191,9 @@ func (s *Server) registerRoutes() {
 
 	// Admin-only endpoints
 	s.mux.HandleFunc("POST /api/admin/players", s.requireAdmin(s.handleCreatePlayer))
+	s.mux.HandleFunc("GET /api/admin/archived-players", s.requireAdmin(s.handleListArchivedPlayers))
+	s.mux.HandleFunc("POST /api/admin/players/{id}/archive", s.requireAdmin(s.handleArchivePlayer))
+	s.mux.HandleFunc("POST /api/admin/players/{id}/restore", s.requireAdmin(s.handleRestorePlayer))
 
 	// Health check and deployed-version identification
 	s.mux.HandleFunc("GET /health", s.handleHealth)
