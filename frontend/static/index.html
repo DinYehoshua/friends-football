@@ -211,8 +211,10 @@
         .roster-row:last-child {
             border-bottom: none;
         }
+        /* Unrated rows stay fully opaque and rateable-looking;
+           only the skill dash is faint, plus a Not rated hint */
         .roster-row.dormant {
-            opacity: 0.45;
+            opacity: 1;
         }
         .roster-row.active {
             opacity: 1;
@@ -384,8 +386,8 @@
         .player-select-card {
             display: flex;
             align-items: center;
-            padding: 12px 14px;
-            min-height: 52px;
+            padding: 9px 14px;
+            min-height: 47px;
             background: rgba(255,255,255,0.06);
             border: 1px solid rgba(255,255,255,0.12);
             border-radius: 8px;
@@ -408,7 +410,7 @@
         }
         .player-select-card .player-name {
             flex: 1;
-            font-size: 17px;
+            font-size: 16px;
             font-weight: 500;
             color: #FFFFFF;
         }
@@ -639,11 +641,11 @@
         /* ===== Pitch theme + bottom navigation (approved design) ===== */
         body {
             background:
-                radial-gradient(ellipse 95% 55% at 50% -5%, rgba(64, 224, 110, 0.42), transparent 62%),
+                radial-gradient(ellipse 95% 55% at 50% -5%, rgba(80, 235, 130, 0.50), transparent 62%),
                 radial-gradient(ellipse 65% 42% at 112% 0%, rgba(10, 132, 255, 0.24), transparent 60%),
                 repeating-linear-gradient(0deg, rgba(255,255,255,0.065) 0 64px, rgba(0,0,0,0.06) 64px 128px),
                 repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 72px, transparent 72px 144px),
-                linear-gradient(180deg, #126b3e 0%, #0a4a2b 45%, #052e1d 100%);
+                linear-gradient(180deg, #177a47 0%, #0d5733 45%, #073a24 100%);
             background-attachment: fixed;
         }
         /* Center circle lives on a fixed layer behind all content, so
@@ -664,6 +666,30 @@
         }
         .pitch-lines {
             position: relative;
+        }
+        /* Penalty box marking near the bottom, same fixed layer family
+           as the center circle: subtle line, soft glow, never cuts
+           through cards (z-index -1). */
+        body::after {
+            content: '';
+            position: fixed;
+            left: 50%;
+            bottom: -70px;
+            transform: translateX(-50%);
+            width: min(560px, 92vw);
+            height: 190px;
+            border: 2px solid rgba(255,255,255,0.13);
+            border-bottom: none;
+            box-shadow: 0 0 18px rgba(124,255,196,0.10), inset 0 0 24px rgba(124,255,196,0.05);
+            pointer-events: none;
+            z-index: -1;
+        }
+        /* Gradient fade behind the floating nav so History content
+           dissolves under it instead of showing through awkwardly */
+        .nav-fade {
+            position: fixed; left: 0; right: 0; bottom: 0; height: 120px;
+            background: linear-gradient(180deg, transparent, rgba(3,26,16,0.88) 72%);
+            pointer-events: none; z-index: 55;
         }
         /* Loading / empty / error states (History design language) */
         .state-block { text-align: center; color: #B9D8C4; font-size: 0.875rem; padding: 2rem 1rem; }
@@ -1130,9 +1156,9 @@
             border-color: rgba(255,255,255,0.55);
         }
         .fitness-select.dormant {
-            color: var(--ink-faint);
-            border-color: rgba(255,255,255,0.12);
-            background-color: rgba(255,255,255,0.03);
+            color: var(--ink);
+            border-color: rgba(255,255,255,0.20);
+            background-color: var(--glass-bg);
         }
         .counter-widget {
             background: transparent;
@@ -1154,9 +1180,9 @@
         }
         .counter-btn:active { background: rgba(255,255,255,0.20); }
         .dormant .counter-btn {
-            background: rgba(255,255,255,0.03);
-            border-color: rgba(255,255,255,0.12);
-            color: var(--ink-faint);
+            background: var(--glass-bg);
+            border-color: rgba(255,255,255,0.20);
+            color: var(--ink);
         }
         .skill-dormant { color: var(--ink-faint); }
         /* Generate surface cards/controls on the same tokens */
@@ -1264,7 +1290,7 @@
             padding: 10px 4px 5px;
         }
         .list-section-header:first-child { padding-top: 2px; }
-        #player-selection-list .player-select-card { margin-bottom: 5px; }
+        #player-selection-list .player-select-card { margin-bottom: 4px; }
         .collapse-toggle {
             display: flex; align-items: center; gap: 8px; width: 100%;
             text-align: left; font-size: 13px; font-weight: 600; color: var(--ink-soft);
@@ -1332,50 +1358,84 @@
            the top edge and fades down the sides, soft glow, no hard border */
         .player-select-card.selected {
             position: relative;
-            border-color: rgba(124,255,196,0.28);
-            background: linear-gradient(180deg, rgba(124,255,196,0.16), rgba(124,255,196,0.05));
-            box-shadow: 0 0 16px rgba(124,255,196,0.20), inset 0 1px 0 rgba(124,255,196,0.55);
+            border-color: rgba(255,255,255,0.14);
+            background: linear-gradient(90deg, rgba(124,255,196,0.13), rgba(124,255,196,0.03) 55%, rgba(255,255,255,0.04));
+            box-shadow: none;
         }
+        /* Mint glow lives only at the left edge and fades away
+           gradually (mockup) — no glowing frame around the row */
         .player-select-card.selected::before {
             content: ''; position: absolute; inset: 0; border-radius: inherit;
             pointer-events: none;
             background:
-                linear-gradient(90deg, transparent, rgba(124,255,196,0.95) 22%, rgba(190,255,226,1) 50%, rgba(124,255,196,0.95) 78%, transparent) top / 100% 1.5px no-repeat,
-                linear-gradient(180deg, rgba(124,255,196,0.85), transparent 65%) left / 1.5px 100% no-repeat,
-                linear-gradient(180deg, rgba(124,255,196,0.85), transparent 65%) right / 1.5px 100% no-repeat;
-            filter: drop-shadow(0 0 4px rgba(124,255,196,0.8));
+                linear-gradient(180deg, transparent, rgba(190,255,226,0.95) 30%, rgba(124,255,196,0.95) 70%, transparent) left / 2px 100% no-repeat,
+                radial-gradient(ellipse 90px 100% at 0% 50%, rgba(124,255,196,0.28), transparent 70%);
+            filter: drop-shadow(0 0 4px rgba(124,255,196,0.65));
         }
         /* Floating glass bottom nav (mockup) */
         .bottom-nav {
-            left: 12px; right: 12px;
-            bottom: calc(10px + env(safe-area-inset-bottom));
-            max-width: 32rem; margin: 0 auto;
-            background: linear-gradient(180deg, rgba(16,74,45,0.72), rgba(4,32,20,0.86));
-            border: 1px solid rgba(255,255,255,0.16);
-            border-radius: 24px;
-            box-shadow: 0 14px 36px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12);
+            left: 20px; right: 20px;
+            bottom: calc(8px + env(safe-area-inset-bottom));
+            max-width: 28rem; margin: 0 auto;
+            background: linear-gradient(180deg, rgba(16,74,45,0.66), rgba(4,32,20,0.82));
+            border: 1px solid rgba(255,255,255,0.14);
+            border-radius: 20px;
+            box-shadow: 0 10px 28px rgba(0,0,0,0.40), inset 0 1px 0 rgba(255,255,255,0.10);
             backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
             padding-bottom: 0;
         }
-        .bottom-nav-inner { padding: 6px; gap: 4px; }
+        .bottom-nav-inner { padding: 4px; gap: 4px; }
         .bottom-nav .nav-tab {
-            border-radius: 18px; padding: 7px 0 6px; color: rgba(255,255,255,0.55);
+            border-radius: 15px; padding: 5px 0 8px; color: rgba(255,255,255,0.55);
+            font-size: 11px; gap: 1px;
             transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
         }
-        .bottom-nav .nav-tab svg { width: 23px; height: 23px; }
+        .bottom-nav .nav-tab svg { width: 20px; height: 20px; }
         .bottom-nav .nav-tab.active {
             color: var(--mint);
-            background: linear-gradient(180deg, rgba(124,255,196,0.20), rgba(124,255,196,0.07));
-            box-shadow: inset 0 1px 0 rgba(124,255,196,0.45), 0 0 18px rgba(124,255,196,0.25);
+            background: linear-gradient(180deg, rgba(124,255,196,0.16), rgba(124,255,196,0.05));
+            box-shadow: inset 0 1px 0 rgba(124,255,196,0.35), 0 0 14px rgba(124,255,196,0.18);
         }
         .bottom-nav .nav-tab.active svg { filter: drop-shadow(0 0 6px rgba(124,255,196,0.9)); }
+        /* A single glowing dot under the active tab (mockup crop),
+           not a full green line */
         .bottom-nav .nav-tab.active::after {
-            bottom: 2px; width: 54px; height: 3px; border-radius: 3px;
-            background: var(--mint); box-shadow: 0 0 12px rgba(124,255,196,0.95);
+            bottom: 3px; width: 5px; height: 5px; border-radius: 50%;
+            background: var(--mint); box-shadow: 0 0 8px 2px rgba(124,255,196,0.85);
         }
         /* Generate actions: rounded rectangles like mock, not pills */
         #generate-actions .generate-pill, #generate-teams-btn {
-            border-radius: 14px; min-height: 48px; padding: 12px 16px; font-size: 15px;
+            border-radius: 14px; min-height: 46px; padding: 11px 16px; font-size: 15px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.22);
+            box-shadow: none;
+        }
+        #generate-actions .generate-pill:hover { background: rgba(255,255,255,0.06); }
+        #generate-teams-btn {
+            border-color: rgba(124,255,196,0.45);
+            background: linear-gradient(180deg, rgba(124,255,196,0.10), rgba(124,255,196,0.02));
+        }
+        /* At exactly 12: compact mode so all 12 fit one view */
+        #view-manual-selection.at-12-compact .search-wrap { display: none; }
+        #view-manual-selection.at-12-compact #player-selection-list .player-select-card {
+            min-height: 40px; padding: 6px 14px; margin-bottom: 3px;
+        }
+        #view-manual-selection.at-12-compact .player-select-card .player-name { font-size: 15px; }
+        #view-manual-selection.at-12-compact .list-section-header { padding: 4px 4px 3px; }
+        #view-manual-selection.at-12-compact .show-all-toggle { margin-top: 5px; padding: 5px 14px; }
+        /* Unrated hint: subtle, row stays fully rateable-looking */
+        .not-rated-hint {
+            flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px;
+            font-size: 10.5px; font-weight: 600; color: var(--mint);
+        }
+        .not-rated-hint::before {
+            content: ''; width: 5px; height: 5px; border-radius: 50%;
+            background: var(--mint); box-shadow: 0 0 6px rgba(124,255,196,0.9);
+        }
+        .ratings-guests-header {
+            font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+            text-transform: uppercase; color: var(--ink-soft);
+            padding: 12px 16px 4px;
         }
     </style>
 </head>
@@ -1398,6 +1458,7 @@
     </nav>
 
     <!-- Bottom navigation: the app's three screens -->
+    <div class="nav-fade" aria-hidden="true"></div>
     <nav id="nav-tabs" class="bottom-nav hidden" aria-label="Main">
         <div class="bottom-nav-inner">
             <button id="tab-rate" class="nav-tab" onclick="showView('rate')">
@@ -1476,7 +1537,7 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="screen-title">Ratings</h2>
@@ -1583,7 +1644,7 @@
         </div>
 
         <!-- View D: Generate — Who's playing (one shared screen) -->
-        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 92px - env(safe-area-inset-bottom));">
+        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 76px - env(safe-area-inset-bottom));">
             <div id="manual-selection-header" class="flex-shrink-0">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-3">
                     <div class="flex items-center justify-between mb-2">
@@ -1606,7 +1667,7 @@
                     </div>
                     <p id="upload-privacy-note" class="privacy-note mb-2 hidden">Privacy: screenshots are sent to Gemini only to identify who registered. The app does not store them.</p>
                     <p id="generate-error" class="text-red-500 text-sm mb-2 hidden whitespace-pre-line"></p>
-                    <div class="relative">
+                    <div class="relative search-wrap">
                         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
                         <input
                             type="text"
@@ -1682,7 +1743,7 @@
     <!-- Remove players modal (admin only): archive, never delete.
          History stays; restore from the Archived section below. -->
     <div id="remove-players-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-sm p-4" style="padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom));" onclick="if (event.target === this) closeRemovePlayersModal()">
-        <div class="w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl history-card border border-white/15 p-5 shadow-2xl" style="max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="remove-players-title">
+        <div class="w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl history-card border border-white/15 p-4 shadow-2xl" style="max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="remove-players-title">
             <h3 id="remove-players-title" class="text-lg font-semibold mb-1">Remove players</h3>
             <p class="text-sm text-text-secondary mb-4">Removed players disappear from Ratings and Generate, but their match history stays. You can restore them anytime.</p>
             <div id="remove-players-list" class="space-y-1"></div>
@@ -1691,7 +1752,7 @@
                 <div id="archived-players-list" class="space-y-1"></div>
             </div>
             <p id="remove-players-error" class="text-red-500 text-sm mt-3 hidden"></p>
-            <button class="w-full border border-white/15 rounded-lg py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors mt-4" onclick="closeRemovePlayersModal()">Close</button>
+            <button class="w-full border border-white/15 rounded-lg py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors mt-4 sticky bottom-0" style="background: rgba(4,32,20,0.95);" onclick="closeRemovePlayersModal()">Close</button>
         </div>
     </div>
 
@@ -2857,8 +2918,7 @@
         // sorting, nothing else), then guests who played the most
         // recent Saturday or are in this week's selected 12. Guests
         // never interleave among regulars whatever their tier; the
-        // remaining guests collapse under "Guests (n)" at the bottom.
-        let ratingsGuestsExpanded = false;
+        // all guests follow under a "Guests" header, never folded.
 
         function isRecentGuest(player) {
             return player.is_guest && (player.played_last_match ||
@@ -2866,13 +2926,11 @@
         }
 
         function ratingsMainPlayers() {
-            const regulars = allPlayers.filter(pl => !pl.is_guest);
-            const recentGuests = allPlayers.filter(isRecentGuest);
-            return [...regulars, ...recentGuests];
+            return allPlayers.filter(pl => !pl.is_guest);
         }
 
         function ratingsOlderGuests() {
-            return allPlayers.filter(pl => pl.is_guest && !isRecentGuest(pl));
+            return allPlayers.filter(pl => pl.is_guest);
         }
 
         function ratingRowHtml(p) {
@@ -2900,6 +2958,7 @@
                     <div class="min-w-0 flex items-center gap-2">
                         <span class="font-medium text-sm truncate">${escapeHtml(p.name)}${p.is_guest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : ''}</span>
                         ${p.is_guest && isAdmin ? `<button class="make-regular-btn" onclick="openMakeRegular(${p.id})">Make regular</button>` : ''}
+                        ${!isActive ? '<span class="not-rated-hint">Not rated</span>' : ''}
                     </div>
                     <select class="fitness-select${!isActive ? ' dormant' : ''}" aria-label="Fitness for ${ariaName}" onchange="setFitness(${p.id}, this.value)">
                         ${FITNESS_OPTIONS.map(f => `
@@ -2923,29 +2982,20 @@
             `;
         }
 
-        function toggleRatingsGuests() {
-            ratingsGuestsExpanded = !ratingsGuestsExpanded;
-            renderRatingsGuests();
-        }
-
         function renderRatingsGuests() {
             const box = document.getElementById('ratings-guests');
             if (!box) return;
-            const older = ratingsOlderGuests();
-            // The collapsed section sits after the whole main flow;
-            // while more main rows are still loading in, keep it out.
-            if (older.length === 0 || visibleCount < ratingsMainPlayers().length) {
+            const guests = ratingsOlderGuests();
+            // Guests sit after all regulars under a separating
+            // header, always visible — no folding (Din, 2026-12-25).
+            // While more regular rows are still loading in, keep out.
+            if (guests.length === 0 || visibleCount < ratingsMainPlayers().length) {
                 box.innerHTML = '';
                 return;
             }
             box.innerHTML = `
-                <div class="px-3 pt-2 pb-1">
-                    <button class="collapse-toggle" aria-expanded="${ratingsGuestsExpanded}" onclick="toggleRatingsGuests()">
-                        <span>Guests (${older.length})</span>
-                        <span class="chev" aria-hidden="true">▾</span>
-                    </button>
-                </div>
-                ${ratingsGuestsExpanded ? older.map(ratingRowHtml).join('') : ''}
+                <div class="ratings-guests-header">Guests</div>
+                ${guests.map(ratingRowHtml).join('')}
             `;
         }
 
@@ -3040,6 +3090,7 @@
                 if (row) {
                     row.classList.remove('dormant');
                     row.classList.add('active');
+                    row.querySelector('.not-rated-hint')?.remove();
                     // Update skill display from dash to number
                     const input = row.querySelector('.skill-display');
                     if (input) {
@@ -3348,6 +3399,8 @@
             // Searching is explicit intent: it looks through the
             // collapsed guests and, at 12, through the hidden rest.
             const hideUnselected = at12 && !showAllAt12 && !searchQuery;
+            document.getElementById('view-manual-selection')
+                ?.classList.toggle('at-12-compact', hideUnselected);
             const guestsOpen = generateGuestsExpanded || !!searchQuery;
 
             let html = '';
