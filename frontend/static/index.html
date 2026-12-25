@@ -809,6 +809,7 @@
         .teams-action-btn svg { width: 22px; height: 22px; color: var(--mint); filter: drop-shadow(0 0 5px rgba(124,255,196,0.65)); }
         .teams-action-btn.primary { border-color: var(--mint-border); box-shadow: var(--mint-glow), inset 0 1px 0 rgba(255,255,255,0.12); background: var(--mint-bg); }
         .teams-action-btn:disabled { opacity: 0.55; }
+        .teams-classic-link { font-size: 12.5px; font-weight: 600; color: var(--ink-faint); text-decoration: underline; text-underline-offset: 3px; padding: 6px 10px; background: none; border: none; -webkit-tap-highlight-color: transparent; }
         .teams-hint { text-align: center; font-size: 12.5px; color: var(--ink-faint); margin-top: 10px; min-height: 16px; }
         /* ===== Match History cards ===== */
         .history-card {
@@ -1564,6 +1565,9 @@
                         </button>
                     </div>
                     <p class="teams-hint" id="teams-hint"></p>
+                    <div class="text-center">
+                        <button type="button" onclick="shareMatchImage(true)" class="teams-classic-link">Share classic poster</button>
+                    </div>
                 </div>
                 <div id="teams-autosave-status" class="autosave-toast" style="z-index: 90;" role="status" aria-live="polite"></div>
             </div>
@@ -4246,7 +4250,7 @@
         // ============ Share Match Image ============
         let isShareInProgress = false; // Prevent duplicate share triggers
 
-        async function shareMatchImage() {
+        async function shareMatchImage(classic = false) {
             // Prevent duplicate triggers
             if (isShareInProgress) return;
             isShareInProgress = true;
@@ -4267,7 +4271,7 @@
             }
 
             try {
-                const blob = await generateMatchImage();
+                const blob = classic ? await generateClassicMatchImage() : await generateMatchImage();
                 const file = new File([blob], 'match-lineup.png', { type: 'image/png' });
 
                 // Try Web Share API first (single file only)
@@ -4299,6 +4303,171 @@
                 isShareInProgress = false;
             }
         }
+
+        // Classic poster (pre-PR15 stadium design), kept as a
+        // fallback option at Din's request (2026-12-26) at least for
+        // the coming Saturday, in case the new poster isn't close
+        // enough to the mock on device.
+        async function generateClassicMatchImage() {
+            const canvas = document.getElementById('share-canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Landscape canvas matching stadium asset ratio (16:9 widescreen)
+            const width = 1920;
+            const height = 1080;
+            canvas.width = width;
+            canvas.height = height;
+
+            // Maximum column dimensions - dominate the frame
+            const colWidth = 700;
+            const colGap = 30;
+            const totalColumnsWidth = colWidth * 2 + colGap;
+            const leftColX = (width - totalColumnsWidth) / 2;
+            const rightColX = leftColX + colWidth + colGap;
+
+            // Calculate column height with maximized rows
+            const headerHeight = 100;
+            const playerHeight = 75;
+            const columnContentHeight = headerHeight + (6 * playerHeight) + 50;
+
+            // Center columns vertically
+            const titleSpace = 100;
+            const columnsStartY = titleSpace + (height - titleSpace - 70 - columnContentHeight) / 2;
+            const titleY = columnsStartY - 35;
+
+            // Load background image - no cropping, exact fit
+            try {
+                const bgImg = new Image();
+                bgImg.crossOrigin = 'anonymous';
+                await new Promise((resolve, reject) => {
+                    bgImg.onload = resolve;
+                    bgImg.onerror = reject;
+                    bgImg.src = '/assets/match-field-bg.png';
+                });
+
+                ctx.drawImage(bgImg, 0, 0, width, height);
+            } catch (e) {
+                // Fallback: premium dark gradient
+                const gradient = ctx.createLinearGradient(0, 0, 0, height);
+                gradient.addColorStop(0, '#1a472a');
+                gradient.addColorStop(0.5, '#0d3320');
+                gradient.addColorStop(1, '#061a10');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, width, height);
+
+                // Field markings
+                ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(width/2, height/2, 100, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(width/2, 80);
+                ctx.lineTo(width/2, height - 80);
+                ctx.stroke();
+            }
+
+            // Subtle dark overlay for text contrast
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.fillRect(0, 0, width, height);
+
+            // Title - larger and bolder
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 64px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 15;
+            ctx.shadowOffsetY = 3;
+            ctx.fillText('Match Lineup', width/2, titleY);
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            // White Team column
+            drawTeamColumnFrosted(ctx, leftColX, columnsStartY, colWidth, 'White', whiteTeam,
+                '#FFFFFF', 'rgba(255,255,255,0.15)');
+
+            // Blue Team column
+            drawTeamColumnFrosted(ctx, rightColX, columnsStartY, colWidth, 'Blue', blueTeam,
+                '#0A84FF', 'rgba(10,132,255,0.2)');
+
+            // "Bring both colors" note - centered below the columns
+            const columnBottomY = columnsStartY + headerHeight + (6 * playerHeight) + 80;
+            ctx.fillStyle = 'rgba(255,255,255,0.85)';
+            ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 8;
+            ctx.fillText('Bring Both Colors', width/2, columnBottomY + 35);
+            ctx.shadowBlur = 0;
+
+            // Watermark - bottom left with 40px padding
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.font = '600 32px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.shadowColor = 'rgba(0,0,0,0.5)';
+            ctx.shadowBlur = 10;
+            ctx.fillText('Friends Football ⚽️👨🏾‍🤝‍👨🏽', 40, height - 40);
+            ctx.shadowBlur = 0;
+
+            return new Promise(resolve => {
+                canvas.toBlob(resolve, 'image/png', 1.0);
+            });
+        }
+
+        // Helper: draw a team column with frosted glass effect
+        function drawTeamColumnFrosted(ctx, x, y, colWidth, title, players, accentColor, accentBgColor) {
+            const headerHeight = 90;
+            const playerHeight = 80;
+            const totalHeight = headerHeight + (players.length * playerHeight) + 40;
+            const cornerRadius = 24;
+
+            // Frosted dark glass background
+            ctx.fillStyle = 'rgba(13, 13, 13, 0.6)';
+            roundRect(ctx, x, y, colWidth, totalHeight, cornerRadius);
+            ctx.fill();
+
+            // Accent border
+            ctx.strokeStyle = accentBgColor;
+            ctx.lineWidth = 4;
+            roundRect(ctx, x, y, colWidth, totalHeight, cornerRadius);
+            ctx.stroke();
+
+            // Header background accent
+            ctx.fillStyle = accentBgColor;
+            ctx.beginPath();
+            ctx.moveTo(x + cornerRadius, y);
+            ctx.lineTo(x + colWidth - cornerRadius, y);
+            ctx.quadraticCurveTo(x + colWidth, y, x + colWidth, y + cornerRadius);
+            ctx.lineTo(x + colWidth, y + headerHeight);
+            ctx.lineTo(x, y + headerHeight);
+            ctx.lineTo(x, y + cornerRadius);
+            ctx.quadraticCurveTo(x, y, x + cornerRadius, y);
+            ctx.closePath();
+            ctx.fill();
+
+            // Header title (centered) - larger and bolder
+            ctx.fillStyle = accentColor;
+            ctx.font = 'bold 48px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(title, x + colWidth/2, y + 60);
+
+            // Player names (centered) - larger and semi-bold
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '600 38px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.textAlign = 'center';
+
+            players.forEach((p, i) => {
+                const playerY = y + headerHeight + 25 + (i * playerHeight);
+                if (i > 0) {
+                    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+                    ctx.fillRect(x + 30, playerY - 10, colWidth - 60, 1);
+                }
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText(p.name, x + colWidth/2, playerY + 35);
+            });
+        }
+
+        // Helper: draw rounded rectangle path
 
         // Share poster (approved mock, 2026-12-26): landscape, drawn
         // in code — pitch from above with mowing stripes and center
