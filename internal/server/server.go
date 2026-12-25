@@ -202,6 +202,8 @@ func (s *Server) registerRoutes() {
 	// admin-only).
 	s.mux.HandleFunc("POST /api/admin/upload", s.requireAuth(s.handleUploadChat))
 	s.mux.HandleFunc("POST /api/admin/generate-teams", s.requireAuth(s.handleGenerateTeams))
+	// Balance meters: aggregate percentage shares only, no ratings.
+	s.mux.HandleFunc("POST /api/teams/balance", s.requireAuth(s.handleTeamsBalance))
 	s.mux.HandleFunc("POST /api/admin/recalculate-base-ratings", s.requireAuth(s.handleRecalculateBaseRatings))
 	s.mux.HandleFunc("POST /api/admin/resolve-aliases", s.requireAuth(s.handleResolveAliases))
 

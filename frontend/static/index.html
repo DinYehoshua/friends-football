@@ -128,65 +128,6 @@
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
-        /* Drag and drop styles */
-        .dragging {
-            opacity: 0.7;
-            border-color: #7CFFC4 !important;
-            box-shadow: 0 0 12px rgba(124, 255, 196, 0.4);
-        }
-        .player-card.drag-over {
-            border-color: #7CFFC4 !important;
-            background: rgba(124, 255, 196, 0.15) !important;
-        }
-        /* Team card styles */
-        .white-team-card {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-        }
-        .white-team-card:hover {
-            background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(255, 255, 255, 0.35);
-        }
-        .blue-team-card {
-            background: rgba(10, 132, 255, 0.12);
-            border: 1px solid rgba(10, 132, 255, 0.4);
-        }
-        .blue-team-card:hover {
-            background: rgba(10, 132, 255, 0.18);
-            border-color: rgba(10, 132, 255, 0.55);
-        }
-        /* Drag handle - hidden on desktop, shown on mobile */
-        .drag-handle {
-            display: none;
-            align-items: center;
-            justify-content: center;
-            width: 28px;
-            height: 28px;
-            color: #888;
-            font-size: 16px;
-            font-weight: bold;
-            letter-spacing: -2px;
-            cursor: grab;
-            touch-action: none;
-            user-select: none;
-            flex-shrink: 0;
-        }
-        .drag-handle:active {
-            cursor: grabbing;
-            color: #bbb;
-        }
-        /* Teams subtitle - show different text for mobile vs desktop */
-        .teams-subtitle-mobile { display: none; }
-        .teams-subtitle-desktop { display: block; }
-        /* Touch drag ghost element */
-        .touch-drag-ghost {
-            position: fixed;
-            pointer-events: none;
-            z-index: 1000;
-            opacity: 0.9;
-            transform: scale(1.02);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-        }
         /* Smooth transitions */
         .view { transition: opacity 0.2s ease; }
         /* Roster container - charcoal depth */
@@ -542,39 +483,6 @@
                 padding-top: 100px !important;
             }
 
-            /* ===== GENERATE - TEAMS STEP ===== */
-            /* Header: stack title and actions */
-            #admin-step-teams > .flex.items-center.justify-between {
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 1rem;
-            }
-            /* Action buttons row - full width */
-            #admin-step-teams > .flex.items-center.justify-between > .flex.gap-2 {
-                width: 100%;
-                justify-content: flex-end;
-            }
-            /* Teams grid: single column stack */
-            #admin-step-teams > .grid.grid-cols-2 {
-                grid-template-columns: 1fr !important;
-                gap: 1rem;
-            }
-            /* Reduce min-height on team containers */
-            #white-team, #blue-team {
-                min-height: 200px !important;
-            }
-            /* Player cards in Teams view - show drag handle on mobile */
-            .player-card .drag-handle {
-                display: flex;
-            }
-            .player-card {
-                cursor: default;
-            }
-            /* Teams subtitle - show mobile version, hide desktop */
-            .teams-subtitle-mobile { display: block !important; }
-            .teams-subtitle-desktop { display: none !important; }
-            }
-
             /* ===== GLOBAL MOBILE RATING CONTROLS ===== */
             /* Fitness select dropdown on mobile */
             .fitness-select {
@@ -837,6 +745,71 @@
             -webkit-tap-highlight-color: transparent;
         }
 
+
+        /* ===== Your Teams (PR15, approved mock) ===== */
+        .teams-wrap { max-width: 672px; margin: 0 auto; padding: 0 16px calc(110px + env(safe-area-inset-bottom)); }
+        .teams-back {
+            width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+            border-radius: 12px; border: 1px solid rgba(255,255,255,0.16);
+            background: rgba(255,255,255,0.05); color: var(--ink-soft); flex-shrink: 0;
+        }
+        .balance-meter {
+            background: var(--card-bg); border: var(--card-border); border-radius: 16px;
+            box-shadow: var(--card-shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            padding: 10px 14px 12px; margin-bottom: 10px;
+        }
+        .balance-meter-head { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: #fff; margin-bottom: 8px; }
+        .balance-meter-head svg { width: 16px; height: 16px; color: var(--mint); filter: drop-shadow(0 0 5px rgba(124,255,196,0.7)); }
+        .balance-meter-head .balance-pct { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+        .balance-track { position: relative; height: 8px; border-radius: 999px; display: flex; overflow: visible; }
+        .balance-track .seg-white { background: linear-gradient(90deg, rgba(255,255,255,0.75), #FFFFFF); border-radius: 999px 0 0 999px; transition: width 0.45s ease; }
+        .balance-track .seg-blue { background: linear-gradient(90deg, #0A84FF, #35A5FF); border-radius: 0 999px 999px 0; transition: width 0.45s ease; }
+        .balance-marker {
+            position: absolute; top: 50%; width: 4px; height: 20px; border-radius: 999px;
+            background: var(--mint); transform: translate(-50%, -50%);
+            box-shadow: 0 0 10px rgba(124,255,196,0.95), 0 0 22px rgba(124,255,196,0.55);
+            transition: left 0.45s ease;
+        }
+        .balance-dot { position: absolute; top: 50%; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-50%); }
+        .balance-dot.w { left: 1px; background: #fff; }
+        .balance-dot.b { right: 1px; background: #35A5FF; }
+        .teams-card {
+            background: var(--card-bg); border: var(--card-border); border-radius: 20px;
+            box-shadow: var(--card-shadow); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; margin-top: 4px;
+        }
+        .teams-col { padding: 14px 14px 8px; min-width: 0; }
+        .teams-col + .teams-col { border-left: 1px solid rgba(255,255,255,0.14); background: linear-gradient(180deg, rgba(10,132,255,0.10), rgba(10,132,255,0.02)); }
+        .teams-col-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; letter-spacing: 0.08em; color: #fff; padding-bottom: 10px; }
+        .team-dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+        .team-dot.w { background: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.65); }
+        .team-dot.b { background: #0A84FF; box-shadow: 0 0 10px rgba(10,132,255,0.8); }
+        .team-row {
+            display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+            padding: 11px 4px; border-top: 1px solid rgba(255,255,255,0.09);
+            font-size: 16px; font-weight: 550; color: #fff; background: none; border-left: none; border-right: none; border-bottom: none;
+            border-radius: 10px; -webkit-tap-highlight-color: transparent; min-width: 0;
+        }
+        .team-row .team-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .team-row .swap-icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--mint); opacity: 0.85; filter: drop-shadow(0 0 4px rgba(124,255,196,0.55)); }
+        button.team-row { cursor: pointer; }
+        .team-row.swap-selected {
+            background: var(--mint-bg);
+            box-shadow: inset 0 0 0 1px var(--mint-border), var(--mint-glow);
+        }
+        .team-row.swap-selected .swap-icon { opacity: 1; }
+        .teams-actions { display: flex; gap: 10px; margin-top: 14px; }
+        .teams-action-btn {
+            flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px;
+            padding: 12px 6px 10px; border-radius: 16px; font-size: 14.5px; font-weight: 650; color: #fff;
+            background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.20);
+            backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .teams-action-btn svg { width: 22px; height: 22px; color: var(--mint); filter: drop-shadow(0 0 5px rgba(124,255,196,0.65)); }
+        .teams-action-btn.primary { border-color: var(--mint-border); box-shadow: var(--mint-glow), inset 0 1px 0 rgba(255,255,255,0.12); background: var(--mint-bg); }
+        .teams-action-btn:disabled { opacity: 0.55; }
+        .teams-hint { text-align: center; font-size: 12.5px; color: var(--ink-faint); margin-top: 10px; min-height: 16px; }
         /* ===== Match History cards ===== */
         .history-card {
             background: linear-gradient(180deg, rgba(18, 96, 56, 0.58), rgba(5, 40, 26, 0.84));
@@ -1527,58 +1500,72 @@
             <div id="history-sentinel" class="h-2"></div>
         </div>
 
-        <!-- View C: Generate teams step (reached from Who's playing) -->
-        <div id="view-admin" class="view hidden p-4 max-w-4xl mx-auto safe-bottom">
+        <!-- View C: Your Teams (reached from Who's playing) -->
+        <div id="view-admin" class="view hidden">
             <div id="admin-step-teams" class="hidden">
-                <div class="flex items-center justify-between mb-6">
-                    <div class="flex items-center gap-3">
-                        <button
-                            onclick="goBackToSelection()"
-                            class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-text-secondary hover:text-text-primary"
-                            aria-label="Go back"
-                        >
-                            ←
+                <div class="teams-wrap">
+                    <div class="flex items-center gap-3 pt-3 pb-3">
+                        <button onclick="goBackToSelection()" class="teams-back" aria-label="Go back">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
                         </button>
-                        <div>
-                            <h2 class="text-xl font-semibold">Your Teams</h2>
-                            <p class="text-text-secondary text-sm teams-subtitle-desktop">Drag players to swap between teams.</p>
-                            <p class="text-text-secondary text-sm teams-subtitle-mobile hidden">Tap ⋮⋮⋮⋮⋮ and drag to swap players.</p>
+                        <h2 class="screen-title">Your Teams</h2>
+                    </div>
+
+                    <div class="balance-meter" aria-label="Skill balance">
+                        <div class="balance-meter-head">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M12 20V8M19 20V4"/></svg>
+                            Skill
+                            <span class="balance-pct" id="balance-skill-pct"></span>
+                        </div>
+                        <div class="balance-track">
+                            <div class="seg-white" id="balance-skill-white" style="width:50%"></div>
+                            <div class="seg-blue" id="balance-skill-blue" style="width:50%"></div>
+                            <span class="balance-dot w"></span><span class="balance-dot b"></span>
+                            <span class="balance-marker" id="balance-skill-marker" style="left:50%"></span>
                         </div>
                     </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div class="border border-white/30 rounded-xl overflow-hidden">
-                        <div class="bg-white/10 h-2"></div>
-                        <div id="white-team" class="p-1.5"></div>
+                    <div class="balance-meter" aria-label="Fitness balance">
+                        <div class="balance-meter-head">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.4 5 7.8 5c1.7 0 3.3.9 4.2 2.3C12.9 5.9 14.5 5 16.2 5c2.4 0 4.3 2 4.3 4.6 0 3.7-3.5 6.9-8.5 10.9Z"/></svg>
+                            Fitness
+                            <span class="balance-pct" id="balance-fitness-pct"></span>
+                        </div>
+                        <div class="balance-track">
+                            <div class="seg-white" id="balance-fitness-white" style="width:50%"></div>
+                            <div class="seg-blue" id="balance-fitness-blue" style="width:50%"></div>
+                            <span class="balance-dot w"></span><span class="balance-dot b"></span>
+                            <span class="balance-marker" id="balance-fitness-marker" style="left:50%"></span>
+                        </div>
                     </div>
-                    <div class="border border-accent-blue/50 rounded-xl overflow-hidden">
-                        <div class="bg-accent-blue/20 h-2"></div>
-                        <div id="blue-team" class="p-1.5"></div>
+
+                    <div class="teams-card">
+                        <div class="teams-col">
+                            <div class="teams-col-head"><span class="team-dot w"></span>WHITES</div>
+                            <div id="white-team"></div>
+                        </div>
+                        <div class="teams-col">
+                            <div class="teams-col-head"><span class="team-dot b"></span>BLUES</div>
+                            <div id="blue-team"></div>
+                        </div>
                     </div>
-                </div>
 
-                <div id="team-stats" class="hidden"></div>
-
-                <div class="flex gap-3 mt-6 pb-8 safe-bottom">
-                    <button
-                        onclick="copyToClipboard()"
-                        class="w-12 h-12 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-text-secondary hover:text-text-primary"
-                        aria-label="Copy to clipboard"
-                        title="Copy text roster"
-                    >
-                        📋
-                    </button>
-                    <button id="regenerate-btn" onclick="regenerateTeams()" class="flex-1 btn-secondary py-3 min-h-[48px]">
-                        Regenerate
-                    </button>
-                    <button id="save-teams-btn" onclick="saveTeamsToServer()" class="flex-1 btn-secondary py-3 min-h-[48px] hidden">
-                        Save
-                    </button>
-                    <button onclick="shareMatchImage()" class="flex-1 btn-primary py-3 min-h-[48px]">
-                        Share
-                    </button>
+                    <div class="teams-actions">
+                        <button id="regenerate-btn" onclick="regenerateTeams()" class="teams-action-btn">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+                            Regenerate
+                        </button>
+                        <button onclick="copyToClipboard()" class="teams-action-btn">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            Copy
+                        </button>
+                        <button id="share-teams-btn" onclick="shareMatchImage()" class="teams-action-btn primary">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+                            Share
+                        </button>
+                    </div>
+                    <p class="teams-hint" id="teams-hint"></p>
                 </div>
+                <div id="teams-autosave-status" class="autosave-toast" style="z-index: 90;" role="status" aria-live="polite"></div>
             </div>
         </div>
 
@@ -1816,7 +1803,6 @@
         // Teams state
         let whiteTeam = [];
         let blueTeam = [];
-        let teamSkills = { white: 0, blue: 0 };
 
         // Generate (Who's playing) state. Guests are real player records
         // (is_guest) in allPlayers; the shared draft is player IDs only.
@@ -4023,12 +4009,22 @@
         }
 
         // ============ Teams Display ============
+        // Swap selection (admin tap-tap): {team, index} or null.
+        let swapSelected = null;
+        let teamsBalance = null;
+
         function showTeamsView() {
             document.getElementById('view-manual-selection').classList.add('hidden');
             document.getElementById('view-admin').classList.remove('hidden');
             document.getElementById('admin-step-teams').classList.remove('hidden');
-            // Only admins save teams; everyone else can view/share.
-            document.getElementById('save-teams-btn').classList.toggle('hidden', !isAdmin);
+            // Only admins swap/regenerate (their changes autosave to the
+            // shared draft + history snapshot). Everyone can view, copy
+            // and share the poster.
+            document.getElementById('regenerate-btn').classList.toggle('hidden', !isAdmin);
+            document.getElementById('teams-hint').textContent = isAdmin
+                ? 'Tap a player, then a player on the other team, to swap.'
+                : '';
+            swapSelected = null;
             window.scrollTo(0, 0);
         }
 
@@ -4040,13 +4036,23 @@
             updateSelectionCounter();
         }
 
+        function teamPlayerFromResponse(pl) {
+            return { id: pl.id || 0, name: pl.name, is_guest: !!pl.is_guest };
+        }
+
         function showTeamsStep(data) {
             showTeamsView();
-            // Ratings are stripped server-side; names and IDs only.
-            whiteTeam = data.home.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
-            blueTeam = data.away.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
-            teamSkills = { white: 0, blue: 0 };
+            // Ratings are stripped server-side; names, IDs and the
+            // aggregate balance shares only.
+            whiteTeam = data.home.players.map(teamPlayerFromResponse);
+            blueTeam = data.away.players.map(teamPlayerFromResponse);
+            teamsBalance = data.balance || null;
             renderTeams();
+            if (!teamsBalance) refreshTeamsBalance();
+            // No Save button: an admin generating teams autosaves them,
+            // so the last state is what history keeps after Saturday
+            // 19:30 and the next user continues from here.
+            if (isAdmin) autosaveTeams();
         }
 
         // Show previously saved teams (from draft)
@@ -4054,248 +4060,115 @@
             showTeamsView();
             // Saved teams carry names; resolve IDs by unique name so
             // re-saving keeps history linked.
-            const idByName = (name) => {
+            const byName = (name) => {
                 const matches = allPlayers.filter(pl => pl.name === name);
-                return matches.length === 1 ? matches[0].id : 0;
+                return matches.length === 1 ? matches[0] : null;
             };
-            whiteTeam = savedWhiteTeam.map(name => ({ id: idByName(name), name, skill: 0, fitness: 0 }));
-            blueTeam = savedBlueTeam.map(name => ({ id: idByName(name), name, skill: 0, fitness: 0 }));
-            teamSkills = { white: 0, blue: 0 };
+            const toPlayer = (name) => {
+                const pl = byName(name);
+                return { id: pl ? pl.id : 0, name, is_guest: !!(pl && pl.is_guest) };
+            };
+            whiteTeam = savedWhiteTeam.map(toPlayer);
+            blueTeam = savedBlueTeam.map(toPlayer);
+            teamsBalance = null;
             renderTeams();
-            showToast('Loaded saved teams');
+            refreshTeamsBalance();
+        }
+
+        const SWAP_ICON = '<svg class="swap-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 7h13"/><path d="m17 3 4 4-4 4"/><path d="M16 17H3"/><path d="m7 13-4 4 4 4"/></svg>';
+
+        function teamRowHtml(p, team, i) {
+            const guestTag = p.is_guest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : '';
+            const selected = swapSelected && swapSelected.team === team && swapSelected.index === i;
+            const inner = `<span class="team-row-name">${escapeHtml(p.name)}${guestTag}</span>` + (isAdmin ? SWAP_ICON : '');
+            if (!isAdmin) return `<div class="team-row">${inner}</div>`;
+            return `<button type="button" class="team-row${selected ? ' swap-selected' : ''}" onclick="tapTeamPlayer('${team}', ${i})" aria-pressed="${selected}">${inner}</button>`;
         }
 
         function renderTeams() {
-            const whiteContainer = document.getElementById('white-team');
-            const blueContainer = document.getElementById('blue-team');
-
-            whiteContainer.innerHTML = whiteTeam.map((p, i) => `
-                <div
-                    class="player-card white-team-card px-3 py-2 rounded-lg mb-2 cursor-move transition-all flex items-center gap-2"
-                    draggable="true"
-                    data-team="white"
-                    data-index="${i}"
-                    ondragstart="dragStart(event, 'white', ${i})"
-                    ondragend="dragEnd(event)"
-                    ondragover="allowDropOnPlayer(event)"
-                    ondragleave="dragLeavePlayer(event)"
-                    ondrop="dropOnPlayer(event, 'white', ${i})"
-                >
-                    <span class="flex-1">${escapeHtml(p.name)}</span>
-                    <span class="drag-handle" data-team="white" data-index="${i}">⋮⋮⋮⋮⋮</span>
-                </div>
-            `).join('');
-
-            blueContainer.innerHTML = blueTeam.map((p, i) => `
-                <div
-                    class="player-card blue-team-card px-3 py-2 rounded-lg mb-2 cursor-move transition-all flex items-center gap-2"
-                    draggable="true"
-                    data-team="blue"
-                    data-index="${i}"
-                    ondragstart="dragStart(event, 'blue', ${i})"
-                    ondragend="dragEnd(event)"
-                    ondragover="allowDropOnPlayer(event)"
-                    ondragleave="dragLeavePlayer(event)"
-                    ondrop="dropOnPlayer(event, 'blue', ${i})"
-                >
-                    <span class="flex-1">${escapeHtml(p.name)}</span>
-                    <span class="drag-handle" data-team="blue" data-index="${i}">⋮⋮⋮⋮⋮</span>
-                </div>
-            `).join('');
-
-            // Initialize touch drag handlers for mobile
-            initTouchDrag();
-
-            updateTeamStats();
+            document.getElementById('white-team').innerHTML =
+                whiteTeam.map((p, i) => teamRowHtml(p, 'white', i)).join('');
+            document.getElementById('blue-team').innerHTML =
+                blueTeam.map((p, i) => teamRowHtml(p, 'blue', i)).join('');
+            renderBalanceMeters();
         }
 
-        function updateTeamStats() {
-            const whiteSkill = whiteTeam.reduce((sum, p) => sum + (p.skill || 0), 0);
-            const blueSkill = blueTeam.reduce((sum, p) => sum + (p.skill || 0), 0);
-            const delta = Math.abs(whiteSkill - blueSkill).toFixed(1);
-
-            document.getElementById('team-stats').innerHTML = `
-                Skill Balance: White ${whiteSkill.toFixed(1)} vs Blue ${blueSkill.toFixed(1)}
-                <span class="text-accent">(Δ ${delta})</span>
-            `;
+        function renderBalanceMeters() {
+            const set = (key, share) => {
+                const pct = share && typeof share.white_percent === 'number' ? share.white_percent : 50;
+                document.getElementById(`balance-${key}-white`).style.width = pct + '%';
+                document.getElementById(`balance-${key}-blue`).style.width = (100 - pct) + '%';
+                document.getElementById(`balance-${key}-marker`).style.left = pct + '%';
+                document.getElementById(`balance-${key}-pct`).textContent =
+                    share ? `${pct}% | ${100 - pct}%` : '';
+            };
+            set('skill', teamsBalance && teamsBalance.skill);
+            set('fitness', teamsBalance && teamsBalance.fitness);
         }
 
-        // ============ Drag & Drop ============
-        let dragData = null;
-
-        function dragStart(e, team, index) {
-            dragData = { team, index };
-            e.target.classList.add('dragging');
+        // Meters come from the server as aggregate shares only.
+        async function refreshTeamsBalance() {
+            try {
+                const res = await fetch('/api/teams/balance', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        white: whiteTeam.map(pl => pl.id ? { id: pl.id } : { name: pl.name }),
+                        blue: blueTeam.map(pl => pl.id ? { id: pl.id } : { name: pl.name })
+                    })
+                });
+                if (!res.ok) return;
+                teamsBalance = await res.json();
+                renderBalanceMeters();
+            } catch (e) { /* meters keep last known state */ }
         }
 
-        function dragEnd(e) {
-            e.target.classList.remove('dragging');
-            document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
-        }
-
-        function allowDropOnPlayer(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            // Only highlight the specific card being hovered
-            e.currentTarget.classList.add('drag-over');
-        }
-
-        function dragLeavePlayer(e) {
-            e.currentTarget.classList.remove('drag-over');
-        }
-
-        function dropOnPlayer(e, targetTeam, targetIndex) {
-            e.preventDefault();
-            e.stopPropagation();
-            e.currentTarget.classList.remove('drag-over');
-
-            if (!dragData) return;
-            const { team: sourceTeam, index: sourceIndex } = dragData;
-
-            // Skip if dropping on self
-            if (sourceTeam === targetTeam && sourceIndex === targetIndex) {
-                dragData = null;
+        // Admin tap-tap swap: first tap selects, second tap on the
+        // other team swaps. Tapping the same player (or a teammate)
+        // moves/clears the selection.
+        function tapTeamPlayer(team, index) {
+            if (!isAdmin) return;
+            if (!swapSelected) {
+                swapSelected = { team, index };
+                renderTeams();
                 return;
             }
-
-            const sourceArr = sourceTeam === 'white' ? whiteTeam : blueTeam;
-            const targetArr = targetTeam === 'white' ? whiteTeam : blueTeam;
-
-            // Swap the two players
-            const playerToMove = sourceArr[sourceIndex];
-            const playerToSwap = targetArr[targetIndex];
-
-            sourceArr[sourceIndex] = playerToSwap;
-            targetArr[targetIndex] = playerToMove;
-
-            dragData = null;
+            if (swapSelected.team === team) {
+                swapSelected = swapSelected.index === index ? null : { team, index };
+                renderTeams();
+                return;
+            }
+            const whiteIdx = team === 'white' ? index : swapSelected.index;
+            const blueIdx = team === 'blue' ? index : swapSelected.index;
+            [whiteTeam[whiteIdx], blueTeam[blueIdx]] = [blueTeam[blueIdx], whiteTeam[whiteIdx]];
+            swapSelected = null;
             renderTeams();
+            refreshTeamsBalance();
+            autosaveTeams();
         }
 
-        // ============ Touch Drag for Mobile ============
-        let touchDragData = null;
-        let touchDragElement = null;
-        let touchDragGhost = null;
-        let touchStartY = 0;
-        let touchOffsetY = 0;
+        // ============ Teams autosave (no Save button) ============
+        // Silent on success; only failures surface, with Retry.
+        let teamsSavePending = false;
+        let teamsSaveInFlight = false;
 
-        function initTouchDrag() {
-            document.querySelectorAll('.drag-handle').forEach(handle => {
-                handle.addEventListener('touchstart', handleTouchStart, { passive: false });
-            });
-        }
-
-        function handleTouchStart(e) {
-            const handle = e.currentTarget;
-            const team = handle.dataset.team;
-            const index = parseInt(handle.dataset.index);
-
-            touchDragData = { team, index };
-            touchDragElement = handle.closest('.player-card');
-
-            const touch = e.touches[0];
-            const rect = touchDragElement.getBoundingClientRect();
-            touchStartY = touch.clientY;
-            touchOffsetY = touch.clientY - rect.top;
-
-            // Create ghost element
-            touchDragGhost = touchDragElement.cloneNode(true);
-            touchDragGhost.classList.add('touch-drag-ghost');
-            touchDragGhost.style.width = rect.width + 'px';
-            touchDragGhost.style.left = rect.left + 'px';
-            touchDragGhost.style.top = rect.top + 'px';
-            document.body.appendChild(touchDragGhost);
-
-            // Hide original element visually
-            touchDragElement.style.opacity = '0.3';
-
-            e.preventDefault(); // Only prevent default when touching the handle
-
-            document.addEventListener('touchmove', handleTouchMove, { passive: false });
-            document.addEventListener('touchend', handleTouchEnd);
-        }
-
-        function handleTouchMove(e) {
-            if (!touchDragData || !touchDragElement || !touchDragGhost) return;
-
-            e.preventDefault();
-
-            const touch = e.touches[0];
-
-            // Move ghost to follow finger
-            touchDragGhost.style.top = (touch.clientY - touchOffsetY) + 'px';
-
-            // Temporarily hide ghost to find element underneath
-            touchDragGhost.style.display = 'none';
-            const elementUnderTouch = document.elementFromPoint(touch.clientX, touch.clientY);
-            touchDragGhost.style.display = '';
-
-            // Clear previous highlights
-            document.querySelectorAll('.player-card.drag-over').forEach(el => {
-                el.classList.remove('drag-over');
-            });
-
-            // Find the player card under the touch point
-            if (elementUnderTouch) {
-                const targetCard = elementUnderTouch.closest('.player-card');
-                if (targetCard && targetCard !== touchDragElement) {
-                    targetCard.classList.add('drag-over');
-                }
+        function setTeamsAutosaveStatus(state) {
+            const el = document.getElementById('teams-autosave-status');
+            if (!el) return;
+            if (state === 'error') {
+                el.innerHTML = '<span class="autosave-error">Could not save teams.</span>' +
+                    '<button type="button" class="autosave-retry-btn" onclick="autosaveTeams()">Retry</button>';
+                el.classList.add('show');
+            } else {
+                el.classList.remove('show');
+                el.innerHTML = '';
             }
         }
 
-        function handleTouchEnd(e) {
-            document.removeEventListener('touchmove', handleTouchMove);
-            document.removeEventListener('touchend', handleTouchEnd);
-
-            if (!touchDragData || !touchDragElement) return;
-
-            // Remove ghost
-            if (touchDragGhost) {
-                touchDragGhost.remove();
-                touchDragGhost = null;
-            }
-
-            // Restore original element visibility
-            touchDragElement.style.opacity = '';
-
-            // Find the element under the last touch point
-            const touch = e.changedTouches[0];
-            const elementUnderTouch = document.elementFromPoint(touch.clientX, touch.clientY);
-
-            // Clear all highlights
-            document.querySelectorAll('.player-card.drag-over').forEach(el => {
-                el.classList.remove('drag-over');
-            });
-
-            if (elementUnderTouch) {
-                const targetCard = elementUnderTouch.closest('.player-card');
-                if (targetCard && targetCard !== touchDragElement) {
-                    const targetTeam = targetCard.dataset.team;
-                    const targetIndex = parseInt(targetCard.dataset.index);
-
-                    // Perform the swap
-                    const sourceArr = touchDragData.team === 'white' ? whiteTeam : blueTeam;
-                    const targetArr = targetTeam === 'white' ? whiteTeam : blueTeam;
-
-                    const playerToMove = sourceArr[touchDragData.index];
-                    const playerToSwap = targetArr[targetIndex];
-
-                    sourceArr[touchDragData.index] = playerToSwap;
-                    targetArr[targetIndex] = playerToMove;
-
-                    renderTeams();
-                }
-            }
-
-            touchDragData = null;
-            touchDragElement = null;
-        }
-
-        // ============ Save Teams to Server ============
-        async function saveTeamsToServer(options = {}) {
-            const btn = document.getElementById('save-teams-btn');
-            btn.disabled = true;
+        async function autosaveTeams() {
+            if (!isAdmin) return true;
+            if (teamsSaveInFlight) { teamsSavePending = true; return true; }
+            teamsSaveInFlight = true;
             try {
                 const res = await fetch('/api/draft/teams', {
                     method: 'POST',
@@ -4307,18 +4180,18 @@
                         white_team_ids: whiteTeam.map(pl => pl.id || 0)
                     })
                 });
-                if (!res.ok) {
-                    const data = await res.json().catch(() => ({}));
-                    if (!options.silent) showToast(data.error || 'Failed to save teams');
-                    return false;
-                }
-                if (!options.silent) showToast('Teams saved!');
+                if (!res.ok) { setTeamsAutosaveStatus('error'); return false; }
+                setTeamsAutosaveStatus('ok');
                 return true;
             } catch (err) {
-                if (!options.silent) showToast('Connection error');
+                setTeamsAutosaveStatus('error');
                 return false;
             } finally {
-                btn.disabled = false;
+                teamsSaveInFlight = false;
+                if (teamsSavePending) {
+                    teamsSavePending = false;
+                    autosaveTeams();
+                }
             }
         }
 
@@ -4344,11 +4217,13 @@
                     showToast(data.error || 'Regeneration failed');
                     return;
                 }
-                whiteTeam = data.home.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
-                blueTeam = data.away.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
-                teamSkills = { white: 0, blue: 0 };
+                whiteTeam = data.home.players.map(teamPlayerFromResponse);
+                blueTeam = data.away.players.map(teamPlayerFromResponse);
+                teamsBalance = data.balance || null;
+                swapSelected = null;
                 renderTeams();
-                showToast('Teams regenerated');
+                if (!teamsBalance) refreshTeamsBalance();
+                autosaveTeams();
             } catch (err) {
                 showToast('Connection error');
             } finally {
@@ -4376,7 +4251,7 @@
             if (isShareInProgress) return;
             isShareInProgress = true;
 
-            const btn = document.querySelector('[onclick="shareMatchImage()"]');
+            const btn = document.getElementById('share-teams-btn');
             const originalText = btn.innerHTML;
             btn.innerHTML = '<span class="btn-spinner"></span>';
             btn.disabled = true;
@@ -4388,7 +4263,7 @@
             // the last admin-saved teams stand.
             let teamsSaved = true;
             if (isAdmin) {
-                teamsSaved = await saveTeamsToServer({ silent: true });
+                teamsSaved = await autosaveTeams();
             }
 
             try {
@@ -4400,7 +4275,7 @@
                     await navigator.share({
                         files: [file]
                     });
-                    showToast(teamsSaved ? 'Shared — teams saved' : 'Shared, but teams could not be saved');
+                    if (!teamsSaved) showToast('Shared, but teams could not be saved');
                 } else {
                     // Fallback: download the image
                     const url = URL.createObjectURL(blob);
@@ -4411,7 +4286,7 @@
                     a.click();
                     document.body.removeChild(a);
                     URL.revokeObjectURL(url);
-                    showToast(teamsSaved ? 'Image downloaded — teams saved' : 'Image downloaded, but teams could not be saved');
+                    showToast(teamsSaved ? 'Image downloaded' : 'Image downloaded, but teams could not be saved');
                 }
             } catch (err) {
                 if (err.name !== 'AbortError') {
@@ -4425,167 +4300,158 @@
             }
         }
 
-        // Generate match lineup image using canvas
+        // Share poster (approved mock, 2026-12-26): landscape, drawn
+        // in code — pitch from above with mowing stripes and center
+        // circle, glass panels, Whites left / Blues right, date,
+        // logo, "Bring both colors". No external image asset.
+        function upcomingSaturdayLabel() {
+            const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
+            const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            // Saturday is day 6; on Saturday itself the match is today
+            // until the 19:30 cutoff, then it rolls to next week.
+            let add = (6 - d.getDay() + 7) % 7;
+            if (add === 0 && (now.getHours() > 19 || (now.getHours() === 19 && now.getMinutes() >= 30))) add = 7;
+            d.setDate(d.getDate() + add);
+            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+
         async function generateMatchImage() {
             const canvas = document.getElementById('share-canvas');
             const ctx = canvas.getContext('2d');
+            const W = 1920, H = 1080;
+            canvas.width = W;
+            canvas.height = H;
+            const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const MINT = '#7CFFC4';
 
-            // Landscape canvas matching stadium asset ratio (16:9 widescreen)
-            const width = 1920;
-            const height = 1080;
-            canvas.width = width;
-            canvas.height = height;
+            // Pitch: deep green with vertical mowing stripes.
+            const bg = ctx.createLinearGradient(0, 0, 0, H);
+            bg.addColorStop(0, '#0B4D2E');
+            bg.addColorStop(0.55, '#073A22');
+            bg.addColorStop(1, '#04271A');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+            const stripeW = W / 12;
+            for (let i = 0; i < 12; i += 2) {
+                ctx.fillStyle = 'rgba(255,255,255,0.045)';
+                ctx.fillRect(i * stripeW, 0, stripeW, H);
+            }
+            // Floodlight glow at the corners.
+            for (const [gx, gy] of [[0, 0], [W, 0], [0, H], [W, H]]) {
+                const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, 620);
+                g.addColorStop(0, 'rgba(190,255,220,0.20)');
+                g.addColorStop(1, 'rgba(190,255,220,0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, W, H);
+            }
+            // Pitch markings: border, halfway line, center circle, boxes.
+            ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(70, 60, W - 140, H - 120);
+            ctx.beginPath(); ctx.moveTo(W / 2, 60); ctx.lineTo(W / 2, H - 60); ctx.stroke();
+            ctx.beginPath(); ctx.arc(W / 2, H / 2, 190, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeRect(70, H / 2 - 240, 210, 480);
+            ctx.strokeRect(W - 280, H / 2 - 240, 210, 480);
+            // Soft darkening for text contrast.
+            ctx.fillStyle = 'rgba(2,24,15,0.30)';
+            ctx.fillRect(0, 0, W, H);
 
-            // Maximum column dimensions - dominate the frame
-            const colWidth = 700;
-            const colGap = 30;
-            const totalColumnsWidth = colWidth * 2 + colGap;
-            const leftColX = (width - totalColumnsWidth) / 2;
-            const rightColX = leftColX + colWidth + colGap;
-
-            // Calculate column height with maximized rows
-            const headerHeight = 100;
-            const playerHeight = 75;
-            const columnContentHeight = headerHeight + (6 * playerHeight) + 50;
-
-            // Center columns vertically
-            const titleSpace = 100;
-            const columnsStartY = titleSpace + (height - titleSpace - 70 - columnContentHeight) / 2;
-            const titleY = columnsStartY - 35;
-
-            // Load background image - no cropping, exact fit
-            try {
-                const bgImg = new Image();
-                bgImg.crossOrigin = 'anonymous';
-                await new Promise((resolve, reject) => {
-                    bgImg.onload = resolve;
-                    bgImg.onerror = reject;
-                    bgImg.src = '/assets/match-field-bg.png';
-                });
-
-                ctx.drawImage(bgImg, 0, 0, width, height);
-            } catch (e) {
-                // Fallback: premium dark gradient
-                const gradient = ctx.createLinearGradient(0, 0, 0, height);
-                gradient.addColorStop(0, '#1a472a');
-                gradient.addColorStop(0.5, '#0d3320');
-                gradient.addColorStop(1, '#061a10');
-                ctx.fillStyle = gradient;
-                ctx.fillRect(0, 0, width, height);
-
-                // Field markings
-                ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-                ctx.lineWidth = 3;
+            ctx.textAlign = 'center';
+            // Logo: neon ring + two figures, then wordmark.
+            const logoY = 108;
+            ctx.save();
+            ctx.strokeStyle = MINT;
+            ctx.lineWidth = 4;
+            ctx.shadowColor = 'rgba(124,255,196,0.9)';
+            ctx.shadowBlur = 18;
+            ctx.beginPath(); ctx.arc(W / 2 - 205, logoY - 16, 34, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = 3.4;
+            ctx.lineCap = 'round';
+            for (const dx of [-13, 13]) {
+                const cx = W / 2 - 205 + dx;
+                ctx.beginPath(); ctx.arc(cx, logoY - 30, 6.5, 0, Math.PI * 2); ctx.stroke();
                 ctx.beginPath();
-                ctx.arc(width/2, height/2, 100, 0, Math.PI * 2);
-                ctx.stroke();
-                ctx.beginPath();
-                ctx.moveTo(width/2, 80);
-                ctx.lineTo(width/2, height - 80);
+                ctx.moveTo(cx, logoY - 23); ctx.lineTo(cx, logoY - 6);
+                ctx.moveTo(cx, logoY - 6); ctx.lineTo(cx - 7, logoY + 8);
+                ctx.moveTo(cx, logoY - 6); ctx.lineTo(cx + 7, logoY + 8);
                 ctx.stroke();
             }
-
-            // Subtle dark overlay for text contrast
-            ctx.fillStyle = 'rgba(0,0,0,0.25)';
-            ctx.fillRect(0, 0, width, height);
-
-            // Title - larger and bolder
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = 'bold 64px -apple-system, BlinkMacSystemFont, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.shadowColor = 'rgba(0,0,0,0.6)';
-            ctx.shadowBlur = 15;
-            ctx.shadowOffsetY = 3;
-            ctx.fillText('Match Lineup', width/2, titleY);
-            ctx.shadowBlur = 0;
-            ctx.shadowOffsetY = 0;
-
-            // White Team column
-            drawTeamColumnFrosted(ctx, leftColX, columnsStartY, colWidth, 'White', whiteTeam,
-                '#FFFFFF', 'rgba(255,255,255,0.15)');
-
-            // Blue Team column
-            drawTeamColumnFrosted(ctx, rightColX, columnsStartY, colWidth, 'Blue', blueTeam,
-                '#0A84FF', 'rgba(10,132,255,0.2)');
-
-            // "Bring both colors" note - centered below the columns
-            const columnBottomY = columnsStartY + headerHeight + (6 * playerHeight) + 80;
-            ctx.fillStyle = 'rgba(255,255,255,0.85)';
-            ctx.font = 'bold 22px -apple-system, BlinkMacSystemFont, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.shadowColor = 'rgba(0,0,0,0.5)';
-            ctx.shadowBlur = 8;
-            ctx.fillText('Bring Both Colors', width/2, columnBottomY + 35);
-            ctx.shadowBlur = 0;
-
-            // Watermark - bottom left with 40px padding
-            ctx.fillStyle = 'rgba(255,255,255,0.9)';
-            ctx.font = '600 32px -apple-system, BlinkMacSystemFont, sans-serif';
-            ctx.textAlign = 'left';
-            ctx.shadowColor = 'rgba(0,0,0,0.5)';
-            ctx.shadowBlur = 10;
-            ctx.fillText('Friends Football ⚽️👨🏾‍🤝‍👨🏽', 40, height - 40);
-            ctx.shadowBlur = 0;
-
-            return new Promise(resolve => {
-                canvas.toBlob(resolve, 'image/png', 1.0);
-            });
-        }
-
-        // Helper: draw a team column with frosted glass effect
-        function drawTeamColumnFrosted(ctx, x, y, colWidth, title, players, accentColor, accentBgColor) {
-            const headerHeight = 90;
-            const playerHeight = 80;
-            const totalHeight = headerHeight + (players.length * playerHeight) + 40;
-            const cornerRadius = 24;
-
-            // Frosted dark glass background
-            ctx.fillStyle = 'rgba(13, 13, 13, 0.6)';
-            roundRect(ctx, x, y, colWidth, totalHeight, cornerRadius);
-            ctx.fill();
-
-            // Accent border
-            ctx.strokeStyle = accentBgColor;
-            ctx.lineWidth = 4;
-            roundRect(ctx, x, y, colWidth, totalHeight, cornerRadius);
-            ctx.stroke();
-
-            // Header background accent
-            ctx.fillStyle = accentBgColor;
             ctx.beginPath();
-            ctx.moveTo(x + cornerRadius, y);
-            ctx.lineTo(x + colWidth - cornerRadius, y);
-            ctx.quadraticCurveTo(x + colWidth, y, x + colWidth, y + cornerRadius);
-            ctx.lineTo(x + colWidth, y + headerHeight);
-            ctx.lineTo(x, y + headerHeight);
-            ctx.lineTo(x, y + cornerRadius);
-            ctx.quadraticCurveTo(x, y, x + cornerRadius, y);
-            ctx.closePath();
-            ctx.fill();
-
-            // Header title (centered) - larger and bolder
-            ctx.fillStyle = accentColor;
-            ctx.font = 'bold 48px -apple-system, BlinkMacSystemFont, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(title, x + colWidth/2, y + 60);
-
-            // Player names (centered) - larger and semi-bold
+            ctx.moveTo(W / 2 - 205 - 13, logoY - 18); ctx.lineTo(W / 2 - 205, logoY - 12);
+            ctx.lineTo(W / 2 - 205 + 13, logoY - 18);
+            ctx.stroke();
+            ctx.restore();
             ctx.fillStyle = '#FFFFFF';
-            ctx.font = '600 38px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.font = `600 44px ${FONT}`;
+            ctx.textAlign = 'left';
+            ctx.fillText('Friends Football', W / 2 - 152, logoY);
             ctx.textAlign = 'center';
 
-            players.forEach((p, i) => {
-                const playerY = y + headerHeight + 25 + (i * playerHeight);
-                if (i > 0) {
-                    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-                    ctx.fillRect(x + 30, playerY - 10, colWidth - 60, 1);
-                }
-                ctx.fillStyle = '#FFFFFF';
-                ctx.fillText(p.name, x + colWidth/2, playerY + 35);
+            ctx.font = `800 92px ${FONT}`;
+            ctx.shadowColor = 'rgba(0,0,0,0.45)';
+            ctx.shadowBlur = 16;
+            ctx.fillText('Saturday Lineup', W / 2, 232);
+            ctx.shadowBlur = 0;
+
+            // Date pill.
+            const dateLabel = upcomingSaturdayLabel();
+            ctx.font = `600 34px ${FONT}`;
+            const pillW = ctx.measureText(dateLabel).width + 64;
+            ctx.fillStyle = 'rgba(6,44,28,0.65)';
+            ctx.strokeStyle = 'rgba(124,255,196,0.45)';
+            ctx.lineWidth = 2;
+            roundRect(ctx, W / 2 - pillW / 2, 262, pillW, 56, 28);
+            ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#E8F5EC';
+            ctx.fillText(dateLabel, W / 2, 300);
+
+            // Team panels.
+            const panelW = 640, panelH = 560, gap = 64;
+            const leftX = W / 2 - panelW - gap / 2;
+            const rightX = W / 2 + gap / 2;
+            const panelY = 356;
+            drawPosterPanel(ctx, leftX, panelY, panelW, panelH, 'WHITES', whiteTeam, '#FFFFFF', 'rgba(255,255,255,0.55)');
+            drawPosterPanel(ctx, rightX, panelY, panelW, panelH, 'BLUES', blueTeam, '#35A5FF', 'rgba(53,165,255,0.65)');
+
+            ctx.fillStyle = MINT;
+            ctx.font = `600 34px ${FONT}`;
+            ctx.shadowColor = 'rgba(124,255,196,0.6)';
+            ctx.shadowBlur = 12;
+            ctx.fillText('Bring both colors', W / 2, panelY + panelH + 72);
+            ctx.shadowBlur = 0;
+
+            return new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1.0));
+        }
+
+        function drawPosterPanel(ctx, x, y, w, h, title, players, accent, border) {
+            const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            ctx.save();
+            const grad = ctx.createLinearGradient(0, y, 0, y + h);
+            grad.addColorStop(0, 'rgba(16,84,50,0.55)');
+            grad.addColorStop(1, 'rgba(4,36,22,0.72)');
+            ctx.fillStyle = grad;
+            ctx.strokeStyle = border;
+            ctx.lineWidth = 3;
+            ctx.shadowColor = border;
+            ctx.shadowBlur = 22;
+            roundRect(ctx, x, y, w, h, 28);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+
+            ctx.textAlign = 'center';
+            ctx.fillStyle = accent;
+            ctx.beginPath(); ctx.arc(x + w / 2 - 108, y + 62, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `800 42px ${FONT}`;
+            ctx.fillText(title, x + w / 2 + 14, y + 78);
+
+            ctx.font = `600 46px ${FONT}`;
+            const rowH = (h - 130) / Math.max(players.length, 1);
+            players.forEach((pl, i) => {
+                ctx.fillText(pl.name, x + w / 2, y + 128 + rowH * i + rowH * 0.68);
             });
         }
 
-        // Helper: draw rounded rectangle path
         function roundRect(ctx, x, y, w, h, r) {
             ctx.beginPath();
             ctx.moveTo(x + r, y);
