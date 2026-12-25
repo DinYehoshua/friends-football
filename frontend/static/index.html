@@ -3025,20 +3025,12 @@
             if (!autosaveInFlight && dirtyRatings.size > 0) saveRatings();
         }
 
-        let autosaveToastTimer = null;
+        // Silent autosave (Din, 2026-12-25): no Saving/Saved UI.
+        // Only failures surface, with Retry, and never auto-hide.
         function setAutosaveStatus(state) {
             const el = document.getElementById('autosave-status');
             if (!el) return;
-            clearTimeout(autosaveToastTimer);
-            if (state === 'saving' || state === 'pending') {
-                el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
-                el.classList.add('show');
-            } else if (state === 'saved') {
-                el.textContent = 'Saved \u2713';
-                el.classList.add('show');
-                // Fade out after ~1.8s; errors never auto-hide.
-                autosaveToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
-            } else if (state === 'error') {
+            if (state === 'error') {
                 el.innerHTML = '<span class="autosave-error">Could not save ratings.</span>' +
                     '<button type="button" class="autosave-retry-btn" onclick="flushAutosave()">Retry</button>';
                 el.classList.add('show');
@@ -3188,19 +3180,10 @@
             return draftSavePromise;
         }
 
-        let draftToastTimer = null;
         function setDraftAutosaveStatus(state) {
             const el = document.getElementById('draft-autosave-status');
             if (!el) return;
-            clearTimeout(draftToastTimer);
-            if (state === 'saving' || state === 'pending') {
-                el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
-                el.classList.add('show');
-            } else if (state === 'saved') {
-                el.textContent = 'Saved \u2713';
-                el.classList.add('show');
-                draftToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
-            } else if (state === 'error') {
+            if (state === 'error') {
                 el.innerHTML = '<span class="autosave-error">Could not save selection.</span>' +
                     '<button type="button" class="autosave-retry-btn" onclick="flushDraftAutosave()">Retry</button>';
                 el.classList.add('show');
