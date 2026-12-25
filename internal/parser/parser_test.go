@@ -398,7 +398,7 @@ var _ = Describe("Parser", func() {
 		})
 
 		It("does not capture Friend Omer onto Omer", func() {
-			for _, label := range []string{"חבר עומר", "Friend Omer"} {
+			for _, label := range []string{"חבר עומר", "Friend Omer", "Omer Friend"} {
 				result, err := parser.ResolvePlayersFromDB([]string{label})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result.Players[0].ID).To(Equal(-1), label)

@@ -1665,7 +1665,6 @@
                         <button id="generate-teams-btn" class="btn-mint flex-1 py-2.5 hidden" onclick="generateTeams()">Generate Teams</button>
                         <input type="file" id="file-input" accept=".zip,image/png,image/jpeg,image/webp" multiple class="hidden" onchange="handleFileSelect(event)">
                     </div>
-                    <p id="upload-privacy-note" class="privacy-note mb-2 hidden">Privacy: screenshots are sent to Gemini only to identify who registered. The app does not store them.</p>
                     <p id="generate-error" class="text-red-500 text-sm mb-2 hidden whitespace-pre-line"></p>
                     <div class="relative search-wrap">
                         <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -1800,16 +1799,17 @@
                 <span id="who-queue-indicator" class="history-status hidden"></span>
             </div>
             <p id="who-sheet-meta" class="text-sm text-text-secondary mt-1 hidden"></p>
-            <p class="privacy-note mt-2">Privacy: screenshots are sent to Gemini only to identify who registered. The app does not store them.</p>
-            <div id="who-candidates" class="space-y-2 mt-4"></div>
-            <div class="relative mt-4">
+            <button class="btn-mint w-full py-3 text-sm mt-4" onclick="addWhoAsGuest()">Add as guest</button>
+            <p id="who-candidates-label" class="text-sm text-text-secondary mt-5 mb-2 hidden">Did you mean…?</p>
+            <div id="who-candidates" class="space-y-2"></div>
+            <p class="text-sm text-text-secondary mt-5 mb-2">Or pick someone else:</p>
+            <div class="relative">
                 <input type="text" id="who-search-input" placeholder="Search players..." class="sheet-input" oninput="renderWhoList()">
             </div>
             <div id="who-list" class="who-list space-y-1.5 mt-2"></div>
             <p id="who-error" class="text-red-500 text-sm mt-3 hidden"></p>
             <div class="flex gap-3 pt-4">
                 <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors" onclick="skipWho()">Skip</button>
-                <button class="flex-1 btn-mint py-2.5 text-sm" onclick="addWhoAsGuest()">Add as guest</button>
             </div>
         </div>
     </div>
@@ -3602,7 +3602,6 @@
 
             isUploadInProgress = true;
             showGenerateError('');
-            document.getElementById('upload-privacy-note').classList.remove('hidden');
             // Playful counter rising while Gemini reads, honestly
             // capped at 11 until the real result arrives.
             uploadDisplayCount = 0;
@@ -3646,9 +3645,7 @@
                 showGenerateError('Connection error');
             } finally {
                 isUploadInProgress = false;
-                if (unresolvedQueue.length === 0) {
-                    document.getElementById('upload-privacy-note').classList.add('hidden');
-                }
+
                 clearInterval(uploadCounterTimer);
                 uploadCounterTimer = null;
                 uploadDisplayCount = null;
@@ -3668,7 +3665,6 @@
             const sheet = document.getElementById('who-sheet');
             sheet.classList.add('hidden');
             sheet.classList.remove('flex');
-            document.getElementById('upload-privacy-note').classList.add('hidden');
         }
 
         function renderWhoSheet() {
@@ -3690,6 +3686,7 @@
             document.getElementById('who-error').classList.add('hidden');
             document.getElementById('who-search-input').value = '';
             const candidates = current.candidates || [];
+            document.getElementById('who-candidates-label').classList.toggle('hidden', candidates.length === 0);
             document.getElementById('who-candidates').innerHTML = candidates.map(c => `
                 <button class="candidate-btn" onclick="pickWhoPlayer(${c.id})">
                     <span class="player-name-text">${escapeHtml(c.name)}</span>${guestTagHtml(c)}${formatLastPlayed(c.last_played)}
