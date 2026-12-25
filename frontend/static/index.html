@@ -809,7 +809,6 @@
         .teams-action-btn svg { width: 22px; height: 22px; color: var(--mint); filter: drop-shadow(0 0 5px rgba(124,255,196,0.65)); }
         .teams-action-btn.primary { border-color: var(--mint-border); box-shadow: var(--mint-glow), inset 0 1px 0 rgba(255,255,255,0.12); background: var(--mint-bg); }
         .teams-action-btn:disabled { opacity: 0.55; }
-        .teams-classic-link { font-size: 12.5px; font-weight: 600; color: var(--ink-faint); text-decoration: underline; text-underline-offset: 3px; padding: 6px 10px; background: none; border: none; -webkit-tap-highlight-color: transparent; }
         .teams-hint { text-align: center; font-size: 12.5px; color: var(--ink-faint); margin-top: 10px; min-height: 16px; }
         /* ===== Match History cards ===== */
         .history-card {
@@ -1565,9 +1564,6 @@
                         </button>
                     </div>
                     <p class="teams-hint" id="teams-hint"></p>
-                    <div class="text-center">
-                        <button type="button" onclick="shareMatchImage(true)" class="teams-classic-link">Share classic poster</button>
-                    </div>
                 </div>
                 <div id="teams-autosave-status" class="autosave-toast" style="z-index: 90;" role="status" aria-live="polite"></div>
             </div>
@@ -4250,7 +4246,12 @@
         // ============ Share Match Image ============
         let isShareInProgress = false; // Prevent duplicate share triggers
 
-        async function shareMatchImage(classic = false) {
+        // Internal revert toggle (Din/Muse only, not a user option):
+        // flip to true to share the classic stadium poster instead of
+        // the new design. No UI exposes this.
+        const USE_CLASSIC_POSTER = false;
+
+        async function shareMatchImage() {
             // Prevent duplicate triggers
             if (isShareInProgress) return;
             isShareInProgress = true;
@@ -4271,7 +4272,7 @@
             }
 
             try {
-                const blob = classic ? await generateClassicMatchImage() : await generateMatchImage();
+                const blob = USE_CLASSIC_POSTER ? await generateClassicMatchImage() : await generateMatchImage();
                 const file = new File([blob], 'match-lineup.png', { type: 'image/png' });
 
                 // Try Web Share API first (single file only)
