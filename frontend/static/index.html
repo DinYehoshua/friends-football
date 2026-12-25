@@ -1887,8 +1887,6 @@
         let draftSaveInFlight = false;
         let draftSavePromise = null;
         let isUploadInProgress = false;
-        let uploadCounterTimer = null;
-        let uploadDisplayCount = null;   // Playful rising counter while parsing
         let isGeneratingTeams = false;
         let unresolvedQueue = [];        // Screenshot names awaiting "Who is 'X'?"
         let registeredPlayers = [];      // From upload response, for the who-sheet list
@@ -2127,12 +2125,12 @@
                             <div class="flex items-center justify-center gap-2">
                                 <input id="score-white-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
                                        value="${hasScore ? m.score_white : ''}" placeholder="Whites"
-                                       class="history-input w-24 text-center" aria-label="Whites score">
+                                       class="history-input w-20 text-center" aria-label="Whites score">
                                 <span class="text-text-secondary">–</span>
                                 <input id="score-blue-${m.match_date}" type="number" min="0" max="99" inputmode="numeric"
                                        value="${hasScore ? m.score_blue : ''}" placeholder="Blues"
-                                       class="history-input w-24 text-center" aria-label="Blues score">
-                                <button class="history-action-btn" onclick="saveMatchScore('${m.match_date}')">Save result</button>
+                                       class="history-input w-20 text-center" aria-label="Blues score">
+                                <button class="history-action-btn whitespace-nowrap shrink-0" onclick="saveMatchScore('${m.match_date}')">Save result</button>
                             </div>
                         </div>
                         ${goalsPanel}
@@ -2147,6 +2145,10 @@
                 if (k === kind) panel.classList.toggle('hidden');
                 else panel.classList.add('hidden');
             });
+            const panel = document.getElementById(`panel-${kind}-${matchDate}`);
+            if (panel && !panel.classList.contains('hidden')) {
+                setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60);
+            }
         }
 
         async function fetchHistoryPage(before) {
@@ -2955,10 +2957,9 @@
             const ariaName = escapeHtml(p.name).replace(/"/g, '&quot;');
             return `
                 <div class="roster-row ${stateClass}" data-player-id="${p.id}">
-                    <div class="min-w-0 flex items-center gap-2">
-                        <span class="font-medium text-sm truncate">${escapeHtml(p.name)}${p.is_guest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : ''}</span>
-                        ${p.is_guest && isAdmin ? `<button class="make-regular-btn" onclick="openMakeRegular(${p.id})">Make regular</button>` : ''}
-                        ${!isActive ? '<span class="not-rated-hint">Not rated</span>' : ''}
+                    <div class="min-w-0">
+                        <span class="font-medium text-sm block break-words">${escapeHtml(p.name)}${p.is_guest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : ''}</span>
+                        ${(p.is_guest && isAdmin) || !isActive ? `<span class="flex items-center gap-2 mt-1">${p.is_guest && isAdmin ? `<button class="make-regular-btn" onclick="openMakeRegular(${p.id})">Make regular</button>` : ''}${!isActive ? '<span class="not-rated-hint">Not rated</span>' : ''}</span>` : ''}
                     </div>
                     <select class="fitness-select${!isActive ? ' dormant' : ''}" aria-label="Fitness for ${ariaName}" onchange="setFitness(${p.id}, this.value)">
                         ${FITNESS_OPTIONS.map(f => `
@@ -3404,14 +3405,12 @@
             const guestsOpen = generateGuestsExpanded || !!searchQuery;
 
             let html = '';
-            if (selected.length > 0) {
-                html += `<div class="list-section-header">Playing (${selected.length})</div>`;
-                html += selected.map(selectionRowHtml).join('');
-            }
+            // Headers always render so they never flicker in/out
+            // while toggling quickly (Din's video, 2026-12-25).
+            html += `<div class="list-section-header">Playing (${selected.length})</div>`;
+            html += selected.map(selectionRowHtml).join('');
             if (!hideUnselected && unselectedRegulars.length > 0) {
-                if (selected.length > 0) {
-                    html += `<div class="list-section-header">Not playing</div>`;
-                }
+                html += `<div class="list-section-header">Not playing</div>`;
                 html += unselectedRegulars.map(selectionRowHtml).join('');
             }
             if (!hideUnselected && unselectedGuests.length > 0) {
@@ -3454,7 +3453,7 @@
                     return;
                 }
                 const dy = prevTop - el.getBoundingClientRect().top;
-                if (!dy) return;
+                if (!dy || Math.abs(dy) > 420) return; // long jumps settle instantly
                 el.style.transition = 'none';
                 el.style.transform = `translateY(${dy}px)`;
                 requestAnimationFrame(() => {
@@ -3526,9 +3525,9 @@
             const now12 = selectedPlayers.size >= 12;
             if (now12 !== was12) {
                 if (!now12) showAllAt12 = false; // full list returns by itself
-                scheduleRegroup(420);
-            } else {
                 scheduleRegroup(700);
+            } else {
+                scheduleRegroup(1100);
             }
         }
 
@@ -3543,7 +3542,7 @@
             const generateBtn = document.getElementById('generate-teams-btn');
             if (!countEl || !counterEl || !pills || !generateBtn) return;
             const total = selectedPlayers.size;
-            countEl.textContent = uploadDisplayCount !== null ? uploadDisplayCount : total;
+            countEl.textContent = total;
             counterEl.classList.toggle('complete', total === 12);
             counterEl.classList.remove('over');
             pills.classList.toggle('hidden', total === 12);
@@ -3602,17 +3601,7 @@
 
             isUploadInProgress = true;
             showGenerateError('');
-            // Playful counter rising while Gemini reads, honestly
-            // capped at 11 until the real result arrives.
-            uploadDisplayCount = 0;
-            updateSelectionCounter();
-            clearInterval(uploadCounterTimer);
-            uploadCounterTimer = setInterval(() => {
-                if (uploadDisplayCount !== null && uploadDisplayCount < 11) {
-                    uploadDisplayCount++;
-                    updateSelectionCounter();
-                }
-            }, 350);
+            // Honest progress: spinner on the button only, no fake count.
 
             const formData = new FormData();
             if (screenshots.length) screenshots.forEach(f => formData.append('screenshots', f));
@@ -3646,9 +3635,6 @@
             } finally {
                 isUploadInProgress = false;
 
-                clearInterval(uploadCounterTimer);
-                uploadCounterTimer = null;
-                uploadDisplayCount = null;
                 updateSelectionCounter();
             }
         }
