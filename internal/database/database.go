@@ -69,7 +69,7 @@ CREATE TABLE IF NOT EXISTS weekly_drafts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     match_date DATE UNIQUE NOT NULL,
     player_ids TEXT,
-    guest_names TEXT,
+    guest_names TEXT, -- legacy (PR11): draft is player IDs only; column kept for migration v6
     status TEXT DEFAULT 'draft',
     blue_team TEXT,
     white_team TEXT,
@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS weekly_drafts (
     id SERIAL PRIMARY KEY,
     match_date DATE UNIQUE NOT NULL,
     player_ids JSONB,
-    guest_names JSONB,
+    guest_names JSONB, -- legacy (PR11): draft is player IDs only; column kept for migration v6
     status TEXT DEFAULT 'draft',
     blue_team JSONB,
     white_team JSONB,
@@ -201,6 +201,7 @@ type Player struct {
 	IsAdmin           bool
 	Tier              int // 1=Core, 2=Regular, 3=Occasional, 4=Rare
 	IsGuest           bool
+	LastPlayed        string // YYYY-MM-DD of latest match appearance, "" if none (populated where needed)
 }
 
 // Init opens a database connection with automatic driver selection.
@@ -323,6 +324,7 @@ var migrations = []schemaMigration{
 	{version: 3, name: "seed six recorded past Saturdays", apply: seedPastMatches},
 	{version: 4, name: "fill recorded scores for seeded Saturdays backfilled without results", apply: reconcileSeededScores},
 	{version: 5, name: "players.archived_at (archive instead of delete)", apply: migratePlayersArchived},
+	{version: 6, name: "weekly_drafts.guest_names -> guest player records", apply: migrateDraftGuestNames},
 }
 
 // runVersionedMigrations applies pending migrations in order, each in its
@@ -470,6 +472,141 @@ func migratePlayersArchived(tx *sql.Tx) error {
 	}
 	_, err = tx.Exec(`ALTER TABLE players ADD COLUMN archived_at TIMESTAMP`)
 	return err
+}
+
+// boolValue returns a boolean in the form the active driver stores:
+// native bool in Postgres, 0/1 integer in SQLite.
+func boolValue(b bool) interface{} {
+	if ActiveDriver == DriverPostgres {
+		return b
+	}
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// migrateDraftGuestNames (v6) converts legacy weekly_drafts.guest_names
+// name strings into real guest player records (PR11: guests are players
+// with is_guest=true, and the draft holds player IDs only). For each
+// draft, every guest name reuses an existing active guest with that exact
+// name (case-insensitive) or creates one (tier 3, base skill 5 / fitness
+// 2, no phone); the guest IDs are appended to player_ids (deduplicated)
+// and guest_names is cleared to '[]'. The guest_names column itself stays
+// as a legacy column. Idempotent: a second run sees only empty/'[]'/NULL
+// guest_names and does nothing. Works on SQLite (TEXT) and Postgres
+// (JSONB) via CAST(... AS TEXT) reads and Placeholder binds.
+func migrateDraftGuestNames(tx *sql.Tx) error {
+	rows, err := tx.Query(`SELECT id, CAST(player_ids AS TEXT), CAST(guest_names AS TEXT) FROM weekly_drafts ORDER BY id`)
+	if err != nil {
+		return err
+	}
+	type draftRow struct {
+		id         int
+		playerIDs  sql.NullString
+		guestNames sql.NullString
+	}
+	var drafts []draftRow
+	for rows.Next() {
+		var d draftRow
+		if err := rows.Scan(&d.id, &d.playerIDs, &d.guestNames); err != nil {
+			rows.Close()
+			return err
+		}
+		drafts = append(drafts, d)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return err
+	}
+	rows.Close()
+
+	for _, d := range drafts {
+		var guestNames []string
+		if d.guestNames.Valid {
+			raw := strings.TrimSpace(d.guestNames.String)
+			if raw != "" && raw != "null" {
+				if err := json.Unmarshal([]byte(raw), &guestNames); err != nil {
+					return fmt.Errorf("draft %d: parse guest_names: %w", d.id, err)
+				}
+			}
+		}
+		// Drop blank names; nothing left means already converted (or
+		// never had guests) — the idempotent no-op path.
+		names := make([]string, 0, len(guestNames))
+		for _, name := range guestNames {
+			if name = strings.TrimSpace(name); name != "" {
+				names = append(names, name)
+			}
+		}
+		if len(names) == 0 {
+			continue
+		}
+
+		var playerIDs []int
+		if d.playerIDs.Valid {
+			raw := strings.TrimSpace(d.playerIDs.String)
+			if raw != "" && raw != "null" {
+				if err := json.Unmarshal([]byte(raw), &playerIDs); err != nil {
+					return fmt.Errorf("draft %d: parse player_ids: %w", d.id, err)
+				}
+			}
+		}
+		seen := make(map[int]bool, len(playerIDs))
+		merged := make([]int, 0, len(playerIDs)+len(names))
+		for _, id := range playerIDs {
+			if !seen[id] {
+				seen[id] = true
+				merged = append(merged, id)
+			}
+		}
+
+		for _, name := range names {
+			guestID, err := findOrCreateGuest(tx, name)
+			if err != nil {
+				return err
+			}
+			if !seen[guestID] {
+				seen[guestID] = true
+				merged = append(merged, guestID)
+			}
+		}
+
+		mergedJSON, err := json.Marshal(merged)
+		if err != nil {
+			return err
+		}
+		update := fmt.Sprintf(`UPDATE weekly_drafts SET player_ids = %s, guest_names = %s WHERE id = %s`,
+			Placeholder(1), Placeholder(2), Placeholder(3))
+		if _, err := tx.Exec(update, string(mergedJSON), "[]", d.id); err != nil {
+			return fmt.Errorf("draft %d: %w", d.id, err)
+		}
+	}
+	return nil
+}
+
+// findOrCreateGuest returns the ID of an existing active guest with the
+// exact name (case-insensitive), creating the guest record if needed.
+func findOrCreateGuest(tx *sql.Tx, name string) (int, error) {
+	query := fmt.Sprintf(`SELECT id FROM players
+		WHERE is_guest = %s AND archived_at IS NULL AND LOWER(name) = LOWER(%s)
+		ORDER BY id LIMIT 1`, Placeholder(1), Placeholder(2))
+	var id int
+	err := tx.QueryRow(query, boolValue(true), name).Scan(&id)
+	if err == nil {
+		return id, nil
+	}
+	if err != sql.ErrNoRows {
+		return 0, err
+	}
+	insert := fmt.Sprintf(`INSERT INTO players
+		(name, phone, nickname_aliases, base_skill_rating, base_fitness_rating, is_admin, tier, is_guest)
+		VALUES (%s, NULL, NULL, 5.0, 2.0, %s, 3, %s) RETURNING id`,
+		Placeholder(1), Placeholder(2), Placeholder(3))
+	if err := tx.QueryRow(insert, name, boolValue(false), boolValue(true)).Scan(&id); err != nil {
+		return 0, fmt.Errorf("create guest %q: %w", name, err)
+	}
+	return id, nil
 }
 
 type sqliteColumn struct {
@@ -771,15 +908,16 @@ func seedIfEmpty() error {
 	return nil
 }
 
-// WeeklyDraft represents a shared draft for the upcoming match.
+// WeeklyDraft represents a shared draft for the upcoming match. The
+// selection is player IDs only (guests are player records too, PR11);
+// the legacy guest_names column is no longer read or written here.
 type WeeklyDraft struct {
-	ID         int
-	MatchDate  string   // YYYY-MM-DD format
-	PlayerIDs  []int    // Selected player IDs
-	GuestNames []string // Guest player names
-	BlueTeam   []string // Saved blue team player names
-	WhiteTeam  []string // Saved white team player names
-	UpdatedAt  string
+	ID        int
+	MatchDate string   // YYYY-MM-DD format
+	PlayerIDs []int    // Selected player IDs (guests included)
+	BlueTeam  []string // Saved blue team player names
+	WhiteTeam []string // Saved white team player names
+	UpdatedAt string
 }
 
 // GetUpcomingSaturday returns the date of the upcoming Saturday.
@@ -833,14 +971,14 @@ func GetCurrentDraft() (*WeeklyDraft, error) {
 	matchDate := GetUpcomingSaturday()
 
 	var draft WeeklyDraft
-	var playerIDsJSON, guestNamesJSON, blueTeamJSON, whiteTeamJSON sql.NullString
+	var playerIDsJSON, blueTeamJSON, whiteTeamJSON sql.NullString
 	var updatedAt sql.NullString
 
-	query := fmt.Sprintf(`SELECT id, match_date, player_ids, guest_names, blue_team, white_team, updated_at
+	query := fmt.Sprintf(`SELECT id, match_date, CAST(player_ids AS TEXT), CAST(blue_team AS TEXT), CAST(white_team AS TEXT), updated_at
 		FROM weekly_drafts WHERE match_date = %s`, Placeholder(1))
 
 	err := DB.QueryRow(query, matchDate).Scan(
-		&draft.ID, &draft.MatchDate, &playerIDsJSON, &guestNamesJSON, &blueTeamJSON, &whiteTeamJSON, &updatedAt)
+		&draft.ID, &draft.MatchDate, &playerIDsJSON, &blueTeamJSON, &whiteTeamJSON, &updatedAt)
 
 	if err == sql.ErrNoRows {
 		return nil, nil // No draft exists, not an error
@@ -857,12 +995,8 @@ func GetCurrentDraft() (*WeeklyDraft, error) {
 		}
 	}
 
-	// Parse guest names JSON
-	if guestNamesJSON.Valid && guestNamesJSON.String != "" {
-		if err := json.Unmarshal([]byte(guestNamesJSON.String), &draft.GuestNames); err != nil {
-			log.Printf("Warning: failed to parse guest_names JSON: %v", err)
-			draft.GuestNames = []string{}
-		}
+	if draft.PlayerIDs == nil {
+		draft.PlayerIDs = []int{}
 	}
 
 	// Parse blue team JSON
@@ -888,40 +1022,39 @@ func GetCurrentDraft() (*WeeklyDraft, error) {
 	return &draft, nil
 }
 
-// SaveCurrentDraft upserts the draft for the upcoming Saturday.
-func SaveCurrentDraft(playerIDs []int, guestNames []string) error {
+// SaveCurrentDraft upserts the draft selection (player IDs only,
+// guests included) for the upcoming Saturday. The legacy guest_names
+// column is left untouched (migration v6 cleared it).
+func SaveCurrentDraft(playerIDs []int) error {
 	matchDate := GetUpcomingSaturday()
+	if playerIDs == nil {
+		playerIDs = []int{}
+	}
 
-	// Convert to JSON
 	playerIDsJSON, err := json.Marshal(playerIDs)
 	if err != nil {
 		return fmt.Errorf("failed to marshal player_ids: %w", err)
 	}
 
-	guestNamesJSON, err := json.Marshal(guestNames)
-	if err != nil {
-		return fmt.Errorf("failed to marshal guest_names: %w", err)
-	}
-
 	// Upsert query (different syntax for SQLite vs PostgreSQL)
 	var query string
 	if ActiveDriver == DriverPostgres {
-		query = `INSERT INTO weekly_drafts (match_date, player_ids, guest_names, updated_at)
-			VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+		query = `INSERT INTO weekly_drafts (match_date, player_ids, updated_at)
+			VALUES ($1, $2, CURRENT_TIMESTAMP)
 			ON CONFLICT (match_date)
-			DO UPDATE SET player_ids = $2, guest_names = $3, updated_at = CURRENT_TIMESTAMP`
+			DO UPDATE SET player_ids = $2, updated_at = CURRENT_TIMESTAMP`
 	} else {
-		query = `INSERT INTO weekly_drafts (match_date, player_ids, guest_names, updated_at)
-			VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+		query = `INSERT INTO weekly_drafts (match_date, player_ids, updated_at)
+			VALUES (?, ?, CURRENT_TIMESTAMP)
 			ON CONFLICT (match_date)
-			DO UPDATE SET player_ids = excluded.player_ids, guest_names = excluded.guest_names, updated_at = CURRENT_TIMESTAMP`
+			DO UPDATE SET player_ids = excluded.player_ids, updated_at = CURRENT_TIMESTAMP`
 	}
 
-	_, err = DB.Exec(query, matchDate, string(playerIDsJSON), string(guestNamesJSON))
+	_, err = DB.Exec(query, matchDate, string(playerIDsJSON))
 	if err != nil {
 		return fmt.Errorf("failed to save draft: %w", err)
 	}
 
-	log.Printf("Saved draft for %s: %d players, %d guests", matchDate, len(playerIDs), len(guestNames))
+	log.Printf("Saved draft for %s: %d players", matchDate, len(playerIDs))
 	return nil
 }

@@ -66,14 +66,14 @@ var _ = Describe("Archive players (admin only)", func() {
 		Expect(w.Code).To(Equal(http.StatusOK))
 		Expect(w.Body.String()).To(ContainSubstring("Dan"))
 
-		// Archived list shows appearances for the restore UI.
+		// Archived list for the restore UI (no attendance counts).
 		w = do(adminCookie, "GET", "/api/admin/archived-players", nil)
 		Expect(w.Code).To(Equal(http.StatusOK))
 		var archived []ArchivedPlayer
 		decodeResponse(w, &archived)
 		Expect(archived).To(HaveLen(1))
 		Expect(archived[0].Name).To(Equal("Dan"))
-		Expect(archived[0].Appearances).To(Equal(1))
+		Expect(w.Body.String()).NotTo(ContainSubstring("appearances"))
 	})
 
 	It("blocks sign-in while archived and re-enables on restore", func() {

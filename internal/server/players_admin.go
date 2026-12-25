@@ -2,10 +2,10 @@ package server
 
 import (
 	"database/sql"
-	"strconv"
 	"fmt"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"friends-football/internal/database"
@@ -94,6 +94,29 @@ func (s *Server) handleCreatePlayer(w http.ResponseWriter, r *http.Request) {
 	}
 	phone := sql.NullString{String: normalized, Valid: true}
 
+	// A name/phone matching an existing guest must not create a
+	// duplicate (or restore over the guest): point the admin at
+	// Make regular on that guest record instead (PR11).
+	if matches, _, err := exactPlayerMatches([]string{name}, phone.String, 0); err == nil {
+		var guestMatches []GuestCandidate
+		for _, m := range matches {
+			if m.IsGuest {
+				guestMatches = append(guestMatches, m)
+			}
+		}
+		if len(guestMatches) > 0 {
+			writeJSON(w, http.StatusConflict, map[string]interface{}{
+				"error":      fmt.Sprintf("%s is already in the group as a guest — use Make regular on that guest instead of adding a new player", guestMatches[0].Name),
+				"guest_id":   guestMatches[0].ID,
+				"candidates": guestMatches,
+			})
+			return
+		}
+	} else {
+		writeError(w, http.StatusInternalServerError, "failed to check for existing guest")
+		return
+	}
+
 	// Phone first: an archived player with this phone is restored in
 	// place (same record, history and ratings linkage preserved)
 	// instead of creating a duplicate. Name/tier update to the
@@ -151,17 +174,6 @@ func (s *Server) handleCreatePlayer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Booleans are native in Postgres, 0/1 integers in SQLite.
-	boolValue := func(b bool) interface{} {
-		if database.ActiveDriver == database.DriverPostgres {
-			return b
-		}
-		if b {
-			return 1
-		}
-		return 0
-	}
-
 	insertQuery := fmt.Sprintf(`
 		INSERT INTO players (name, phone, base_skill_rating, base_fitness_rating, is_admin, tier, is_guest)
 		VALUES (%s, %s, %s, %s, %s, %s, %s)
@@ -184,10 +196,10 @@ func (s *Server) handleCreatePlayer(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("[CreatePlayer] %s added %s (id=%d)", getPlayerName(adminID), name, newID)
 	writeJSON(w, http.StatusCreated, CreatePlayerResponse{
-		ID:      newID,
-		Name:    name,
-		Phone:   phone.String,
-		Tier:    tier,
+		ID:    newID,
+		Name:  name,
+		Phone: phone.String,
+		Tier:  tier,
 	})
 }
 
@@ -196,21 +208,19 @@ func isUniqueViolation(err error) bool {
 	return strings.Contains(msg, "unique") || strings.Contains(msg, "duplicate key")
 }
 
-
 // ArchivedPlayer is one row of GET /api/admin/archived-players.
 type ArchivedPlayer struct {
-	ID          int    `json:"id"`
-	Name        string `json:"name"`
-	Appearances int    `json:"appearances"` // all-time match appearances
-	ArchivedAt  string `json:"archived_at,omitempty"`
+	ID         int    `json:"id"`
+	Name       string `json:"name"`
+	IsGuest    bool   `json:"is_guest"`
+	ArchivedAt string `json:"archived_at,omitempty"`
 }
 
 // handleListArchivedPlayers lists archived players for the restore UI.
 // Admin-only via requireAdmin.
 func (s *Server) handleListArchivedPlayers(w http.ResponseWriter, r *http.Request) {
 	rows, err := database.DB.Query(`
-		SELECT p.id, p.name, p.archived_at,
-		       (SELECT COUNT(*) FROM match_players mp WHERE mp.player_id = p.id)
+		SELECT p.id, p.name, p.archived_at, p.is_guest
 		FROM players p WHERE p.archived_at IS NOT NULL ORDER BY p.name ASC`)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch archived players")
@@ -221,7 +231,7 @@ func (s *Server) handleListArchivedPlayers(w http.ResponseWriter, r *http.Reques
 	for rows.Next() {
 		var p ArchivedPlayer
 		var archivedAt sql.NullTime
-		if err := rows.Scan(&p.ID, &p.Name, &archivedAt, &p.Appearances); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &archivedAt, &p.IsGuest); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to scan archived player")
 			return
 		}

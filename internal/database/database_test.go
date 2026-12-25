@@ -3,6 +3,7 @@ package database_test
 import (
 	"database/sql"
 	"path/filepath"
+	"strconv"
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
@@ -404,6 +405,80 @@ var _ = Describe("Database", func() {
 				`SELECT COUNT(*) FROM schema_migrations WHERE version = 2`).Scan(&applied)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(applied).To(Equal(1))
+		})
+
+		It("converts draft guest_names to guest records (migration 6)", func() {
+			database.Close()
+			dbPath := filepath.Join(GinkgoT().TempDir(), "pre-guest-draft.db")
+			raw, err := sql.Open("sqlite3", dbPath)
+			Expect(err).NotTo(HaveOccurred())
+			_, err = raw.Exec(`
+				CREATE TABLE players (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					name TEXT NOT NULL,
+					phone TEXT UNIQUE,
+					email TEXT UNIQUE,
+					nickname_aliases TEXT,
+					base_skill_rating REAL DEFAULT 5.0,
+					base_fitness_rating REAL DEFAULT 3.0,
+					is_admin INTEGER DEFAULT 0,
+					tier INTEGER DEFAULT 3,
+					is_guest INTEGER DEFAULT 0,
+					archived_at TIMESTAMP
+				);
+				CREATE TABLE weekly_drafts (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					match_date DATE UNIQUE NOT NULL,
+					player_ids TEXT,
+					guest_names TEXT,
+					status TEXT DEFAULT 'draft',
+					blue_team TEXT,
+					white_team TEXT,
+					score_blue INTEGER,
+					score_white INTEGER,
+					created_by INTEGER REFERENCES players(id),
+					updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+				);
+				INSERT INTO players (id, name, phone, is_guest) VALUES
+					(1, 'Omer', '+972501111111', 0), (2, 'Guest A', NULL, 1);
+				INSERT INTO weekly_drafts (match_date, player_ids, guest_names) VALUES
+					('2027-01-02', '[1]', '["Guest A", "Brand New"]'),
+					('2027-01-09', '[1]', NULL);
+			`)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(raw.Close()).To(Succeed())
+
+			Expect(database.Init(dbPath)).To(Succeed())
+
+			var playerIDs, guestNames string
+			err = database.DB.QueryRow(
+				`SELECT player_ids, guest_names FROM weekly_drafts WHERE match_date = '2027-01-02'`).
+				Scan(&playerIDs, &guestNames)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(guestNames).To(Equal("[]"))
+
+			var brandNewID int
+			err = database.DB.QueryRow(
+				`SELECT id FROM players WHERE name = 'Brand New' AND is_guest = 1`).Scan(&brandNewID)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(playerIDs).To(Equal("[1,2," + strconv.Itoa(brandNewID) + "]"))
+
+			// Guest A was reused, not duplicated; migration recorded once.
+			var count, applied int
+			err = database.DB.QueryRow(`SELECT COUNT(*) FROM players WHERE name = 'Guest A'`).Scan(&count)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(count).To(Equal(1))
+			err = database.DB.QueryRow(
+				`SELECT COUNT(*) FROM schema_migrations WHERE version = 6`).Scan(&applied)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(applied).To(Equal(1))
+
+			// Re-running Init (next deploy) changes nothing.
+			database.Close()
+			Expect(database.Init(dbPath)).To(Succeed())
+			err = database.DB.QueryRow(`SELECT COUNT(*) FROM players`).Scan(&count)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(count).To(Equal(3))
 		})
 	})
 })

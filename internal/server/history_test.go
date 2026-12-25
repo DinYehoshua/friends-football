@@ -602,7 +602,12 @@ var _ = Describe("Match History", func() {
 			var players []map[string]interface{}
 			decodeResponse(w, &players)
 			Expect(players[0]["name"]).To(Equal("Ben"))
-			Expect(players[0]["attendance"]).To(BeNumerically("==", 5))
+			// Attendance counts are never exposed, not even to admins
+			// (PR11); they only order the list server-side.
+			for _, p := range players {
+				_, leaked := p["attendance"]
+				Expect(leaked).To(BeFalse(), "attendance must be omitted for admins too")
+			}
 			names := []string{}
 			for _, p := range players {
 				names = append(names, fmt.Sprint(p["name"]))
@@ -620,8 +625,8 @@ var _ = Describe("Match History", func() {
 			}
 			Expect(adminIdx).To(BeNumerically("<", yossiIdx))
 
-			// Non-admins get the same attendance-first order, but the
-			// counts themselves are omitted from the response.
+			// Non-admins get the same attendance-first order, and the
+			// counts are omitted for them as well.
 			req = httptest.NewRequest("GET", "/api/players", nil)
 			req.AddCookie(loginAsPlayer("+972501111111")) // Omer, not admin
 			w = httptest.NewRecorder()
@@ -633,7 +638,7 @@ var _ = Describe("Match History", func() {
 			for i, p := range regular {
 				Expect(p["name"]).To(Equal(players[i]["name"]))
 				_, leaked := p["attendance"]
-				Expect(leaked).To(BeFalse(), "attendance must be omitted for non-admins")
+				Expect(leaked).To(BeFalse(), "attendance must be omitted for everyone")
 			}
 		})
 	})

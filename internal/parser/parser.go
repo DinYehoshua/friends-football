@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -53,17 +54,74 @@ type Parser struct {
 	client *genai.Client
 }
 
-// UnresolvedPlayer represents a player name that couldn't be matched to the database.
+// ExtractedEntry is one attendee as extracted by Gemini: the displayed
+// name, plus a phone number and/or WhatsApp profile name ("~Name") when
+// the sender is an unsaved contact and those are shown instead of (or
+// alongside) a saved contact name.
+type ExtractedEntry struct {
+	Name        string `json:"name"`
+	Phone       string `json:"phone,omitempty"`
+	ProfileName string `json:"profile_name,omitempty"`
+}
+
+// Candidate is a possible player for an unresolved entry, shown in the
+// "Who is 'X'?" sheet for a human to pick. LastPlayed is YYYY-MM-DD or
+// "" when the player has no recorded match.
+type Candidate struct {
+	ID         int    `json:"id"`
+	Name       string `json:"name"`
+	IsGuest    bool   `json:"is_guest"`
+	LastPlayed string `json:"last_played"`
+}
+
+// UnresolvedPlayer is an extracted entry that could not be auto-selected:
+// either nothing matched exactly, or more than one player matched exactly
+// (ambiguity always asks — the system never guesses between two Hadars).
+// Candidates holds exact-multiple matches first, then partial/first-token
+// matches, for the human to choose from.
 type UnresolvedPlayer struct {
 	ExtractedName string
 	Index         int
+	Phone         string
+	ProfileName   string
+	Candidates    []Candidate
 }
 
 // ParseResult contains the parsing outcome with resolved and unresolved players.
+// Players always has one entry per extracted entry, with ID=-1 placeholders
+// for unresolved ones.
 type ParseResult struct {
 	Players           []database.Player
 	UnresolvedPlayers []UnresolvedPlayer
 	ExtractedNames    []string
+	ExtractedEntries  []ExtractedEntry
+}
+
+// normalizeEntry trims an extracted entry and strips the "~" WhatsApp
+// puts in front of profile names.
+func normalizeEntry(e ExtractedEntry) ExtractedEntry {
+	e.Name = strings.TrimSpace(e.Name)
+	e.Phone = strings.TrimSpace(e.Phone)
+	e.ProfileName = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(e.ProfileName), "~"))
+	if strings.HasPrefix(e.Name, "~") {
+		// The displayed label itself was a profile name.
+		if e.ProfileName == "" {
+			e.ProfileName = strings.TrimSpace(strings.TrimPrefix(e.Name, "~"))
+		}
+		e.Name = e.ProfileName
+	}
+	return e
+}
+
+// displayName is the label to show for an entry.
+func (e ExtractedEntry) displayName() string {
+	if e.Name != "" {
+		return e.Name
+	}
+	if e.ProfileName != "" {
+		return e.ProfileName
+	}
+	return e.Phone
 }
 
 // New creates a new Parser with Gemini client.
@@ -97,9 +155,24 @@ func (p *Parser) createModel(modelName string) *genai.GenerativeModel {
 	model.ResponseSchema = &genai.Schema{
 		Type: genai.TypeArray,
 		Items: &genai.Schema{
-			Type: genai.TypeString,
+			Type: genai.TypeObject,
+			Properties: map[string]*genai.Schema{
+				"name": {
+					Type:        genai.TypeString,
+					Description: "Attendee name/nickname exactly as shown (saved contact name, or the phone number / profile name if that is all that is shown)",
+				},
+				"phone": {
+					Type:        genai.TypeString,
+					Description: "Phone number exactly as shown, only when a number is displayed for an unsaved contact; omit otherwise",
+				},
+				"profile_name": {
+					Type:        genai.TypeString,
+					Description: "WhatsApp profile name shown after a ~ for an unsaved contact, without the ~; omit otherwise",
+				},
+			},
+			Required: []string{"name"},
 		},
-		Description: "Array of exactly 12 player names/nicknames attending the match",
+		Description: "Array of exactly 12 attendees of the match, each with a name and optionally a phone number and/or WhatsApp profile name",
 	}
 	temp := float32(0.1) // Low temperature for consistent parsing
 	model.Temperature = &temp
@@ -255,11 +328,18 @@ ADDITIONAL RULES:
    - Old registration cycles (before the most recent Saturday 20:00)
 3. If someone registers and later cancels, they are OUT
 4. If someone cancels and later re-registers, they are IN
-5. Return EXACTLY 12 player names/nicknames as they appear in the chat
+5. Return EXACTLY 12 attendees as they appear in the chat
 6. Keep names in Hebrew if they appear in Hebrew - do NOT transliterate or translate
-7. Use the name/nickname as written in the chat (may be first name, nickname, or phone number)
+7. Use the name/nickname as written in the chat (may be first name or nickname)
 
-OUTPUT: Return a JSON array of exactly 12 strings - the final confirmed attendees in their original language.`
+UNSAVED CONTACTS - PHONE NUMBERS AND PROFILE NAMES:
+A sender who is not saved in the uploader's contacts is shown as a phone number, sometimes with a WhatsApp profile name after a tilde, e.g. "+972 50-123-4567" or "~Moshe Levi" or "+972501234567 ~Moshe". For such a sender:
+- Put the number exactly as shown in "phone" (keep the +972 / 0 prefix as displayed).
+- Put the profile name in "profile_name" WITHOUT the leading ~.
+- "name" is the profile name if one is shown, otherwise the phone number as shown.
+For a saved contact (a regular name is shown), put that name in "name" and omit "phone" and "profile_name". Never invent a phone number or profile name that is not shown.
+
+OUTPUT: Return a JSON array of exactly 12 objects - the final confirmed attendees in their original language. Each object: {"name": "..."} plus "phone" and/or "profile_name" only when shown for an unsaved contact.`
 }
 
 // IsRateLimitError checks if the error is a rate limit (429), quota, or 403 error.
@@ -308,13 +388,14 @@ func screenshotPrompt() string {
 	return systemPrompt() + `
 
 INPUT FORMAT - SCREENSHOTS:
-The input is one or more screenshots of the WhatsApp group, in chronological order. Read the sender name shown above each message bubble (the sender of the registration is who registered, unless the message registers someone else). Hebrew text may render right-to-left; read names exactly as shown. Ignore the phone status bar, timestamps, and any messages unrelated to registration. Apply the same running-count logic across all screenshots together.`
+The input is one or more screenshots of the WhatsApp group, in chronological order. Read the sender name shown above each message bubble (the sender of the registration is who registered, unless the message registers someone else). Hebrew text may render right-to-left; read names exactly as shown. Ignore the phone status bar, timestamps, and any messages unrelated to registration. Apply the same running-count logic across all screenshots together.
+In screenshots an unsaved contact's bubble header shows a phone number (e.g. "+972 50-123-4567") and/or a WhatsApp profile name prefixed with ~ (e.g. "~Moshe Levi"). Extract the number into "phone" and the profile name (without the ~) into "profile_name" exactly as shown; do not guess a saved-contact name for them.`
 }
 
 // ParseScreenshots extracts 12 attending players from registration
 // screenshots via Gemini vision. Images are sent to Gemini only for
 // this call; nothing is stored.
-func (p *Parser) ParseScreenshots(ctx context.Context, shots []Screenshot) ([]string, error) {
+func (p *Parser) ParseScreenshots(ctx context.Context, shots []Screenshot) ([]ExtractedEntry, error) {
 	return p.parseParts(ctx, buildScreenshotParts(shots))
 }
 
@@ -330,7 +411,7 @@ func buildScreenshotParts(shots []Screenshot) []genai.Part {
 
 // ParseChat extracts 12 attending players from a WhatsApp chat text content.
 // It tries multiple models in order, falling back only on rate limit errors.
-func (p *Parser) ParseChat(ctx context.Context, chatContent string) ([]string, error) {
+func (p *Parser) ParseChat(ctx context.Context, chatContent string) ([]ExtractedEntry, error) {
 	// Trim chat history to last 8 days to avoid token limit issues
 	trimmedContent := TrimChatHistory(chatContent)
 	prompt := fmt.Sprintf("%s\n\nWhatsApp Chat Content:\n%s", systemPrompt(), trimmedContent)
@@ -338,8 +419,8 @@ func (p *Parser) ParseChat(ctx context.Context, chatContent string) ([]string, e
 }
 
 // parseParts runs the model fallback loop for one prompt (text or
-// text+images) and validates the exactly-12 JSON name array.
-func (p *Parser) parseParts(ctx context.Context, parts []genai.Part) ([]string, error) {
+// text+images) and validates the exactly-12 JSON entry array.
+func (p *Parser) parseParts(ctx context.Context, parts []genai.Part) ([]ExtractedEntry, error) {
 
 	var lastErr error
 
@@ -378,18 +459,28 @@ func (p *Parser) parseParts(ctx context.Context, parts []genai.Part) ([]string, 
 			return nil, ErrInvalidResponse
 		}
 
-		// Parse JSON array
-		var names []string
-		if err := json.Unmarshal([]byte(textPart), &names); err != nil {
-			return nil, fmt.Errorf("failed to parse JSON response: %w", err)
+		// Parse JSON array of entries (tolerate a bare string array
+		// from a model that ignored the schema).
+		var entries []ExtractedEntry
+		if err := json.Unmarshal([]byte(textPart), &entries); err != nil {
+			var names []string
+			if err2 := json.Unmarshal([]byte(textPart), &names); err2 != nil {
+				return nil, fmt.Errorf("failed to parse JSON response: %w", err)
+			}
+			for _, name := range names {
+				entries = append(entries, ExtractedEntry{Name: name})
+			}
+		}
+		for i := range entries {
+			entries[i] = normalizeEntry(entries[i])
 		}
 
-		if len(names) != expectedCount {
-			return nil, fmt.Errorf("%w: got %d", ErrPlayerCountInvalid, len(names))
+		if len(entries) != expectedCount {
+			return nil, fmt.Errorf("%w: got %d", ErrPlayerCountInvalid, len(entries))
 		}
 
-		log.Printf("[Parser] Successfully extracted %d players using model %s", len(names), modelName)
-		return names, nil
+		log.Printf("[Parser] Successfully extracted %d players using model %s", len(entries), modelName)
+		return entries, nil
 	}
 
 	// All models failed
@@ -398,7 +489,7 @@ func (p *Parser) parseParts(ctx context.Context, parts []genai.Part) ([]string, 
 }
 
 // ParseChatFromZip extracts chat from zip file and parses it.
-func (p *Parser) ParseChatFromZip(ctx context.Context, zipPath string) ([]string, error) {
+func (p *Parser) ParseChatFromZip(ctx context.Context, zipPath string) ([]ExtractedEntry, error) {
 	chatContent, err := ExtractChatFromZip(zipPath)
 	if err != nil {
 		return nil, err
@@ -407,7 +498,7 @@ func (p *Parser) ParseChatFromZip(ctx context.Context, zipPath string) ([]string
 }
 
 // ParseChatFromZipBytes extracts chat from zip bytes and parses it.
-func (p *Parser) ParseChatFromZipBytes(ctx context.Context, zipData []byte) ([]string, error) {
+func (p *Parser) ParseChatFromZipBytes(ctx context.Context, zipData []byte) ([]ExtractedEntry, error) {
 	chatContent, err := ExtractChatFromZipBytes(zipData)
 	if err != nil {
 		return nil, err
@@ -416,35 +507,65 @@ func (p *Parser) ParseChatFromZipBytes(ctx context.Context, zipData []byte) ([]s
 }
 
 // ResolvePlayersFromDB matches extracted names against database players.
+// Kept for name-only callers (generate-teams resolve-by-name); matching
+// uses the same unique-exact rules as upload resolution.
 func ResolvePlayersFromDB(extractedNames []string) (*ParseResult, error) {
+	entries := make([]ExtractedEntry, len(extractedNames))
+	for i, name := range extractedNames {
+		entries[i] = ExtractedEntry{Name: name}
+	}
+	return ResolveEntriesFromDB(entries)
+}
+
+// ResolveEntriesFromDB matches extracted entries against database players.
+//
+// Auto-select happens ONLY on a unique exact match: full name, nickname
+// alias, or phone number (with +972/0 normalization), considering the
+// entry's name, profile name, and phone. Partial/first-name matches never
+// auto-select, and an exact match shared by two players (two Omers with
+// alias "עומר", a guest הדר next to Hadar Hadad's alias הדר) is ambiguous.
+// Everything not auto-selected is returned unresolved with candidates
+// (exact-multiple first, then partial/first-token matches) for a human
+// to pick in the "Who is 'X'?" sheet.
+func ResolveEntriesFromDB(entries []ExtractedEntry) (*ParseResult, error) {
 	allPlayers, err := getAllPlayers()
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch players: %w", err)
 	}
 
 	result := &ParseResult{
-		Players:        make([]database.Player, 0, len(extractedNames)),
-		ExtractedNames: extractedNames,
+		Players:          make([]database.Player, 0, len(entries)),
+		ExtractedNames:   make([]string, 0, len(entries)),
+		ExtractedEntries: make([]ExtractedEntry, 0, len(entries)),
 	}
 
-	for i, name := range extractedNames {
-		player, found := matchPlayer(name, allPlayers)
-		if found {
-			result.Players = append(result.Players, player)
-		} else {
-			result.UnresolvedPlayers = append(result.UnresolvedPlayers, UnresolvedPlayer{
-				ExtractedName: name,
-				Index:         i,
-			})
-			// Add placeholder for unresolved player
-			result.Players = append(result.Players, database.Player{
-				ID:                -1,
-				Name:              name,
-				Phone:             "UNRESOLVED",
-				BaseSkillRating:   5.0,
-				BaseFitnessRating: 3.0, // Default to Average (3)
-			})
+	for i, raw := range entries {
+		entry := normalizeEntry(raw)
+		result.ExtractedEntries = append(result.ExtractedEntries, entry)
+		result.ExtractedNames = append(result.ExtractedNames, entry.displayName())
+
+		exact := exactMatches(entry, allPlayers)
+		if len(exact) == 1 {
+			result.Players = append(result.Players, exact[0])
+			continue
 		}
+
+		candidates := candidatesFor(entry, allPlayers, exact)
+		result.UnresolvedPlayers = append(result.UnresolvedPlayers, UnresolvedPlayer{
+			ExtractedName: entry.displayName(),
+			Index:         i,
+			Phone:         entry.Phone,
+			ProfileName:   entry.ProfileName,
+			Candidates:    candidates,
+		})
+		// Placeholder keeps Players at one entry per extracted entry.
+		result.Players = append(result.Players, database.Player{
+			ID:                -1,
+			Name:              entry.displayName(),
+			Phone:             "UNRESOLVED",
+			BaseSkillRating:   5.0,
+			BaseFitnessRating: 3.0,
+		})
 	}
 
 	if len(result.UnresolvedPlayers) > 0 {
@@ -454,11 +575,16 @@ func ResolvePlayersFromDB(extractedNames []string) (*ParseResult, error) {
 	return result, nil
 }
 
-// getAllPlayers fetches all players from the database.
+// getAllPlayers fetches all active (non-archived) players, guests
+// included, with each player's last played date for candidate display.
 func getAllPlayers() ([]database.Player, error) {
 	rows, err := database.DB.Query(`
-		SELECT id, name, COALESCE(phone, ''), email, nickname_aliases, base_skill_rating, base_fitness_rating
-		FROM players WHERE archived_at IS NULL
+		SELECT p.id, p.name, COALESCE(p.phone, ''), p.email, p.nickname_aliases,
+		       p.base_skill_rating, p.base_fitness_rating, p.is_admin, p.tier, p.is_guest,
+		       COALESCE((SELECT MAX(m.match_date) FROM match_players mp
+		                 JOIN matches m ON m.id = mp.match_id
+		                 WHERE mp.player_id = p.id), '')
+		FROM players p WHERE p.archived_at IS NULL
 	`)
 	if err != nil {
 		return nil, err
@@ -468,8 +594,13 @@ func getAllPlayers() ([]database.Player, error) {
 	var players []database.Player
 	for rows.Next() {
 		var p database.Player
-		if err := rows.Scan(&p.ID, &p.Name, &p.Phone, &p.Email, &p.NicknameAliases, &p.BaseSkillRating, &p.BaseFitnessRating); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Phone, &p.Email, &p.NicknameAliases,
+			&p.BaseSkillRating, &p.BaseFitnessRating, &p.IsAdmin, &p.Tier, &p.IsGuest,
+			&p.LastPlayed); err != nil {
 			return nil, err
+		}
+		if len(p.LastPlayed) > 10 {
+			p.LastPlayed = p.LastPlayed[:10]
 		}
 		players = append(players, p)
 	}
@@ -477,97 +608,189 @@ func getAllPlayers() ([]database.Player, error) {
 	return players, rows.Err()
 }
 
-// matchPlayer attempts to match an extracted name against database players.
-// Supports Hebrew and other Unicode characters. Matching is done by:
-// 1. Exact match on name (case-insensitive)
-// 2. Exact match on phone number
-// 3. Exact match on any nickname alias
-// 4. Partial match - extracted name contains or is contained in player name/alias
-func matchPlayer(extractedName string, players []database.Player) (database.Player, bool) {
-	normalizedName := normalizeString(extractedName)
-	if normalizedName == "" {
-		return database.Player{}, false
-	}
-
-	// First pass: exact matches (highest priority)
-	for _, player := range players {
-		if normalizeString(player.Name) == normalizedName {
-			return player, true
-		}
-		if normalizeString(player.Phone) == normalizedName {
-			return player, true
-		}
-		if matchesAlias(player, normalizedName, true) {
-			return player, true
+// playerLabels returns the player's name plus nickname aliases.
+func playerLabels(player database.Player) []string {
+	labels := []string{player.Name}
+	if player.NicknameAliases.Valid && player.NicknameAliases.String != "" {
+		var aliases []string
+		if err := json.Unmarshal([]byte(player.NicknameAliases.String), &aliases); err == nil {
+			labels = append(labels, aliases...)
 		}
 	}
-
-	// Second pass: partial matches (for cases where contact names differ)
-	// e.g., "דין" should match "Din Y" or "דין יוסף"
-	for _, player := range players {
-		playerName := normalizeString(player.Name)
-		// Check if extracted name contains player name or vice versa
-		if len(normalizedName) >= 2 && len(playerName) >= 2 {
-			if strings.Contains(normalizedName, playerName) || strings.Contains(playerName, normalizedName) {
-				return player, true
-			}
-		}
-		if matchesAlias(player, normalizedName, false) {
-			return player, true
-		}
-	}
-
-	return database.Player{}, false
+	return labels
 }
 
-// matchesAlias checks if the normalized name matches any of the player's aliases.
-// If exactOnly is true, only exact matches are considered.
-// If exactOnly is false, partial matches (contains) are also considered.
-func matchesAlias(player database.Player, normalizedName string, exactOnly bool) bool {
-	if !player.NicknameAliases.Valid {
-		return false
-	}
-
-	var aliases []string
-	if err := json.Unmarshal([]byte(player.NicknameAliases.String), &aliases); err != nil {
-		return false
-	}
-
-	for _, alias := range aliases {
-		normalizedAlias := normalizeString(alias)
-		if normalizedAlias == normalizedName {
-			return true
+// exactMatches returns every player the entry matches exactly: by full
+// name or alias (entry name or profile name), or by phone number (entry
+// phone, or entry name when the name itself is a number).
+func exactMatches(entry ExtractedEntry, players []database.Player) []database.Player {
+	names := map[string]bool{}
+	for _, n := range []string{entry.Name, entry.ProfileName} {
+		if normalized := normalizeString(n); normalized != "" && normalizePhone(n) == "" {
+			names[normalized] = true
 		}
-		if !exactOnly && len(normalizedName) >= 2 && len(normalizedAlias) >= 2 {
-			if strings.Contains(normalizedName, normalizedAlias) || strings.Contains(normalizedAlias, normalizedName) {
-				return true
+	}
+	phones := map[string]bool{}
+	for _, ph := range []string{entry.Phone, entry.Name} {
+		if normalized := normalizePhone(ph); normalized != "" {
+			phones[normalized] = true
+		}
+	}
+
+	var matches []database.Player
+	for _, player := range players {
+		matched := false
+		for _, label := range playerLabels(player) {
+			if names[normalizeString(label)] {
+				matched = true
+				break
+			}
+		}
+		if !matched && player.Phone != "" && phones[normalizePhone(player.Phone)] {
+			matched = true
+		}
+		if matched {
+			matches = append(matches, player)
+		}
+	}
+	return matches
+}
+
+// candidatesFor builds the candidate list for an unresolved entry: the
+// exact-multiple matches first (ambiguity), then partial/first-token
+// matches, each group ordered by name. "חבר עומר" / "Friend Omer" never
+// partial-matches Omer — a friend-of label is its own identity, matched
+// only exactly (e.g. against a guest record with that exact name).
+func candidatesFor(entry ExtractedEntry, players []database.Player, exact []database.Player) []Candidate {
+	seen := make(map[int]bool)
+	var candidates []Candidate
+	add := func(group []database.Player) {
+		sorted := append([]database.Player(nil), group...)
+		sort.Slice(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
+		for _, player := range sorted {
+			if seen[player.ID] {
+				continue
+			}
+			seen[player.ID] = true
+			candidates = append(candidates, Candidate{
+				ID:         player.ID,
+				Name:       player.Name,
+				IsGuest:    player.IsGuest,
+				LastPlayed: player.LastPlayed,
+			})
+		}
+	}
+	add(exact)
+
+	queries := []string{}
+	for _, q := range []string{entry.Name, entry.ProfileName} {
+		if normalized := normalizeString(q); normalized != "" && normalizePhone(q) == "" {
+			queries = append(queries, normalized)
+		}
+	}
+	var partial []database.Player
+	for _, player := range players {
+		if seen[player.ID] {
+			continue
+		}
+		for _, query := range queries {
+			if isPartialMatch(query, player) {
+				partial = append(partial, player)
+				break
 			}
 		}
 	}
+	add(partial)
 
+	if candidates == nil {
+		candidates = []Candidate{}
+	}
+	return candidates
+}
+
+// isPartialMatch reports whether the normalized query plausibly refers to
+// the player without being an exact match: a single-token query equal to
+// any token of the player's name/alias (first name "הדר" for הדר חדד,
+// last name likewise), or one side being a whole-phrase prefix of the
+// other ("דין יוסף הגדול" vs דין יוסף). Friend-of labels never partial-match.
+func isPartialMatch(query string, player database.Player) bool {
+	if isFriendLabel(query) {
+		return false
+	}
+	queryTokens := strings.Fields(query)
+	for _, label := range playerLabels(player) {
+		normalized := normalizeString(label)
+		if normalized == "" || normalized == query {
+			continue
+		}
+		if strings.HasPrefix(normalized, query+" ") || strings.HasPrefix(query, normalized+" ") {
+			return true
+		}
+		if len(queryTokens) == 1 {
+			for _, token := range strings.Fields(normalized) {
+				if token == query {
+					return true
+				}
+			}
+		}
+	}
 	return false
 }
 
-// normalizeString prepares a string for comparison by lowercasing and trimming.
+// isFriendLabel reports whether a normalized label is a "friend of X"
+// guest label ("חבר עומר", "Friend Omer", "חבר של עומר").
+func isFriendLabel(normalized string) bool {
+	fields := strings.Fields(normalized)
+	if len(fields) < 2 {
+		return false
+	}
+	return fields[0] == "חבר" || fields[0] == "friend"
+}
+
+// normalizePhone converts an Israeli number to canonical local form
+// (05XXXXXXXX), accepting +972..., 972..., and 05... with spaces/dashes.
+// Returns "" when the input is not a plausible Israeli phone number.
+func normalizePhone(raw string) string {
+	phone := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "", ".", "").Replace(strings.TrimSpace(raw))
+	switch {
+	case strings.HasPrefix(phone, "+972"):
+		phone = "0" + phone[len("+972"):]
+	case strings.HasPrefix(phone, "972") && len(phone) == 12:
+		phone = "0" + phone[len("972"):]
+	}
+	if len(phone) != 10 || phone[0] != '0' {
+		return ""
+	}
+	for _, c := range phone {
+		if c < '0' || c > '9' {
+			return ""
+		}
+	}
+	return phone
+}
+
+// normalizeString prepares a string for comparison: lowercase, trimmed,
+// internal whitespace collapsed, leading "~" (profile-name marker) removed.
 func normalizeString(s string) string {
-	return strings.ToLower(strings.TrimSpace(s))
+	s = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s), "~"))
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
 }
 
 // ParseAndResolve parses chat content and resolves players in one call.
 func (p *Parser) ParseAndResolve(ctx context.Context, chatContent string) (*ParseResult, error) {
-	names, err := p.ParseChat(ctx, chatContent)
+	entries, err := p.ParseChat(ctx, chatContent)
 	if err != nil {
 		return nil, err
 	}
-	return ResolvePlayersFromDB(names)
+	return ResolveEntriesFromDB(entries)
 }
 
 // ParseScreenshotsAndResolve parses registration screenshots and
 // resolves players in one call (same downstream flow as chat export).
 func (p *Parser) ParseScreenshotsAndResolve(ctx context.Context, shots []Screenshot) (*ParseResult, error) {
-	names, err := p.ParseScreenshots(ctx, shots)
+	entries, err := p.ParseScreenshots(ctx, shots)
 	if err != nil {
 		return nil, err
 	}
-	return ResolvePlayersFromDB(names)
+	return ResolveEntriesFromDB(entries)
 }

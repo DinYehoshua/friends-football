@@ -189,15 +189,6 @@
         }
         /* Smooth transitions */
         .view { transition: opacity 0.2s ease; }
-        /* File drop zone */
-        .drop-zone {
-            border: 2px dashed rgba(255,255,255,0.25);
-            transition: all 0.2s ease;
-        }
-        .drop-zone.active {
-            border-color: #30D158;
-            background: rgba(48, 209, 88, 0.05);
-        }
         /* Roster container - charcoal depth */
         .roster-container {
             background: rgba(4, 30, 19, 0.55);
@@ -389,183 +380,6 @@
             letter-spacing: 1.5px;
             color: #48484A;
         }
-        /* Toggle switch (iOS-style) */
-        .toggle-switch {
-            position: relative;
-            width: 44px;
-            height: 26px;
-            background: #3A3A3C;
-            border-radius: 13px;
-            cursor: pointer;
-            transition: background 0.2s ease;
-        }
-        .toggle-switch.active {
-            background: #30D158;
-        }
-        .toggle-switch .toggle-thumb {
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: 22px;
-            height: 22px;
-            background: #FFFFFF;
-            border-radius: 50%;
-            transition: transform 0.2s ease;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
-        }
-        .toggle-switch.active .toggle-thumb {
-            transform: translateX(18px);
-        }
-        /* Player input styling (Review Players) */
-        .player-input-card {
-            background: rgba(255,255,255,0.06);
-            border-radius: 10px;
-            padding: 10px 12px;
-            border: 1px solid transparent;
-            transition: all 0.15s ease;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            min-height: 56px;
-        }
-        /* Mapping card for Who Are They screen - CSS Grid for alignment */
-        .mapping-card {
-            background: rgba(255,255,255,0.06);
-            border-radius: 10px;
-            padding: 10px 16px;
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
-            align-items: center;
-            gap: 12px;
-        }
-        .mapping-card .unresolved-name {
-            font-weight: 600;
-            font-size: 13px;
-            color: #FFCC00;
-            text-align: left;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-        .mapping-card .mapping-arrow {
-            color: #48484A;
-            font-size: 12px;
-            flex-shrink: 0;
-        }
-        .mapping-select {
-            width: 100%;
-            max-width: 180px;
-            justify-self: end;
-            background: rgba(255,255,255,0.10);
-            border: 1px solid #3A3A3C;
-            border-radius: 8px;
-            padding: 8px 12px;
-            color: #FFFFFF;
-            font-size: 13px;
-            cursor: pointer;
-            appearance: none;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238E8E93' d='M6 8L2 4h8z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 10px center;
-            padding-right: 28px;
-        }
-        .mapping-select:focus {
-            outline: none;
-            border-color: #30D158;
-        }
-        .mapping-select option {
-            background: rgba(4,30,19,0.92);
-            color: #FFFFFF;
-        }
-        /* Autocomplete dropdown for Who's Playing */
-        .autocomplete-wrapper {
-            position: relative;
-            width: 100%;
-        }
-        .autocomplete-input {
-            width: 100%;
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255,255,255,0.12);
-            border-radius: 8px;
-            padding: 10px 12px;
-            color: #FFFFFF;
-            font-size: 16px;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-        .autocomplete-input:focus {
-            border-color: #30D158;
-        }
-        .autocomplete-input::placeholder {
-            color: #48484A;
-        }
-        .autocomplete-input.has-selection {
-            border-color: #30D158;
-            background: rgba(48, 209, 88, 0.08);
-        }
-        .autocomplete-input:focus.has-selection {
-            border-color: #30D158;
-            background: rgba(48, 209, 88, 0.08);
-        }
-        .autocomplete-input:not(:focus).has-selection {
-            border-color: #2C2C2E;
-            background: rgba(255,255,255,0.06);
-        }
-        .autocomplete-dropdown {
-            position: absolute;
-            top: 100%;
-            left: 0;
-            right: 0;
-            background: rgba(4,30,19,0.92);
-            border: 1px solid rgba(255,255,255,0.12);
-            border-radius: 8px;
-            margin-top: 4px;
-            max-height: 280px;
-            overflow-y: auto;
-            z-index: 100;
-            display: none;
-        }
-        .autocomplete-dropdown.show {
-            display: block;
-        }
-        .autocomplete-dropdown.drop-up {
-            top: auto;
-            bottom: 100%;
-            margin-top: 0;
-            margin-bottom: 4px;
-        }
-        .autocomplete-option {
-            padding: 6px 10px;
-            cursor: pointer;
-            font-size: 12px;
-            color: #FFFFFF;
-            transition: background 0.15s;
-        }
-        .autocomplete-option:hover,
-        .autocomplete-option.highlighted {
-            background: rgba(48, 209, 88, 0.15);
-        }
-        .autocomplete-option.disabled {
-            color: #48484A;
-            cursor: not-allowed;
-            background: transparent;
-        }
-        .autocomplete-option.guest-option {
-            color: #30D158;
-            font-style: italic;
-        }
-        .autocomplete-option.guest-option:hover {
-            background: rgba(48, 209, 88, 0.15);
-        }
-        .selection-slot {
-            margin-bottom: 0;
-        }
-        .selection-slot-number {
-            color: #48484A;
-            font-size: 11px;
-            margin-bottom: 2px;
-        }
         /* Player selection cards for Who's Playing */
         .player-select-card {
             display: flex;
@@ -625,26 +439,6 @@
         .player-select-card.selected .check-indicator::after {
             opacity: 1;
         }
-        /* Guest counter widget for Who's Playing */
-        .guest-counter-widget {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            background: rgba(255,255,255,0.06);
-            border-radius: 10px;
-            padding: 4px 6px;
-        }
-        .guest-counter-widget .counter-btn {
-            width: 36px;
-            height: 36px;
-        }
-        .guest-counter-widget .guest-count {
-            width: 28px;
-            text-align: center;
-            font-size: 16px;
-            font-weight: 700;
-            color: #FFFFFF;
-        }
         /* Selection counter badge */
         .selection-counter {
             display: inline-flex;
@@ -664,82 +458,6 @@
         }
         .selection-counter.over .count {
             color: #FF453A;
-        }
-        .player-input-card:focus-within {
-            border-color: #30D158;
-            background: #1F1F1F;
-        }
-        .player-name-container {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            flex: 1;
-            min-width: 0;
-        }
-        .player-input-field {
-            flex: 1;
-            min-width: 0;
-            background: transparent;
-            border: none;
-            outline: none;
-            color: #FFFFFF;
-            font-size: 14px;
-            font-weight: 500;
-        }
-        .player-input-field::placeholder {
-            color: #48484A;
-        }
-        /* Inline rating controls */
-        .inline-controls {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-shrink: 0;
-        }
-        /* Smaller buttons for inline controls (Review Players page) */
-        .inline-controls .counter-btn {
-            width: 32px;
-            height: 32px;
-            font-size: 14px;
-            border-radius: 6px;
-        }
-        .inline-controls .counter-widget {
-            padding: 4px 6px;
-            gap: 4px;
-        }
-        .inline-controls .skill-display {
-            width: 24px;
-            font-size: 14px;
-        }
-        /* Compact fitness select for review cards (inline-controls) */
-        .fitness-select-compact {
-            appearance: none;
-            -webkit-appearance: none;
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255,255,255,0.12);
-            border-radius: 6px;
-            padding: 6px 24px 6px 8px;
-            font-size: 11px;
-            font-weight: 500;
-            color: #FFFFFF;
-            cursor: pointer;
-            transition: all 0.15s ease;
-            min-height: 32px;
-            max-width: 100px;
-            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath fill='%238E8E93' d='M6 8L2 4h8z'/%3E%3C/svg%3E");
-            background-repeat: no-repeat;
-            background-position: right 6px center;
-        }
-        .fitness-select-compact:hover {
-            border-color: #3A3A3C;
-        }
-        .fitness-select-compact:focus {
-            outline: none;
-            border-color: #30D158;
-        }
-        .fitness-select-compact option {
-            background: rgba(4,30,19,0.92);
-            color: #FFFFFF;
         }
         /* Secondary button style */
         .btn-secondary {
@@ -808,90 +526,7 @@
                 padding-top: 100px !important;
             }
 
-            /* ===== GENERATE KOHOT - UPLOAD STEP ===== */
-            /* Smaller drop zone padding */
-            .drop-zone {
-                padding: 2rem 1rem;
-            }
-            .drop-zone .text-4xl {
-                font-size: 2rem;
-                margin-bottom: 0.75rem;
-            }
-
-            /* ===== GENERATE KOHOT - REVIEW PLAYERS STEP ===== */
-            /* Remove outer container styling on mobile for max horizontal space */
-            #admin-step-edit .roster-container,
-            #admin-step-manual .roster-container {
-                background: transparent;
-                padding-left: 0;
-                padding-right: 0;
-            }
-            /* Player inputs: 1 column on mobile with tighter gap */
-            #player-inputs,
-            #manual-selection-slots {
-                grid-template-columns: 1fr !important;
-                gap: 8px !important;
-            }
-            /* Smaller autocomplete input on mobile */
-            .autocomplete-input {
-                padding: 8px 10px;
-                font-size: 16px;
-            }
-            .selection-slot-number {
-                font-size: 10px;
-                margin-bottom: 1px;
-            }
-            /* Prevent player card overflow when fitness controls are visible */
-            .player-input-card {
-                max-width: 100%;
-                box-sizing: border-box;
-                overflow: hidden;
-                min-height: 48px;
-                padding: 8px 10px;
-            }
-            .inline-controls {
-                flex-shrink: 0;
-            }
-            /* Compact fitness select for Review Players on mobile */
-            .fitness-select-compact {
-                padding: 4px 20px 4px 6px;
-                font-size: 10px;
-                min-height: 28px;
-                max-width: 85px;
-                background-position: right 4px center;
-            }
-            /* Skill counter in inline-controls needs matching wrapper */
-            .inline-controls .counter-widget {
-                background: #252525;
-                padding: 3px;
-                border-radius: 5px;
-            }
-            .inline-controls .counter-btn {
-                background: rgba(255,255,255,0.06);
-                width: 28px;
-                height: 28px;
-                font-size: 12px;
-            }
-            .inline-controls .counter-btn:hover {
-                background: rgba(255,255,255,0.10);
-            }
-            .inline-controls .skill-display {
-                width: 20px;
-                font-size: 12px;
-            }
-            /* Footer controls - stack vertically */
-            #admin-step-edit .roster-container > .mt-6 {
-                flex-direction: column;
-                gap: 1rem;
-            }
-            #admin-step-edit .roster-container > .mt-6 > .flex:last-child {
-                width: 100%;
-            }
-            #admin-step-edit .roster-container > .mt-6 > .flex:last-child button {
-                flex: 1;
-            }
-
-            /* ===== GENERATE KOHOT - TEAMS STEP ===== */
+            /* ===== GENERATE - TEAMS STEP ===== */
             /* Header: stack title and actions */
             #admin-step-teams > .flex.items-center.justify-between {
                 flex-direction: column;
@@ -1024,7 +659,6 @@
         button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible {
             outline: 2px solid #fff; outline-offset: 2px;
         }
-        .drop-zone:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
         .bottom-nav {
             position: fixed;
@@ -1460,26 +1094,26 @@
             box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
         }
         /* Pill controls: fitness dropdown + skill stepper, no gray boxes */
-        .fitness-select, .fitness-select-compact {
+        .fitness-select {
             background-color: var(--glass-bg);
             border: var(--glass-border);
             border-radius: 999px;
             color: var(--ink);
             font-weight: 600;
         }
-        .fitness-select:hover, .fitness-select-compact:hover {
+        .fitness-select:hover {
             background-color: var(--glass-bg-hover);
             border-color: var(--glass-border-hover);
         }
-        .fitness-select:focus, .fitness-select-compact:focus {
+        .fitness-select:focus {
             border-color: rgba(255,255,255,0.55);
         }
-        .fitness-select.dormant, .fitness-select-compact.dormant {
+        .fitness-select.dormant {
             color: var(--ink-faint);
             border-color: rgba(255,255,255,0.12);
             background-color: rgba(255,255,255,0.03);
         }
-        .counter-widget, .guest-counter-widget {
+        .counter-widget {
             background: transparent;
             border: none;
             padding: 0;
@@ -1505,14 +1139,10 @@
         }
         .skill-dormant { color: var(--ink-faint); }
         /* Generate surface cards/controls on the same tokens */
-        .player-input-card, .player-select-card {
+        .player-select-card {
             background: var(--glass-bg);
             border: var(--glass-border);
             border-radius: 16px;
-        }
-        .player-input-card:focus-within {
-            border-color: rgba(255,255,255,0.55);
-            background: var(--glass-bg-hover);
         }
         .btn-secondary {
             background: var(--glass-bg);
@@ -1528,6 +1158,68 @@
             background: var(--glass-bg-hover);
             border-color: var(--glass-border-hover);
         }
+
+        /* ===== Generate (Who's playing) + bottom sheets =====
+           Same glass/pitch tokens as Ratings and History. */
+        .selection-counter .count, .selection-counter.complete .count { color: var(--ink); }
+        .selection-counter .max { color: var(--ink-faint); }
+        .player-select-card.disabled { opacity: 1; pointer-events: auto; }
+        .player-select-card.disabled .player-name,
+        .player-select-card.disabled .check-indicator { opacity: 0.4; }
+        .player-select-card .player-name {
+            display: flex; align-items: center; gap: 6px; min-width: 0;
+        }
+        .player-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .guest-tag {
+            flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--ink-soft);
+            border: var(--glass-border); background: var(--glass-bg);
+            border-radius: 999px; padding: 1px 8px;
+        }
+        .guest-edit-btn {
+            flex-shrink: 0; width: 32px; height: 32px; margin-left: 8px;
+            display: inline-flex; align-items: center; justify-content: center;
+            background: var(--glass-bg); border: var(--glass-border);
+            border-radius: 50%; color: var(--ink-soft); font-size: 14px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .guest-edit-btn:hover { background: var(--glass-bg-hover); border-color: var(--glass-border-hover); }
+        .make-regular-btn {
+            font-size: 11px; font-weight: 600; color: var(--ink);
+            background: var(--glass-bg); border: var(--glass-border);
+            border-radius: 999px; padding: 2px 10px; margin-top: 4px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .make-regular-btn:hover { background: var(--glass-bg-hover); border-color: var(--glass-border-hover); }
+        .generate-pill:disabled { opacity: 0.5; cursor: not-allowed; }
+        .bottom-sheet {
+            background: var(--card-bg);
+            border: var(--card-border); border-bottom: none;
+            border-radius: 24px 24px 0 0;
+            box-shadow: var(--card-shadow);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            animation: sheet-up 0.25s ease;
+        }
+        @keyframes sheet-up {
+            from { transform: translateY(24px); opacity: 0.6; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .sheet-input {
+            width: 100%; background: var(--glass-bg); border: var(--glass-border);
+            border-radius: 12px; padding: 10px 12px; font-size: 16px; color: var(--ink);
+        }
+        .sheet-input:focus { outline: none; border-color: rgba(255,255,255,0.55); }
+        .sheet-input::placeholder { color: var(--ink-faint); }
+        .candidate-btn, .who-player-btn {
+            display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
+            background: var(--glass-bg); border: var(--glass-border);
+            border-radius: 14px; padding: 10px 14px; font-size: 15px; color: var(--ink);
+            -webkit-tap-highlight-color: transparent;
+        }
+        .candidate-btn:hover, .who-player-btn:hover {
+            background: var(--glass-bg-hover); border-color: var(--glass-border-hover);
+        }
+        .who-list { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+        .last-played { margin-left: auto; flex-shrink: 0; font-size: 12px; color: var(--ink-soft); }
     </style>
 </head>
 <body class="bg-pitch text-text-primary">
@@ -1677,201 +1369,13 @@
             <div id="history-sentinel" class="h-2"></div>
         </div>
 
-        <!-- View C: Generate Kohot (Admin) -->
+        <!-- View C: Generate teams step (reached from Who's playing) -->
         <div id="view-admin" class="view hidden p-4 max-w-4xl mx-auto safe-bottom">
-            <!-- Step 1: Upload -->
-            <div id="admin-step-upload">
-                <div class="mb-6">
-                    <div class="flex items-center gap-3 mb-3">
-                        <button
-                            onclick="goBackToManualSelection()"
-                            class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-text-secondary hover:text-text-primary"
-                            aria-label="Go back"
-                        >
-                            ←
-                        </button>
-                        <h2 class="text-xl font-semibold">Upload Registration</h2>
-                    </div>
-                    <div class="text-text-secondary text-sm">
-                        <p class="mb-2">Screenshot the registration in the WhatsApp group and upload it — or upload the exported chat (.zip):</p>
-                        <div class="bg-surface/50 rounded-lg p-3 space-y-2">
-                            <div class="flex items-start gap-2">
-                                <span class="text-accent font-medium">1.</span>
-                                <span>Open <strong class="text-text-primary">כדורגל חברים</strong> group in WhatsApp</span>
-                            </div>
-                            <div class="flex items-start gap-2">
-                                <span class="text-accent font-medium">2.</span>
-                                <span>Screenshot the messages where players registered (a few screenshots are fine)</span>
-                            </div>
-                            <div class="flex items-start gap-2">
-                                <span class="text-accent font-medium">3.</span>
-                                <span>Upload them below — or export the chat (.zip, Without Media) and upload that instead</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <p class="privacy-note mb-3">Privacy: screenshots or the chat export are sent to Gemini only to identify who registered for Saturday. The app does not store them.</p>
-                <div
-                    id="drop-zone"
-                    class="drop-zone rounded-xl p-12 text-center cursor-pointer"
-                    role="button"
-                    tabindex="0"
-                    aria-label="Upload registration screenshots or WhatsApp chat export (.zip)"
-                    onclick="document.getElementById('file-input').click()"
-                    onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); document.getElementById('file-input').click(); }"
-                    ondragover="handleDragOver(event)"
-                    ondragleave="handleDragLeave(event)"
-                    ondrop="handleFileDrop(event)"
-                >
-                    <input type="file" id="file-input" accept=".zip,image/png,image/jpeg,image/webp" multiple class="hidden" onchange="handleFileSelect(event)">
-                    <!-- Icon area -->
-                    <div class="text-4xl mb-4">
-                        <span id="drop-zone-icon">📁</span>
-                        <span id="drop-zone-spinner" class="hidden inline-block w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin"></span>
-                    </div>
-                    <!-- Main text -->
-                    <p id="drop-zone-title" class="text-text-primary font-medium">Tap to upload screenshots</p>
-                    <!-- Secondary text -->
-                    <p id="drop-zone-subtitle" class="text-text-disabled text-sm mt-2">Registration screenshots, or WhatsApp exported .zip</p>
-                </div>
-
-                <p id="upload-error" class="text-red-500 text-sm text-center mt-4 hidden whitespace-pre-line"></p>
-            </div>
-
-            <!-- Step 1b: Who's Playing? (Player Selection) - Separate view-like structure -->
-            <div id="admin-step-manual" class="hidden">
-                <!-- This will be shown as a full-height flex container -->
-            </div>
-
-            <!-- Step 2: Who Are They? (Resolve Unrecognized Players) -->
-            <div id="admin-step-resolve" class="hidden">
-                <div class="flex items-center gap-3 mb-4">
-                    <button
-                        onclick="goBackToUploadFromResolve()"
-                        class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-text-secondary hover:text-text-primary"
-                        aria-label="Go back"
-                    >
-                        ←
-                    </button>
-                    <div>
-                        <h2 class="text-xl font-semibold mb-1">Who Are They?</h2>
-                            <p class="text-text-secondary text-sm">Match each name to a player or add as guest.</p>
-                    </div>
-                </div>
-
-                <!-- One-time note -->
-                <div class="bg-accent/10 border border-accent/30 rounded-lg px-4 py-3 mb-5">
-                    <p class="text-accent text-sm">One-time setup: names will be recognized automatically next time.</p>
-                </div>
-
-                <div class="roster-container p-5">
-                    <div id="unresolved-mappings" class="space-y-3">
-                        <!-- Unresolved player mappings rendered here -->
-                    </div>
-                </div>
-
-                <!-- Save and Continue button - centered like Start Manually -->
-                <button
-                    id="resolve-continue-btn"
-                    onclick="saveAndContinueResolve()"
-                    class="w-full btn-primary py-3 mt-5 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    Continue
-                </button>
-
-                <div id="resolve-loader" class="hidden mt-8 text-center">
-                    <div class="inline-block w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin"></div>
-                    <p class="text-text-secondary text-sm">Saving mappings...</p>
-                </div>
-
-                <p id="resolve-error" class="text-red-500 text-sm text-center mt-4 hidden"></p>
-            </div>
-
-            <!-- Step 3: Review & Edit Players -->
-            <div id="admin-step-edit" class="hidden">
-                <!-- Header with back button (matches Your Kohot) -->
-                <div class="flex items-center gap-3 mb-6">
-                    <button
-                        onclick="goBackToUpload()"
-                        class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-text-secondary hover:text-text-primary"
-                        aria-label="Go back"
-                        tabindex="-1"
-                    >
-                        ←
-                    </button>
-                    <div>
-                        <h2 class="text-xl font-semibold mb-1">Review Players</h2>
-                        <p class="text-text-secondary text-sm">Confirm the 12 players for this match.</p>
-                    </div>
-                </div>
-
-                <!-- Charcoal container matching Rate Friends -->
-                <div class="roster-container p-5">
-                    <!-- 2-column grid (6 rows) -->
-                    <div id="player-inputs" class="grid grid-cols-2 gap-3">
-                        <!-- 12 input fields rendered here -->
-                    </div>
-
-                    <!-- Note about unrecognized players -->
-                    <p class="text-text-secondary text-xs mt-4 mb-2">Adjust guests skill and fitness.</p>
-
-                    <!-- Footer controls -->
-                    <div class="mt-6 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                        <!-- Toggle switch for Consider Fitness -->
-                        <div class="flex items-center gap-3 flex-1">
-                            <div
-                                id="fitness-toggle"
-                                class="toggle-switch"
-                                onclick="toggleFitness()"
-                                role="switch"
-                                aria-checked="false"
-                                tabindex="-1"
-                            >
-                                <div class="toggle-thumb"></div>
-                            </div>
-                            <span class="text-sm text-text-secondary">Consider Fitness</span>
-                            <input type="checkbox" id="consider-fitness" class="hidden">
-                        </div>
-
-                        <!-- Action buttons -->
-                        <div class="flex gap-3 pb-4 safe-bottom">
-                            <button
-                                id="reset-changes-btn"
-                                onclick="resetPlayerChanges()"
-                                class="btn-secondary disabled:opacity-50 disabled:cursor-not-allowed"
-                                tabindex="-1"
-                            >
-                                Undo Changes
-                            </button>
-                            <button
-                                id="generate-btn"
-                                onclick="generateTeams()"
-                                class="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                                disabled
-                                tabindex="-1"
-                            >
-                                Generate Teams
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="generate-loader" class="hidden mt-8 text-center">
-                    <div class="inline-block w-6 h-6 border-2 border-accent border-t-transparent rounded-full animate-spin"></div>
-                    <p class="text-text-secondary text-sm">Creating balanced teams...</p>
-                </div>
-
-                <p id="generate-error" class="text-red-500 text-sm text-center mt-4 hidden"></p>
-            </div>
-
-            <!-- Step 3: Match Sheet -->
             <div id="admin-step-teams" class="hidden">
                 <div class="flex items-center justify-between mb-6">
-                    <!-- Back arrow + Title -->
                     <div class="flex items-center gap-3">
                         <button
-                            onclick="goBackToReview()"
+                            onclick="goBackToSelection()"
                             class="w-9 h-9 flex items-center justify-center rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-text-secondary hover:text-text-primary"
                             aria-label="Go back"
                         >
@@ -1886,35 +1390,18 @@
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
-                    <!-- White Team -->
                     <div class="border border-white/30 rounded-xl overflow-hidden">
                         <div class="bg-white/10 h-2"></div>
-                        <div
-                            id="white-team"
-                            class="p-1.5"
-                        >
-                            <!-- Players rendered here -->
-                        </div>
+                        <div id="white-team" class="p-1.5"></div>
                     </div>
-
-                    <!-- Blue Team -->
                     <div class="border border-accent-blue/50 rounded-xl overflow-hidden">
                         <div class="bg-accent-blue/20 h-2"></div>
-                        <div
-                            id="blue-team"
-                            class="p-1.5"
-                        >
-                            <!-- Players rendered here -->
-                        </div>
+                        <div id="blue-team" class="p-1.5"></div>
                     </div>
                 </div>
 
-                <!-- Stats hidden but calculation preserved -->
-                <div id="team-stats" class="hidden">
-                    <!-- Stats calculated here for future use -->
-                </div>
+                <div id="team-stats" class="hidden"></div>
 
-                <!-- Action buttons at bottom -->
                 <div class="flex gap-3 mt-6 pb-8 safe-bottom">
                     <button
                         onclick="copyToClipboard()"
@@ -1924,114 +1411,71 @@
                     >
                         📋
                     </button>
-                    <button
-                        id="regenerate-btn"
-                        onclick="regenerateTeams()"
-                        class="flex-1 btn-secondary py-3 min-h-[48px]"
-                    >
+                    <button id="regenerate-btn" onclick="regenerateTeams()" class="flex-1 btn-secondary py-3 min-h-[48px]">
                         Regenerate
                     </button>
-                    <button
-                        id="save-teams-btn"
-                        onclick="saveTeamsToServer()"
-                        class="flex-1 btn-secondary py-3 min-h-[48px] hidden"
-                    >
+                    <button id="save-teams-btn" onclick="saveTeamsToServer()" class="flex-1 btn-secondary py-3 min-h-[48px] hidden">
                         Save
                     </button>
-                    <button
-                        onclick="shareMatchImage()"
-                        class="flex-1 btn-primary py-3 min-h-[48px]"
-                    >
+                    <button onclick="shareMatchImage()" class="flex-1 btn-primary py-3 min-h-[48px]">
                         Share
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- View D: Who's Playing? (Player Selection) - Flexbox layout -->
+        <!-- View D: Generate — Who's playing (one shared screen) -->
         <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 58px - env(safe-area-inset-bottom));">
-            <!-- Header (flex-shrink-0) -->
             <div id="manual-selection-header" class="flex-shrink-0">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-3">
-                    <div class="flex items-center gap-3 mb-2">
-                        <div class="flex-1">
-                            <div class="flex items-center justify-between">
-                                <h2 class="screen-title">Generate</h2>
-                                <div class="selection-counter" id="selection-counter">
-                                    <span class="count" id="selection-count">0</span>
-                                    <span class="max">/ 12</span>
-                                </div>
-                            </div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="screen-title">Generate</h2>
+                        <div class="selection-counter" id="selection-counter">
+                            <span class="count" id="selection-count">0</span>
+                            <span class="max">/ 12</span>
                         </div>
                     </div>
+                    <!-- Actions: two pills, replaced entirely by Generate
+                         Teams at exactly 12 (Din, 2026-12-24) -->
+                    <div id="generate-actions" class="flex gap-2 mb-2">
+                        <div id="generate-pills" class="flex gap-2 flex-1">
+                            <button id="upload-screenshots-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="document.getElementById('file-input').click()">Upload screenshots</button>
+                            <button id="add-guest-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="openAddGuest()">+ Add guest</button>
+                        </div>
+                        <button id="generate-teams-btn" class="btn-primary flex-1 py-2.5 hidden disabled:opacity-50" onclick="generateTeams()">Generate Teams</button>
+                        <input type="file" id="file-input" accept=".zip,image/png,image/jpeg,image/webp" multiple class="hidden" onchange="handleFileSelect(event)">
+                    </div>
+                    <p class="privacy-note mb-2">Privacy: screenshots are sent to Gemini only to identify who registered. The app does not store them.</p>
+                    <p id="generate-error" class="text-red-500 text-sm mb-2 hidden whitespace-pre-line"></p>
                     <div class="flex gap-2">
-                    <!-- Search input with clear button -->
-                    <div class="relative flex-1">
-                        <input
-                            type="text"
-                            id="player-search-input"
-                            placeholder="Search players..."
-                            class="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 pr-8 text-sm focus:border-accent focus:outline-none transition-colors"
-                            oninput="onSearchInput()"
-                        >
-                        <button
-                            id="search-clear-btn"
-                            onclick="clearSearch()"
-                            class="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors hidden"
-                            aria-label="Clear search"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                    <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
+                        <div class="relative flex-1">
+                            <input
+                                type="text"
+                                id="player-search-input"
+                                placeholder="Search players..."
+                                class="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 pr-8 text-sm focus:border-accent focus:outline-none transition-colors"
+                                oninput="onSearchInput()"
+                            >
+                            <button
+                                id="search-clear-btn"
+                                onclick="clearSearch()"
+                                class="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors hidden"
+                                aria-label="Clear search"
+                            >
+                                ✕
+                            </button>
+                        </div>
+                        <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
                     </div>
                 </div>
             </div>
 
-            <!-- Scrollable player list (flex: 1, overflow-y: auto, min-height: 0 for flexbox fix) -->
             <div id="manual-selection-content" class="flex-1 overflow-y-auto min-h-0">
-                <div class="max-w-2xl mx-auto px-4 pt-3 pb-2 content-with-sticky-footer">
-                    <div id="player-selection-list" class="space-y-1.5">
-                        <!-- Player cards rendered here -->
-                    </div>
+                <div class="max-w-2xl mx-auto px-4 pt-3 pb-6">
+                    <div id="player-selection-list" class="space-y-1.5"></div>
                 </div>
             </div>
-
-            <!-- Footer (fixed on mobile, normal on desktop) -->
-            <div id="manual-selection-footer" class="flex-shrink-0 mobile-sticky-footer">
-                <div class="max-w-2xl mx-auto px-4 py-3">
-                    <!-- Guest counter row -->
-                    <div class="flex items-center justify-between mb-3">
-                        <div>
-                            <div class="text-sm font-medium text-text-primary">Guests</div>
-                            <div class="text-xs text-text-secondary">Players not in the system</div>
-                        </div>
-                        <div class="guest-counter-widget">
-                            <button class="counter-btn minus" onclick="adjustGuestCount(-1)" aria-label="Remove a guest">−</button>
-                            <span class="guest-count" id="guest-count">0</span>
-                            <button class="counter-btn plus" onclick="adjustGuestCount(1)" aria-label="Add a guest">+</button>
-                        </div>
-                    </div>
-                    <!-- Buttons row -->
-                    <div class="flex gap-3">
-                        <button
-                            onclick="showUploadFromWhatsApp()"
-                            class="flex-1 py-3 rounded-lg bg-white/5 hover:bg-white/10 text-text-secondary text-xs font-medium transition-colors whitespace-nowrap"
-                        >
-                            Upload from WhatsApp
-                        </button>
-                        <button
-                            id="manual-continue-btn"
-                            onclick="continueFromManualSelection()"
-                            class="flex-1 btn-primary py-3 disabled:opacity-50 disabled:cursor-not-allowed"
-                            disabled
-                        >
-                            Continue
-                        </button>
-                    </div>
-                    <p id="manual-error" class="text-red-500 text-sm text-center mt-2 hidden"></p>
-                </div>
-            </div>
+            <div id="draft-autosave-status" class="autosave-toast" style="z-index: 90;" role="status" aria-live="polite"></div>
         </div>
     </main>
 
@@ -2085,6 +1529,94 @@
         </div>
     </div>
 
+    <!-- Guest sheet: add/edit a guest (any user). Confirm saves the
+         guest record immediately; Cancel saves nothing. -->
+    <div id="guest-sheet" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-end justify-center" style="z-index: 80;" onclick="if (event.target === this) cancelGuestSheet()">
+        <div class="bottom-sheet w-full max-w-2xl max-h-[88dvh] overflow-y-auto p-5" style="padding-bottom: calc(20px + env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="guest-sheet-title">
+            <h3 id="guest-sheet-title" class="text-lg font-semibold mb-4">Add guest</h3>
+            <div class="space-y-4">
+                <div>
+                    <label for="guest-name" class="block text-sm text-text-secondary mb-1">Name</label>
+                    <input type="text" id="guest-name" maxlength="50" placeholder="Guest name" class="sheet-input">
+                </div>
+                <div id="guest-phone-row" class="hidden">
+                    <label for="guest-phone" class="block text-sm text-text-secondary mb-1">Phone (from screenshot)</label>
+                    <input type="tel" id="guest-phone" dir="ltr" class="sheet-input">
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="text-sm text-text-secondary">Skill</span>
+                    <div class="counter-widget">
+                        <button type="button" class="counter-btn minus" onclick="adjustGuestSkill(-1)" aria-label="Decrease guest skill">−</button>
+                        <span id="guest-skill-value" class="skill-display skill-rated">5</span>
+                        <button type="button" class="counter-btn plus" onclick="adjustGuestSkill(1)" aria-label="Increase guest skill">+</button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <label for="guest-fitness" class="text-sm text-text-secondary">Fitness</label>
+                    <select id="guest-fitness" class="fitness-select"></select>
+                </div>
+                <div id="guest-duplicates" class="hidden space-y-2"></div>
+                <p id="guest-error" class="text-red-500 text-sm hidden"></p>
+                <div class="flex gap-3 pt-1">
+                    <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors" onclick="cancelGuestSheet()">Cancel</button>
+                    <button id="guest-confirm-btn" class="flex-1 btn-primary py-2.5 text-sm disabled:opacity-50" onclick="submitGuest(false)">Add guest</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Who is 'X'? sheet: one unresolved screenshot name at a time -->
+    <div id="who-sheet" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-end justify-center" style="z-index: 80;">
+        <div class="bottom-sheet w-full max-w-2xl max-h-[88dvh] overflow-y-auto p-5" style="padding-bottom: calc(20px + env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="who-sheet-title">
+            <div class="flex items-start justify-between gap-3">
+                <h3 id="who-sheet-title" class="text-lg font-semibold">Who is this?</h3>
+                <span id="who-queue-indicator" class="history-status hidden"></span>
+            </div>
+            <p id="who-sheet-meta" class="text-sm text-text-secondary mt-1 hidden"></p>
+            <div id="who-candidates" class="space-y-2 mt-4"></div>
+            <div class="relative mt-4">
+                <input type="text" id="who-search-input" placeholder="Search players..." class="sheet-input" oninput="renderWhoList()">
+            </div>
+            <div id="who-list" class="who-list space-y-1.5 mt-2"></div>
+            <p id="who-error" class="text-red-500 text-sm mt-3 hidden"></p>
+            <div class="flex gap-3 pt-4">
+                <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors" onclick="skipWho()">Skip</button>
+                <button class="flex-1 btn-primary py-2.5 text-sm" onclick="addWhoAsGuest()">Add as guest</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Make regular sheet (admin): convert a guest, same record -->
+    <div id="make-regular-sheet" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-end justify-center" style="z-index: 80;" onclick="if (event.target === this) closeMakeRegular()">
+        <div class="bottom-sheet w-full max-w-2xl max-h-[88dvh] overflow-y-auto p-5" style="padding-bottom: calc(20px + env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="make-regular-title">
+            <h3 id="make-regular-title" class="text-lg font-semibold mb-4">Make regular</h3>
+            <div class="space-y-3">
+                <div>
+                    <label for="make-regular-name" class="block text-sm text-text-secondary mb-1">Official name</label>
+                    <input type="text" id="make-regular-name" maxlength="50" class="sheet-input">
+                </div>
+                <div>
+                    <label for="make-regular-phone" class="block text-sm text-text-secondary mb-1">Phone (for first sign-in)</label>
+                    <input type="tel" id="make-regular-phone" placeholder="0501234567" dir="ltr" class="sheet-input">
+                </div>
+                <div>
+                    <label for="make-regular-tier" class="block text-sm text-text-secondary mb-1">Tier</label>
+                    <select id="make-regular-tier" class="sheet-input">
+                        <option value="1">1 — Core</option>
+                        <option value="2">2 — Regular</option>
+                        <option value="3" selected>3 — Occasional</option>
+                        <option value="4">4 — Rare</option>
+                    </select>
+                </div>
+                <p id="make-regular-error" class="text-red-500 text-sm hidden"></p>
+                <div class="flex gap-3 pt-1">
+                    <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors" onclick="closeMakeRegular()">Cancel</button>
+                    <button id="make-regular-submit" class="flex-1 btn-primary py-2.5 text-sm disabled:opacity-50" onclick="submitMakeRegular()">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="fixed left-1/2 -translate-x-1/2 bg-border px-4 py-2 rounded-lg text-sm opacity-0 transition-opacity pointer-events-none" style="bottom: calc(5.5rem + env(safe-area-inset-bottom)); z-index: 70;">
         Copied to clipboard
@@ -2119,16 +1651,22 @@
         let blueTeam = [];
         let teamSkills = { white: 0, blue: 0 };
 
-        // Resolve step state
-        let unresolvedPlayers = [];     // Array of {name, index}
-        let registeredPlayers = [];     // Array of {id, name} from upload response
-        let parsedPlayers = [];         // Full players array from upload (for passing to edit step)
-        let cameFromResolveStep = false; // Track navigation path for back button
-        let cameFromManualStep = false;  // Track if we came from manual selection step
-        let selectedPlayers = new Set(); // Set of selected player IDs for manual flow
-        let guestCount = 0;              // Number of guests to add
-        let guestNames = [];             // Guest names from draft
-        let draftLoaded = false;         // Track if draft was already loaded
+        // Generate (Who's playing) state. Guests are real player records
+        // (is_guest) in allPlayers; the shared draft is player IDs only.
+        let selectedPlayers = new Set(); // Selected player IDs (max 12)
+        let draftDirty = false;          // Selection changes not yet confirmed saved
+        let draftSaveTimer = null;
+        let draftSaveInFlight = false;
+        let draftSavePromise = null;
+        let isUploadInProgress = false;
+        let uploadCounterTimer = null;
+        let uploadDisplayCount = null;   // Playful rising counter while parsing
+        let isGeneratingTeams = false;
+        let unresolvedQueue = [];        // Screenshot names awaiting "Who is 'X'?"
+        let registeredPlayers = [];      // From upload response, for the who-sheet list
+        let whoSheetBusy = false;
+        let guestSheetState = null;      // {mode, id, skill, phone, alias, fromWho}
+        let makeRegularPlayerId = null;
 
         // Fitness options (value = API integer, label = display text, description = full description)
         const FITNESS_OPTIONS = [
@@ -2163,6 +1701,7 @@
                 view = 'login';
             }
             if (currentView === 'rate' && view !== 'rate') flushAutosave();
+            if (currentView === 'admin' && view !== 'admin') flushDraftAutosave();
             currentView = view;
             const lockScroll = view === 'rate' || view === 'admin';
             document.body.classList.toggle('no-page-scroll', lockScroll);
@@ -2981,14 +2520,14 @@
 
         async function renderRemovePlayers() {
             const list = document.getElementById('remove-players-list');
+            // Guests included: a one-off guest is archived the same way.
             list.innerHTML = allPlayers
-                .filter(p => !p.is_guest && p.id !== myPlayerId)
+                .filter(p => p.id !== myPlayerId)
                 .map(p => `
                     <div class="team-edit-row">
-                        <span class="team-edit-name">${escapeHtml(p.name)}
-                            <span class="text-xs text-text-secondary">· ${p.attendance || 0} games</span></span>
-                        <button class="team-edit-remove" aria-label="Remove ${escapeHtml(p.name)}"
-                            onclick="confirmArchivePlayer(${p.id}, '${escapeHtml(p.name).replace(/'/g, "\\'")}', ${p.attendance || 0})">−</button>
+                        <span class="team-edit-name">${escapeHtml(p.name)}${p.is_guest ? ' <span class="guest-tag">Guest</span>' : ''}</span>
+                        <button class="team-edit-remove" aria-label="Remove ${escapeHtml(p.name).replace(/"/g, '&quot;')}"
+                            onclick="confirmArchivePlayer(${p.id})">−</button>
                     </div>`).join('') ||
                 '<p class="text-sm text-text-secondary">No players to remove.</p>';
             try {
@@ -2998,16 +2537,17 @@
                 section.classList.toggle('hidden', archived.length === 0);
                 document.getElementById('archived-players-list').innerHTML = archived.map(p => `
                     <div class="team-edit-row">
-                        <span class="team-edit-name">${escapeHtml(p.name)}
-                            <span class="text-xs text-text-secondary">· ${p.appearances} games</span></span>
-                        <button class="team-edit-remove" style="color: var(--accent, #4ade80)" aria-label="Restore ${escapeHtml(p.name)}"
+                        <span class="team-edit-name">${escapeHtml(p.name)}${p.is_guest ? ' <span class="guest-tag">Guest</span>' : ''}</span>
+                        <button class="team-edit-remove" style="color: var(--accent, #4ade80)" aria-label="Restore ${escapeHtml(p.name).replace(/"/g, '&quot;')}"
                             onclick="restorePlayer(${p.id})">+</button>
                     </div>`).join('');
             } catch (err) { /* archived section stays hidden */ }
         }
 
-        async function confirmArchivePlayer(id, name, games) {
-            if (!confirm(`Remove ${name}?\n${games} games in the last year. Their history stays, and you can restore them anytime.`)) return;
+        async function confirmArchivePlayer(id) {
+            const player = allPlayers.find(p => p.id === id);
+            const name = player ? player.name : 'this player';
+            if (!confirm(`Remove ${name}?\nTheir history stays, and you can restore them anytime.`)) return;
             await setPlayerArchived(id, true);
         }
 
@@ -3067,9 +2607,8 @@
                 showToast(`${data.name} added`);
                 // Refresh lists so the new player appears immediately.
                 await loadPlayers();
-                if (typeof renderPlayerSelectionList === 'function') {
-                    renderPlayerSelectionList();
-                }
+                renderPlayerSelectionList();
+                updateSelectionCounter();
             } catch (err) {
                 showError('Network error. Please try again.');
             } finally {
@@ -3118,8 +2657,16 @@
                     }
                 });
 
+                // Archived/removed players leave the selection too.
+                const knownIds = new Set(allPlayers.map(p => p.id));
+                const beforeSize = selectedPlayers.size;
+                selectedPlayers = new Set([...selectedPlayers].filter(id => knownIds.has(id)));
+                if (selectedPlayers.size !== beforeSize) markDraftDirty();
+
                 visibleCount = 0;
                 renderPlayers();
+                renderPlayerSelectionList();
+                updateSelectionCounter();
                 loadMyStats();
             } catch (err) {
                 console.error(err);
@@ -3177,7 +2724,8 @@
                     <div class="roster-row ${stateClass}" data-player-id="${p.id}">
                         <!-- Player name (no tier badge) -->
                         <div class="min-w-0">
-                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest ? ' <span class="text-xs text-text-secondary border border-white/15 rounded px-1">Guest</span>' : ''}</span>
+                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : ''}</span>
+                            ${p.is_guest && isAdmin ? `<button class="make-regular-btn" onclick="openMakeRegular(${p.id})">Make regular</button>` : ''}
                         </div>
 
                         <!-- Fitness dropdown (center) -->
@@ -3416,7 +2964,7 @@
 
         // Flush pending saves when the page is backgrounded/closed.
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') flushAutosave();
+            if (document.visibilityState === 'hidden') { flushAutosave(); flushDraftAutosave(); }
         });
 
         // Infinite scroll: next batch loads as the roster end nears.
@@ -3431,24 +2979,235 @@
         }, { root: document.getElementById('roster-scroll'), rootMargin: '400px' });
         playersObserver.observe(document.getElementById('players-sentinel'));
 
-        // ============ Admin: Upload ============
-        let isUploadInProgress = false;
+        // ============ Generate: Who's playing ============
+        // One shared screen: tap to toggle, every change autosaves to
+        // the weekly draft (player IDs only; guests are real records).
+        // Upload screenshots and + Add guest pills are replaced by
+        // Generate Teams at exactly 12.
 
-        function handleDragOver(e) {
-            e.preventDefault();
-            e.currentTarget.classList.add('active');
+        function guestTagHtml(player) {
+            return player && player.is_guest ? ' <span class="guest-tag">Guest</span>' : '';
         }
 
-        function handleDragLeave(e) {
-            e.currentTarget.classList.remove('active');
+        function isPhoneLikeName(text) {
+            const t = (text || '').trim();
+            return /^[+()\-.\s\d]+$/.test(t) && t.replace(/\D/g, '').length >= 7;
         }
 
-        function handleFileDrop(e) {
-            e.preventDefault();
-            e.currentTarget.classList.remove('active');
-            if (e.dataTransfer.files.length) uploadFiles([...e.dataTransfer.files]);
+        function formatLastPlayed(value) {
+            if (!value) return '';
+            const text = String(value);
+            const label = /^\d{4}-\d{2}-\d{2}/.test(text) ? formatMatchDate(text.slice(0, 10)) : text;
+            return `<span class="last-played">Last played ${escapeHtml(label)}</span>`;
         }
 
+        // ---- Shared draft autosave (mirrors the Ratings pattern) ----
+        // Debounced ~1s, serialized saves, failure keeps the selection
+        // pending with a visible Retry. Nothing is silently dropped:
+        // changes made while a save is in flight re-mark dirty and are
+        // sent by the next loop iteration.
+        function markDraftDirty() {
+            draftDirty = true;
+            setDraftAutosaveStatus('pending');
+            clearTimeout(draftSaveTimer);
+            draftSaveTimer = setTimeout(flushDraftAutosave, 1000);
+        }
+
+        function flushDraftAutosave() {
+            clearTimeout(draftSaveTimer);
+            draftSaveTimer = null;
+            if (draftSaveInFlight) return draftSavePromise;
+            if (!draftDirty) return Promise.resolve(true);
+            draftSaveInFlight = true;
+            draftSavePromise = (async () => {
+                try {
+                    while (draftDirty) {
+                        draftDirty = false;
+                        setDraftAutosaveStatus('saving');
+                        const res = await fetch('/api/draft/current', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ player_ids: [...selectedPlayers] }),
+                            keepalive: true
+                        });
+                        if (!res.ok) throw new Error('Draft save failed: ' + res.status);
+                    }
+                    setDraftAutosaveStatus('saved');
+                    return true;
+                } catch (err) {
+                    console.error('Failed to save draft:', err);
+                    draftDirty = true;
+                    setDraftAutosaveStatus('error');
+                    return false;
+                } finally {
+                    draftSaveInFlight = false;
+                    draftSavePromise = null;
+                }
+            })();
+            return draftSavePromise;
+        }
+
+        let draftToastTimer = null;
+        function setDraftAutosaveStatus(state) {
+            const el = document.getElementById('draft-autosave-status');
+            if (!el) return;
+            clearTimeout(draftToastTimer);
+            if (state === 'saving' || state === 'pending') {
+                el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
+                el.classList.add('show');
+            } else if (state === 'saved') {
+                el.textContent = 'Saved \u2713';
+                el.classList.add('show');
+                draftToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+            } else if (state === 'error') {
+                el.innerHTML = '<span class="autosave-error">Could not save selection.</span>' +
+                    '<button type="button" class="autosave-retry-btn" onclick="flushDraftAutosave()">Retry</button>';
+                el.classList.add('show');
+            } else {
+                el.classList.remove('show');
+                el.textContent = '';
+            }
+        }
+
+        // Load the shared draft on entering Generate.
+        async function loadCurrentDraft() {
+            if (allPlayers.length === 0) {
+                try {
+                    const res = await fetch('/api/players');
+                    if (res.ok) allPlayers = await res.json();
+                } catch (err) {
+                    console.error('Failed to fetch players:', err);
+                }
+            }
+            const searchInput = document.getElementById('player-search-input');
+            if (searchInput) searchInput.value = '';
+            const clearBtn = document.getElementById('search-clear-btn');
+            if (clearBtn) clearBtn.classList.add('hidden');
+
+            // Local unsaved changes are newer than the server copy.
+            if (draftDirty || draftSaveInFlight) {
+                renderPlayerSelectionList();
+                updateSelectionCounter();
+                return;
+            }
+            try {
+                const res = await fetch('/api/draft/current');
+                if (res.ok) {
+                    const draft = await res.json();
+                    let ids = [...new Set(draft.player_ids || [])];
+                    if (allPlayers.length > 0) {
+                        const knownIds = new Set(allPlayers.map(pl => pl.id));
+                        ids = ids.filter(id => knownIds.has(id));
+                    }
+                    selectedPlayers = new Set(ids.slice(0, 12));
+                }
+                // On error keep the current selection: wiping it here
+                // could autosave an empty draft over everyone else's.
+            } catch (err) {
+                console.error('Failed to load draft:', err);
+            }
+            renderPlayerSelectionList();
+            updateSelectionCounter();
+        }
+
+        function renderPlayerSelectionList() {
+            const container = document.getElementById('player-selection-list');
+            if (!container) return;
+            const searchQuery = (document.getElementById('player-search-input')?.value || '').trim().toLowerCase();
+            // /api/players returns attendance order; keep server order.
+            let players = [...allPlayers];
+            if (searchQuery) {
+                players = players.filter(pl => pl.name.toLowerCase().includes(searchQuery));
+            }
+            let html = players.map(player => {
+                const isSelected = selectedPlayers.has(player.id);
+                const isDisabled = !isSelected && selectedPlayers.size >= 12;
+                const editBtn = player.is_guest
+                    ? `<button class="guest-edit-btn" aria-label="Edit guest ${escapeHtml(player.name).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openEditGuest(${player.id})">\u270E</button>`
+                    : '';
+                return `
+                    <div class="player-select-card${isSelected ? ' selected' : ''}${isDisabled ? ' disabled' : ''}"
+                         data-player-id="${player.id}"
+                         onclick="togglePlayerSelection(${player.id})">
+                        <span class="player-name"><span class="player-name-text">${escapeHtml(player.name)}</span>${guestTagHtml(player)}</span>
+                        ${editBtn}
+                        <div class="check-indicator"></div>
+                    </div>
+                `;
+            }).join('');
+            if (players.length === 0) {
+                html = `<div class="state-block" role="status">${searchQuery ? 'No players match your search.' : 'No players yet. An admin can add the first player.'}</div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function filterPlayerSelection() {
+            renderPlayerSelectionList();
+            document.getElementById('manual-selection-content').scrollTop = 0;
+        }
+
+        function onSearchInput() {
+            const input = document.getElementById('player-search-input');
+            document.getElementById('search-clear-btn').classList.toggle('hidden', input.value.length === 0);
+            filterPlayerSelection();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('player-search-input');
+            input.value = '';
+            document.getElementById('search-clear-btn').classList.add('hidden');
+            filterPlayerSelection();
+            input.focus();
+        }
+
+        function togglePlayerSelection(playerId) {
+            if (isUploadInProgress) return;
+            if (selectedPlayers.has(playerId)) {
+                selectedPlayers.delete(playerId);
+            } else if (selectedPlayers.size < 12) {
+                selectedPlayers.add(playerId);
+            } else {
+                return;
+            }
+            renderPlayerSelectionList();
+            updateSelectionCounter();
+            markDraftDirty();
+        }
+
+        // Counter + actions row: at exactly 12 the two pills are
+        // replaced entirely by Generate Teams in the same spot.
+        function updateSelectionCounter() {
+            const countEl = document.getElementById('selection-count');
+            const counterEl = document.getElementById('selection-counter');
+            const pills = document.getElementById('generate-pills');
+            const generateBtn = document.getElementById('generate-teams-btn');
+            if (!countEl || !counterEl || !pills || !generateBtn) return;
+            const total = selectedPlayers.size;
+            countEl.textContent = uploadDisplayCount !== null ? uploadDisplayCount : total;
+            counterEl.classList.toggle('complete', total === 12);
+            counterEl.classList.remove('over');
+            pills.classList.toggle('hidden', total === 12);
+            generateBtn.classList.toggle('hidden', total !== 12);
+            generateBtn.disabled = isGeneratingTeams || isUploadInProgress;
+            generateBtn.textContent = isGeneratingTeams ? 'Generating\u2026' : 'Generate Teams';
+            const uploadBtn = document.getElementById('upload-screenshots-btn');
+            const addGuestBtn = document.getElementById('add-guest-btn');
+            uploadBtn.disabled = isUploadInProgress;
+            addGuestBtn.disabled = isUploadInProgress;
+            const uploadLabel = isUploadInProgress
+                ? '<span class="state-spinner" aria-hidden="true"></span>Reading registration\u2026'
+                : 'Upload screenshots';
+            if (uploadBtn.innerHTML !== uploadLabel) uploadBtn.innerHTML = uploadLabel;
+        }
+
+        function showGenerateError(msg) {
+            const el = document.getElementById('generate-error');
+            if (!el) return;
+            el.textContent = msg || '';
+            el.classList.toggle('hidden', !msg);
+        }
+
+        // ---- Upload screenshots (picker opens directly) ----
         function handleFileSelect(e) {
             if (e.target.files.length) uploadFiles([...e.target.files]);
             e.target.value = '';
@@ -3461,868 +3220,525 @@
             const isImage = f => ['image/png', 'image/jpeg', 'image/webp'].includes(f.type);
             const screenshots = files.filter(isImage);
             if (!(files.length === 1 && isZip(files[0])) && screenshots.length !== files.length) {
-                showUploadError('Upload registration screenshots (PNG/JPEG/WebP), or one WhatsApp .zip export');
+                showGenerateError('Upload registration screenshots (PNG/JPEG/WebP), or one WhatsApp .zip export');
                 return;
             }
             if (screenshots.length > 6) {
-                showUploadError('Up to 6 screenshots at a time');
+                showGenerateError('Up to 6 screenshots at a time');
                 return;
             }
             if (screenshots.some(f => f.size > 8 * 1024 * 1024)) {
-                showUploadError('Each screenshot must be under 8MB');
+                showGenerateError('Each screenshot must be under 8MB');
                 return;
             }
 
             isUploadInProgress = true;
-            const dropZone = document.getElementById('drop-zone');
-
-            // Show loading state - swap icon and text
-            dropZone.style.pointerEvents = 'none';
-            setDropZoneLoading(true);
-            document.getElementById('upload-error').classList.add('hidden');
+            showGenerateError('');
+            // Playful counter rising while Gemini reads, honestly
+            // capped at 11 until the real result arrives.
+            uploadDisplayCount = 0;
+            updateSelectionCounter();
+            clearInterval(uploadCounterTimer);
+            uploadCounterTimer = setInterval(() => {
+                if (uploadDisplayCount !== null && uploadDisplayCount < 11) {
+                    uploadDisplayCount++;
+                    updateSelectionCounter();
+                }
+            }, 350);
 
             const formData = new FormData();
             if (screenshots.length) screenshots.forEach(f => formData.append('screenshots', f));
             else formData.append('chat_file', files[0]);
 
             try {
-                const res = await fetch('/api/admin/upload', {
-                    method: 'POST',
-                    body: formData
-                });
-
-                const data = await res.json();
-
+                const res = await fetch('/api/admin/upload', { method: 'POST', body: formData });
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
-                    // Check for AI overloaded error (503)
                     if (res.status === 503 || data.error === 'ai_overloaded') {
-                        showUploadError('The AI is currently under heavy load.\nPlease try again in a few minutes.');
+                        showGenerateError('The AI is currently under heavy load.\nPlease try again in a few minutes.');
                     } else {
-                        showUploadError(data.error || 'Upload failed');
+                        showGenerateError(data.error || 'Upload failed');
                     }
-                    // Restore drop zone to default state on error
-                    setDropZoneLoading(false);
-                    dropZone.style.pointerEvents = '';
                     return;
                 }
-
-                // Store parsed players for later
-                parsedPlayers = data.players;
-
-                // Check if there are unresolved players
-                if (data.unresolved && data.unresolved.length > 0) {
-                    // Show "Who Are They?" screen
-                    unresolvedPlayers = data.unresolved;
-                    registeredPlayers = data.registered_players || [];
-                    cameFromResolveStep = false; // Will be set to true after resolve step completes
-                    showResolveStep();
-                } else {
-                    // No unresolved - populate selections and go back to manual selection
-                    applyParsedPlayersToSelection(data.players);
-                }
+                registeredPlayers = data.registered_players || [];
+                // Selection becomes the resolved names, capped at 12;
+                // extra names stay unselected for a human swap.
+                const resolvedIds = [...new Set((data.players || [])
+                    .filter(pl => pl.id > 0)
+                    .map(pl => pl.id))].slice(0, 12);
+                selectedPlayers = new Set(resolvedIds);
+                unresolvedQueue = data.unresolved || [];
+                renderPlayerSelectionList();
+                markDraftDirty();
+                if (unresolvedQueue.length > 0) openWhoSheet();
             } catch (err) {
-                showUploadError('Connection error');
-                // Restore drop zone to default state on error
-                setDropZoneLoading(false);
-                dropZone.style.pointerEvents = '';
+                showGenerateError('Connection error');
             } finally {
                 isUploadInProgress = false;
+                clearInterval(uploadCounterTimer);
+                uploadCounterTimer = null;
+                uploadDisplayCount = null;
+                updateSelectionCounter();
             }
         }
 
-        // Toggle drop zone between default and loading states
-        function setDropZoneLoading(isLoading) {
-            const icon = document.getElementById('drop-zone-icon');
-            const spinner = document.getElementById('drop-zone-spinner');
-            const title = document.getElementById('drop-zone-title');
-            const subtitle = document.getElementById('drop-zone-subtitle');
+        // ---- "Who is 'X'?" sheet, one unresolved name at a time ----
+        function openWhoSheet() {
+            const sheet = document.getElementById('who-sheet');
+            sheet.classList.remove('hidden');
+            sheet.classList.add('flex');
+            renderWhoSheet();
+        }
 
-            if (isLoading) {
-                icon.classList.add('hidden');
-                spinner.classList.remove('hidden');
-                title.textContent = 'Reading registration...';
-                title.classList.remove('text-text-primary');
-                title.classList.add('text-text-secondary');
-                subtitle.textContent = 'This may take a moment';
+        function closeWhoSheet() {
+            const sheet = document.getElementById('who-sheet');
+            sheet.classList.add('hidden');
+            sheet.classList.remove('flex');
+        }
+
+        function renderWhoSheet() {
+            const current = unresolvedQueue[0];
+            if (!current) { closeWhoSheet(); return; }
+            document.getElementById('who-sheet-title').textContent = `Who is '${current.name}'?`;
+            const indicator = document.getElementById('who-queue-indicator');
+            const more = unresolvedQueue.length - 1;
+            indicator.textContent = more > 0 ? `${more} more` : '';
+            indicator.classList.toggle('hidden', more <= 0);
+            const metaParts = [];
+            if (current.phone) metaParts.push(current.phone);
+            if (current.profile_name && current.profile_name !== current.name) {
+                metaParts.push(`Profile name: ${current.profile_name}`);
+            }
+            const meta = document.getElementById('who-sheet-meta');
+            meta.textContent = metaParts.join(' \u00B7 ');
+            meta.classList.toggle('hidden', metaParts.length === 0);
+            document.getElementById('who-error').classList.add('hidden');
+            document.getElementById('who-search-input').value = '';
+            const candidates = current.candidates || [];
+            document.getElementById('who-candidates').innerHTML = candidates.map(c => `
+                <button class="candidate-btn" onclick="pickWhoPlayer(${c.id})">
+                    <span class="player-name-text">${escapeHtml(c.name)}</span>${guestTagHtml(c)}${formatLastPlayed(c.last_played)}
+                </button>`).join('');
+            renderWhoList();
+        }
+
+        function renderWhoList() {
+            const current = unresolvedQueue[0];
+            if (!current) return;
+            const query = (document.getElementById('who-search-input').value || '').trim().toLowerCase();
+            const candidateIds = new Set((current.candidates || []).map(c => c.id));
+            const source = registeredPlayers.length > 0 ? registeredPlayers : allPlayers;
+            const players = source.filter(pl =>
+                !candidateIds.has(pl.id) &&
+                (!query || pl.name.toLowerCase().includes(query)));
+            document.getElementById('who-list').innerHTML = players.map(pl => `
+                <button class="who-player-btn" onclick="pickWhoPlayer(${pl.id})">
+                    <span class="player-name-text">${escapeHtml(pl.name)}</span>${guestTagHtml(pl)}${formatLastPlayed(pl.last_played)}
+                </button>`).join('') ||
+                '<p class="text-sm text-text-secondary py-2">No players match your search.</p>';
+        }
+
+        // Save the screenshot name as an alias so it resolves next
+        // time. A bare phone number is never saved as an alias.
+        async function saveWhoAlias(current, playerId) {
+            const aliasName = current.profile_name || current.name;
+            if (!aliasName || isPhoneLikeName(aliasName)) return true;
+            const res = await fetch('/api/admin/resolve-aliases', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mappings: [{ unresolved_name: aliasName, player_id: playerId, index: current.index }] })
+            });
+            return res.ok;
+        }
+
+        function selectIfRoom(playerId) {
+            if (!selectedPlayers.has(playerId) && selectedPlayers.size < 12) {
+                selectedPlayers.add(playerId);
+                markDraftDirty();
+            }
+            renderPlayerSelectionList();
+            updateSelectionCounter();
+        }
+
+        function advanceWhoQueue() {
+            unresolvedQueue.shift();
+            if (unresolvedQueue.length > 0) {
+                openWhoSheet();
             } else {
-                icon.classList.remove('hidden');
-                spinner.classList.add('hidden');
-                title.textContent = 'Tap to upload screenshots';
-                title.classList.remove('text-text-secondary');
-                title.classList.add('text-text-primary');
-                subtitle.textContent = 'Registration screenshots, or WhatsApp exported .zip';
+                closeWhoSheet();
             }
         }
 
-        // Start manually - show "Who's Playing?" selection screen
-        async function startManually() {
-            // Fetch players if not already loaded
-            if (allPlayers.length === 0) {
-                try {
-                    const res = await fetch('/api/players');
-                    if (res.ok) {
-                        allPlayers = await res.json();
-                    }
-                } catch (err) {
-                    console.error('Failed to fetch players:', err);
-                }
-            }
-
-            // Reset selection state
-            selectedPlayers = new Set();
-            guestCount = 0;
-
-            // Clear search input
-            document.getElementById('player-search-input').value = '';
-
-            // Hide all views and show manual selection view (top-level view like rate/admin)
-            document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-            document.getElementById('view-manual-selection').classList.remove('hidden');
-            // Keep nav tabs visible with admin tab highlighted
-            document.getElementById('nav-tabs').classList.remove('hidden');
-            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
-            document.getElementById('tab-admin').classList.add('active');
-                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
-
-            renderPlayerSelectionList();
-            updateSelectionCounter();
-        }
-
-        // Load the current draft from the server
-        async function loadCurrentDraft() {
-            // Fetch players if not already loaded
-            if (allPlayers.length === 0) {
-                try {
-                    const res = await fetch('/api/players');
-                    if (res.ok) {
-                        allPlayers = await res.json();
-                    }
-                } catch (err) {
-                    console.error('Failed to fetch players:', err);
-                }
-            }
-
-            // Clear search input
-            document.getElementById('player-search-input').value = '';
-
+        async function pickWhoPlayer(playerId) {
+            const current = unresolvedQueue[0];
+            if (!current || whoSheetBusy) return;
+            whoSheetBusy = true;
             try {
-                const res = await fetch('/api/draft/current');
-                if (res.ok) {
-                    const draft = await res.json();
-                    // Restore selection state from draft
-                    selectedPlayers = new Set(draft.player_ids || []);
-                    guestNames = draft.guest_names || [];
-                    guestCount = guestNames.length;
-                    draftLoaded = true;
-                } else {
-                    // No draft or error - start fresh
-                    selectedPlayers = new Set();
-                    guestCount = 0;
-                    guestNames = [];
-                }
-            } catch (err) {
-                console.error('Failed to load draft:', err);
-                selectedPlayers = new Set();
-                guestCount = 0;
-                guestNames = [];
-            }
-
-            renderPlayerSelectionList();
-            updateSelectionCounter();
-        }
-
-        // Save the current draft to the server
-        async function saveCurrentDraft() {
-            const playerIDs = Array.from(selectedPlayers);
-            // Build guest names array - either from existing or generate placeholders
-            const names = [];
-            for (let i = 0; i < guestCount; i++) {
-                names.push(guestNames[i] || `Guest ${i + 1}`);
-            }
-
-            try {
-                const res = await fetch('/api/draft/current', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        player_ids: playerIDs,
-                        guest_names: names
-                    })
-                });
-                if (!res.ok) {
-                    console.error('Failed to save draft');
-                }
-            } catch (err) {
-                console.error('Failed to save draft:', err);
-            }
-        }
-
-        // Show the upload from WhatsApp view
-        function showUploadFromWhatsApp() {
-            document.getElementById('view-manual-selection').classList.add('hidden');
-            document.getElementById('view-admin').classList.remove('hidden');
-
-            // Reset admin view to upload step
-            document.getElementById('admin-step-upload').classList.remove('hidden');
-            document.getElementById('admin-step-edit').classList.add('hidden');
-            document.getElementById('admin-step-resolve').classList.add('hidden');
-            document.getElementById('admin-step-teams').classList.add('hidden');
-        }
-
-        // Go back from upload view to manual selection
-        function goBackToManualSelection() {
-            document.getElementById('view-admin').classList.add('hidden');
-            document.getElementById('view-manual-selection').classList.remove('hidden');
-            // Selections are preserved - no need to reload draft
-            renderPlayerSelectionList();
-            updateSelectionCounter();
-        }
-
-        // Apply parsed players from WhatsApp upload to the selection
-        function applyParsedPlayersToSelection(players) {
-            // Clear current selections
-            selectedPlayers = new Set();
-            guestNames = [];
-            guestCount = 0;
-
-            // Separate registered players (id > 0) from guests (id == -1)
-            players.forEach(p => {
-                if (p.id > 0) {
-                    selectedPlayers.add(p.id);
-                } else if (p.id === -1) {
-                    // Guest player
-                    guestNames.push(p.name || '');
-                    guestCount++;
-                }
-            });
-
-            // Reset drop zone and go back to manual selection
-            setDropZoneLoading(false);
-            document.getElementById('drop-zone').style.pointerEvents = '';
-
-            // Switch to manual selection view
-            document.getElementById('view-admin').classList.add('hidden');
-            document.getElementById('view-manual-selection').classList.remove('hidden');
-
-            renderPlayerSelectionList();
-            updateSelectionCounter();
-        }
-
-        function renderPlayerSelectionList() {
-            const container = document.getElementById('player-selection-list');
-            const searchQuery = (document.getElementById('player-search-input')?.value || '').trim().toLowerCase();
-
-            // /api/players already returns attendance-first order
-            // (counts themselves are admin-only), so keep server order.
-            let sortedPlayers = [...allPlayers];
-
-            // Filter by search query
-            if (searchQuery) {
-                sortedPlayers = sortedPlayers.filter(p =>
-                    p.name.toLowerCase().includes(searchQuery)
-                );
-            }
-
-            let html = sortedPlayers.map(player => {
-                const isSelected = selectedPlayers.has(player.id);
-                const totalSelected = selectedPlayers.size + guestCount;
-                const isDisabled = !isSelected && totalSelected >= 12;
-
-                return `
-                    <div class="player-select-card${isSelected ? ' selected' : ''}${isDisabled ? ' disabled' : ''}"
-                         data-player-id="${player.id}"
-                         onclick="togglePlayerSelection(${player.id})">
-                        <span class="player-name">${escapeHtml(player.name)}${player.is_guest ? ' <span class="text-xs text-text-secondary border border-white/15 rounded px-1">Guest</span>' : ''}</span>
-                        <div class="check-indicator"></div>
-                    </div>
-                `;
-            }).join('');
-
-            if (sortedPlayers.length === 0) {
-                html = `<div class="state-block" role="status">${searchQuery ? 'No players match your search.' : 'No players yet. An admin can add the first player.'}</div>`;
-            }
-            container.innerHTML = html;
-
-            // Update guest count display
-            document.getElementById('guest-count').textContent = guestCount;
-        }
-
-        function filterPlayerSelection() {
-            renderPlayerSelectionList();
-            // Reset scroll position to top when filtering
-            document.getElementById('manual-selection-content').scrollTop = 0;
-        }
-
-        function onSearchInput() {
-            const input = document.getElementById('player-search-input');
-            const clearBtn = document.getElementById('search-clear-btn');
-
-            // Show/hide clear button based on input value
-            if (input.value.length > 0) {
-                clearBtn.classList.remove('hidden');
-            } else {
-                clearBtn.classList.add('hidden');
-            }
-
-            filterPlayerSelection();
-        }
-
-        function clearSearch() {
-            const input = document.getElementById('player-search-input');
-            const clearBtn = document.getElementById('search-clear-btn');
-
-            // Clear input and hide button
-            input.value = '';
-            clearBtn.classList.add('hidden');
-
-            // Restore full list
-            filterPlayerSelection();
-
-            // Focus back on input
-            input.focus();
-        }
-
-        function togglePlayerSelection(playerId) {
-            const totalSelected = selectedPlayers.size + guestCount;
-
-            if (selectedPlayers.has(playerId)) {
-                // Deselect
-                selectedPlayers.delete(playerId);
-            } else {
-                // Select (only if under limit)
-                if (totalSelected < 12) {
-                    selectedPlayers.add(playerId);
-                }
-            }
-
-            renderPlayerSelectionList();
-            updateSelectionCounter();
-        }
-
-        function adjustGuestCount(delta) {
-            const totalSelected = selectedPlayers.size + guestCount;
-            const newGuestCount = guestCount + delta;
-
-            // Validate: can't go below 0, can't exceed 12 total
-            if (newGuestCount < 0) return;
-            if (delta > 0 && totalSelected >= 12) return;
-
-            guestCount = newGuestCount;
-            document.getElementById('guest-count').textContent = guestCount;
-
-            // Re-render to update disabled states
-            renderPlayerSelectionList();
-            updateSelectionCounter();
-        }
-
-        function updateSelectionCounter() {
-            const total = selectedPlayers.size + guestCount;
-            const countEl = document.getElementById('selection-count');
-            const counterEl = document.getElementById('selection-counter');
-            const btn = document.getElementById('manual-continue-btn');
-
-            countEl.textContent = total;
-
-            // Update counter styling
-            counterEl.classList.remove('complete', 'over');
-            if (total === 12) {
-                counterEl.classList.add('complete');
-            } else if (total > 12) {
-                counterEl.classList.add('over');
-            }
-
-            // Enable button only when exactly 12
-            btn.disabled = total !== 12;
-        }
-
-        async function continueFromManualSelection() {
-            // Save the draft to the server
-            await saveCurrentDraft();
-
-            // Build players array for Review step
-            const players = [];
-
-            // Add selected registered players
-            allPlayers.forEach(p => {
-                if (selectedPlayers.has(p.id)) {
-                    players.push({
-                        id: p.id,
-                        name: p.name,
-                        skill: 5.0,  // Will be fetched from DB during team generation
-                        fitness: 2.0
-                    });
-                }
-            });
-
-            // Add guests with names from draft or placeholders
-            for (let i = 0; i < guestCount; i++) {
-                players.push({
-                    id: -1,
-                    name: guestNames[i] || '',
-                    skill: 5.0,
-                    fitness: 2.0
-                });
-            }
-
-            parsedPlayers = players;
-            cameFromResolveStep = false;
-            cameFromManualStep = true;
-
-            // Clear search input for next time
-            document.getElementById('player-search-input').value = '';
-
-            // Switch back to admin view and show edit step
-            document.getElementById('view-manual-selection').classList.add('hidden');
-            document.getElementById('view-admin').classList.remove('hidden');
-            document.getElementById('nav-tabs').classList.remove('hidden');
-            document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
-            document.getElementById('tab-admin').classList.add('active');
-                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
-
-            showEditStep(players);
-        }
-
-        function showUploadError(msg) {
-            const el = document.getElementById('upload-error');
-            el.textContent = msg;
-            el.classList.remove('hidden');
-        }
-
-        // ============ Admin: Resolve Aliases ("Who Are They?") ============
-        function showResolveStep() {
-            document.getElementById('admin-step-upload').classList.add('hidden');
-            document.getElementById('admin-step-resolve').classList.remove('hidden');
-
-            const container = document.getElementById('unresolved-mappings');
-            let html = '';
-
-            unresolvedPlayers.forEach((u, i) => {
-                html += `
-                    <div class="mapping-card" data-index="${u.index}">
-                        <span class="unresolved-name">${escapeHtml(u.name)}</span>
-                        <span class="mapping-arrow">→</span>
-                        <select class="mapping-select" data-unresolved-name="${escapeHtml(u.name)}" data-original-index="${u.index}">
-                                <option value="-1">Add as Guest</option>
-                            ${registeredPlayers.map(p => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('')}
-                        </select>
-                    </div>
-                `;
-            });
-
-            container.innerHTML = html;
-        }
-
-        function goBackToUploadFromResolve() {
-            document.getElementById('admin-step-resolve').classList.add('hidden');
-            document.getElementById('admin-step-upload').classList.remove('hidden');
-            document.getElementById('file-input').value = '';
-            document.getElementById('upload-error').classList.add('hidden');
-            // Reset drop zone state
-            setDropZoneLoading(false);
-            document.getElementById('drop-zone').style.pointerEvents = '';
-            // Clear state
-            unresolvedPlayers = [];
-            registeredPlayers = [];
-            parsedPlayers = [];
-        }
-
-        async function saveAndContinueResolve() {
-            const selects = document.querySelectorAll('#unresolved-mappings .mapping-select');
-            const mappings = [];
-
-            selects.forEach(select => {
-                mappings.push({
-                    unresolved_name: select.dataset.unresolvedName,
-                    player_id: parseInt(select.value),
-                    index: parseInt(select.dataset.originalIndex)
-                });
-            });
-
-            // Show loader
-            document.getElementById('resolve-loader').classList.remove('hidden');
-            document.getElementById('resolve-error').classList.add('hidden');
-            document.getElementById('resolve-continue-btn').disabled = true;
-
-            try {
-                const res = await fetch('/api/admin/resolve-aliases', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ mappings })
-                });
-
-                const data = await res.json();
-
-                if (!res.ok) {
-                    showResolveError(data.error || 'Failed to save aliases');
+                if (!(await saveWhoAlias(current, playerId))) {
+                    const errEl = document.getElementById('who-error');
+                    errEl.textContent = 'Could not save that match. Try again.';
+                    errEl.classList.remove('hidden');
                     return;
                 }
-
-                // Update parsedPlayers with resolved mappings
-                // For each mapping, update the corresponding player in parsedPlayers
-                data.players.forEach((resolvedPlayer, i) => {
-                    const originalIndex = mappings[i].index;
-                    parsedPlayers[originalIndex] = {
-                        id: resolvedPlayer.id,
-                        name: resolvedPlayer.name
-                    };
-                });
-
-                // Hide resolve step and apply resolved players to selection
-                document.getElementById('admin-step-resolve').classList.add('hidden');
-                applyParsedPlayersToSelection(parsedPlayers);
-
+                selectIfRoom(playerId);
+                advanceWhoQueue();
             } catch (err) {
-                showResolveError('Connection error');
+                const errEl = document.getElementById('who-error');
+                errEl.textContent = 'Connection error. Try again.';
+                errEl.classList.remove('hidden');
             } finally {
-                document.getElementById('resolve-loader').classList.add('hidden');
-                document.getElementById('resolve-continue-btn').disabled = false;
+                whoSheetBusy = false;
             }
         }
 
-        function showResolveError(msg) {
-            const el = document.getElementById('resolve-error');
+        function skipWho() {
+            if (whoSheetBusy) return;
+            advanceWhoQueue();
+        }
+
+        function addWhoAsGuest() {
+            const current = unresolvedQueue[0];
+            if (!current || whoSheetBusy) return;
+            const extracted = current.name || '';
+            const profile = current.profile_name || '';
+            const guestName = isPhoneLikeName(extracted) ? profile : (extracted || profile);
+            const phone = current.phone || (isPhoneLikeName(extracted) ? extracted : '');
+            let alias = '';
+            if (profile && profile !== guestName) alias = profile;
+            else if (extracted && extracted !== guestName && !isPhoneLikeName(extracted)) alias = extracted;
+            closeWhoSheet();
+            openGuestSheet({ mode: 'create', name: guestName, phone, alias, fromWho: true });
+        }
+
+        // ---- Guest sheet (add/edit; any user) ----
+        function openAddGuest() {
+            openGuestSheet({ mode: 'create', name: '', phone: '', alias: '', fromWho: false });
+        }
+
+        function openEditGuest(playerId) {
+            const player = allPlayers.find(pl => pl.id === playerId);
+            if (!player) return;
+            const mine = ratings[playerId];
+            const skill = mine ? mine.skill : (player.my_skill_rating || 5);
+            const fitness = mine ? mine.fitness
+                : (FITNESS_OPTIONS.find(f => f.label === player.my_fitness_rating)?.value || 2);
+            openGuestSheet({ mode: 'edit', id: playerId, name: player.name, skill, fitness, phone: '', alias: '', fromWho: false });
+        }
+
+        function openGuestSheet(opts) {
+            guestSheetState = {
+                mode: opts.mode,
+                id: opts.id || null,
+                skill: opts.skill || 5,
+                phone: opts.phone || '',
+                alias: opts.alias || '',
+                fromWho: !!opts.fromWho
+            };
+            document.getElementById('guest-sheet-title').textContent =
+                opts.mode === 'edit' ? 'Edit guest' : 'Add guest';
+            document.getElementById('guest-confirm-btn').textContent =
+                opts.mode === 'edit' ? 'Save' : 'Add guest';
+            document.getElementById('guest-name').value = opts.name || '';
+            document.getElementById('guest-skill-value').textContent = guestSheetState.skill;
+            const fitnessSelect = document.getElementById('guest-fitness');
+            fitnessSelect.innerHTML = FITNESS_OPTIONS.map(f =>
+                `<option value="${f.value}"${(opts.fitness || 2) === f.value ? 'selected' : ''}>${f.label}</option>`).join('');
+            const phoneRow = document.getElementById('guest-phone-row');
+            phoneRow.classList.toggle('hidden', !guestSheetState.phone);
+            document.getElementById('guest-phone').value = guestSheetState.phone;
+            document.getElementById('guest-duplicates').classList.add('hidden');
+            document.getElementById('guest-duplicates').innerHTML = '';
+            document.getElementById('guest-error').classList.add('hidden');
+            const sheet = document.getElementById('guest-sheet');
+            sheet.classList.remove('hidden');
+            sheet.classList.add('flex');
+            if (!opts.name) document.getElementById('guest-name').focus();
+        }
+
+        function hideGuestSheet() {
+            const sheet = document.getElementById('guest-sheet');
+            sheet.classList.add('hidden');
+            sheet.classList.remove('flex');
+        }
+
+        function cancelGuestSheet() {
+            const fromWho = guestSheetState && guestSheetState.fromWho;
+            guestSheetState = null;
+            hideGuestSheet();
+            if (fromWho && unresolvedQueue.length > 0) openWhoSheet();
+        }
+
+        function adjustGuestSkill(delta) {
+            if (!guestSheetState) return;
+            guestSheetState.skill = Math.max(1, Math.min(10, guestSheetState.skill + delta));
+            document.getElementById('guest-skill-value').textContent = guestSheetState.skill;
+        }
+
+        function showGuestError(msg) {
+            const el = document.getElementById('guest-error');
             el.textContent = msg;
             el.classList.remove('hidden');
         }
 
-        // ============ Admin: Edit Players ============
-        // Store original players data for reset
-        let originalPlayersData = [];
-
-        function showEditStep(players) {
-            document.getElementById('admin-step-upload').classList.add('hidden');
-            document.getElementById('admin-step-resolve').classList.add('hidden');
-            document.getElementById('admin-step-manual').classList.add('hidden');
-            document.getElementById('admin-step-edit').classList.remove('hidden');
-
-            // Scroll to top of page
-            window.scrollTo(0, 0);
-
-            // Store original data for reset
-            originalPlayersData = players.map(p => ({ ...p }));
-
-            const container = document.getElementById('player-inputs');
-            const considerFitness = document.getElementById('consider-fitness').checked;
-            let html = '';
-
-            // Fill with players (up to 12) - uniform single-line layout
-            for (let i = 0; i < 12; i++) {
-                const p = players[i];
-                const name = p ? p.name : '';
-                const id = p ? p.id : 0;
-                const isUnrecognized = !id || id <= 0;
-                // Use skill/fitness from player object if available, else defaults
-                const skill = (p && p.skill != null) ? Math.round(p.skill) : 5;
-                const fitness = (p && p.fitness != null) ? Math.round(p.fitness) : 2;
-
-                html += `
-                    <div class="player-input-card" data-index="${i}" data-unrecognized="${isUnrecognized}">
-                        <div class="player-name-container">
-                            <input
-                                type="text"
-                                class="player-input player-input-field ${isUnrecognized ? '' : 'text-text-secondary'}"
-                                value="${escapeHtml(name)}"
-                                data-id="${id}"
-                                data-original-id="${id}"
-                                data-original-name="${escapeHtml(name)}"
-                                placeholder="Enter name"
-                                oninput="handlePlayerNameChange(${i})"
-                                tabindex="${i + 1}"
-                                ${isUnrecognized ? '' : 'readonly'}
-                            >
-                        </div>
-                        ${isUnrecognized ? renderInlineControls(i, skill, fitness, considerFitness) : ''}
-                    </div>
-                `;
-            }
-
-            container.innerHTML = html;
-            validatePlayerInputs();
-        }
-
-        function renderInlineControls(index, skill = 5, fitness = 3, showFitness = true) {
-            const skillColor = getSkillColorClass(skill);
-            const fitnessHtml = showFitness ? `
-                <select class="fitness-select-compact" onchange="setUnrecognizedFitness(${index}, this.value)" data-index="${index}">
-                    ${FITNESS_OPTIONS.map(f => `
-                        <option value="${f.value}" ${fitness === f.value ? 'selected' : ''}>${f.label}</option>
-                    `).join('')}
-                </select>
-            ` : '';
-            return `
-                <div class="inline-controls">
-                    ${fitnessHtml}
-                    <div class="counter-widget">
-                        <button type="button" class="counter-btn minus" onclick="adjustUnrecognizedSkill(${index}, -1)" tabindex="-1">−</button>
-                        <input type="text" class="skill-display ${skillColor}" value="${skill}" data-index="${index}" readonly tabindex="-1">
-                        <button type="button" class="counter-btn plus" onclick="adjustUnrecognizedSkill(${index}, 1)" tabindex="-1">+</button>
-                    </div>
-                </div>
-            `;
-        }
-
-        function adjustUnrecognizedSkill(index, delta) {
-            const card = document.querySelector(`.player-input-card[data-index="${index}"]`);
-            const input = card.querySelector('.skill-display');
-            let val = parseInt(input.value) + delta;
-            val = Math.max(1, Math.min(10, val));
-            input.value = val;
-            input.classList.remove('skill-rated', 'skill-dormant');
-            input.classList.add(getSkillColorClass(val));
-        }
-
-        function setUnrecognizedFitness(index, value) {
-            const card = document.querySelector(`.player-input-card[data-index="${index}"]`);
-            // Store fitness value in card for state retention when toggling
-            card.dataset.fitness = value;
-        }
-
-        function handlePlayerNameChange(index) {
-            const card = document.querySelector(`.player-input-card[data-index="${index}"]`);
-            const input = card.querySelector('.player-input');
-            const currentName = input.value.trim();
-            const originalName = input.dataset.originalName;
-            const originalId = parseInt(input.dataset.originalId) || 0;
-
-            // Check if name changed from a recognized player
-            const wasRecognized = originalId > 0;
-            const nameChanged = currentName !== originalName;
-            const shouldBeUnrecognized = !wasRecognized || nameChanged;
-
-            // Update card state
-            const hasControls = card.querySelector('.inline-controls');
-            const considerFitness = document.getElementById('consider-fitness').checked;
-
-            if (shouldBeUnrecognized && !hasControls) {
-                // Add unrecognized state
-                card.dataset.unrecognized = 'true';
-                card.insertAdjacentHTML('beforeend', renderInlineControls(index, 5, 2, considerFitness));
-            } else if (!shouldBeUnrecognized && hasControls) {
-                // Remove unrecognized state (name reverted to original recognized player)
-                card.dataset.unrecognized = 'false';
-                hasControls.remove();
-            }
-
-            validatePlayerInputs();
-        }
-
-        // Toggle fitness switch - dynamically show/hide fitness controls for unrecognized players
-        function toggleFitness() {
-            const toggle = document.getElementById('fitness-toggle');
-            const checkbox = document.getElementById('consider-fitness');
-            const isActive = toggle.classList.contains('active');
-
-            if (isActive) {
-                toggle.classList.remove('active');
-                toggle.setAttribute('aria-checked', 'false');
-                checkbox.checked = false;
-            } else {
-                toggle.classList.add('active');
-                toggle.setAttribute('aria-checked', 'true');
-                checkbox.checked = true;
-            }
-
-            // Update fitness control visibility for all unrecognized player cards
-            const showFitness = checkbox.checked;
-            document.querySelectorAll('.player-input-card[data-unrecognized="true"]').forEach(card => {
-                const fitnessSelect = card.querySelector('.fitness-select-compact');
-                if (showFitness && !fitnessSelect) {
-                    // Add fitness select - get current fitness value from data or default to 2 (Ok)
-                    const inlineControls = card.querySelector('.inline-controls');
-                    if (inlineControls) {
-                        const existingFitness = parseInt(card.dataset.fitness) || 2;
-                        const fitnessHtml = `
-                            <select class="fitness-select-compact" onchange="setUnrecognizedFitness(${card.dataset.index}, this.value)" data-index="${card.dataset.index}">
-                                ${FITNESS_OPTIONS.map(f => `
-                                    <option value="${f.value}" ${existingFitness === f.value ? 'selected' : ''}>${f.label}</option>
-                                `).join('')}
-                            </select>
-                        `;
-                        inlineControls.insertAdjacentHTML('afterbegin', fitnessHtml);
-                    }
-                } else if (!showFitness && fitnessSelect) {
-                    // Store current fitness value before hiding
-                    card.dataset.fitness = fitnessSelect.value;
-                    fitnessSelect.remove();
-                }
-            });
-        }
-
-        function validatePlayerInputs() {
-            const inputs = document.querySelectorAll('.player-input');
-            let validCount = 0;
-
-            inputs.forEach(input => {
-                const val = input.value.trim();
-                if (val.length >= 2) {
-                    validCount++;
-                    input.classList.remove('border-red-500');
-                } else if (val.length > 0) {
-                    input.classList.add('border-red-500');
-                } else {
-                    input.classList.remove('border-red-500');
-                }
-            });
-
-            const btn = document.getElementById('generate-btn');
-            btn.disabled = validCount !== 12;
-        }
-
-        // ============ Admin: Generate Teams ============
-        async function generateTeams() {
-            // Collect current player names from the review inputs
-            const cards = document.querySelectorAll('.player-input-card');
-            const currentPlayerNames = [];
-            cards.forEach(card => {
-                const input = card.querySelector('.player-input');
-                const name = input.value.trim();
-                if (name) currentPlayerNames.push(name);
-            });
-
-            // Check if teams are already saved AND match current players
+        async function submitGuest(force) {
+            if (!guestSheetState) return;
+            const state = guestSheetState;
+            const name = document.getElementById('guest-name').value.trim();
+            const fitness = parseInt(document.getElementById('guest-fitness').value, 10) || 2;
+            if (!name) { showGuestError('Name is required.'); return; }
+            const confirmBtn = document.getElementById('guest-confirm-btn');
+            confirmBtn.disabled = true;
+            document.getElementById('guest-error').classList.add('hidden');
             try {
-                const draftRes = await fetch('/api/draft/current');
-                if (draftRes.ok) {
-                    const draft = await draftRes.json();
-                    if (draft.blue_team && draft.blue_team.length > 0 && draft.white_team && draft.white_team.length > 0) {
-                        // Check if saved teams match current players
-                        const savedNames = [...draft.blue_team, ...draft.white_team].sort();
-                        const currentNames = currentPlayerNames.sort();
+                let res;
+                if (state.mode === 'edit') {
+                    res = await fetch(`/api/guests/${state.id}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name, skill: state.skill, fitness })
+                    });
+                } else {
+                    const body = { name, skill: state.skill, fitness };
+                    const phone = document.getElementById('guest-phone').value.trim();
+                    if (phone) body.phone = phone;
+                    if (state.alias) body.alias = state.alias;
+                    if (force) body.force = true;
+                    res = await fetch('/api/guests', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    });
+                }
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 409 && Array.isArray(data.candidates)) {
+                    showGuestDuplicates(data.candidates, data.error);
+                    return;
+                }
+                if (!res.ok) {
+                    showGuestError(data.error || 'Could not save guest.');
+                    return;
+                }
+                // Saved: reflect locally, auto-select if there is room.
+                const fitnessLabel = FITNESS_OPTIONS.find(f => f.value === fitness)?.label || 'Ok';
+                const existing = allPlayers.find(pl => pl.id === data.id);
+                if (existing) {
+                    existing.name = data.name;
+                    existing.is_guest = true;
+                    existing.my_skill_rating = state.skill;
+                    existing.my_fitness_rating = fitnessLabel;
+                } else {
+                    allPlayers.push({
+                        id: data.id, name: data.name, tier: 3, is_guest: true, is_self: false,
+                        my_skill_rating: state.skill, my_fitness_rating: fitnessLabel
+                    });
+                }
+                ratings[data.id] = { skill: state.skill, fitness };
+                touched.add(data.id);
+                updateRatingRowName(data.id, data.name, true);
+                const fromWho = state.fromWho;
+                guestSheetState = null;
+                hideGuestSheet();
+                selectIfRoom(data.id);
+                if (fromWho) advanceWhoQueue();
+            } catch (err) {
+                showGuestError('Connection error. Try again.');
+            } finally {
+                confirmBtn.disabled = false;
+            }
+        }
 
-                        if (savedNames.length === currentNames.length &&
-                            savedNames.every((name, i) => name === currentNames[i])) {
-                            // Teams match current players - show them
-                            showSavedTeams(draft.blue_team, draft.white_team);
-                            return;
+        function showGuestDuplicates(candidates, errorMsg) {
+            if (guestSheetState) guestSheetState.candidates = candidates;
+            const box = document.getElementById('guest-duplicates');
+            const createAnyway = guestSheetState && guestSheetState.mode === 'create'
+                ? '<button class="candidate-btn" onclick="submitGuest(true)">Create anyway</button>'
+                : '';
+            box.innerHTML = '<p class="text-sm text-text-secondary">Did you mean\u2026?</p>' +
+                candidates.map(c => `
+                    <button class="candidate-btn" onclick="pickGuestCandidate(${c.id})">
+                        <span class="player-name-text">${escapeHtml(c.name)}</span>${guestTagHtml(c)}
+                    </button>`).join('') + createAnyway;
+            box.classList.remove('hidden');
+            if (errorMsg) showGuestError(errorMsg);
+        }
+
+        async function pickGuestCandidate(playerId) {
+            if (!guestSheetState) return;
+            const state = guestSheetState;
+            if (!allPlayers.some(pl => pl.id === playerId)) {
+                const cand = (state.candidates || []).find(c => c.id === playerId) || {};
+                allPlayers.push({ id: playerId, name: cand.name || '', tier: 3, is_guest: !!cand.is_guest, is_self: false });
+            }
+            if (state.fromWho && unresolvedQueue.length > 0) {
+                try {
+                    if (!(await saveWhoAlias(unresolvedQueue[0], playerId))) {
+                        showGuestError('Could not save that match. Try again.');
+                        return;
+                    }
+                } catch (err) {
+                    showGuestError('Connection error. Try again.');
+                    return;
+                }
+            }
+            const fromWho = state.fromWho;
+            guestSheetState = null;
+            hideGuestSheet();
+            selectIfRoom(playerId);
+            if (fromWho) advanceWhoQueue();
+        }
+
+        function updateRatingRowName(playerId, name, isGuest) {
+            const row = document.querySelector(`#players-list [data-player-id="${playerId}"]`);
+            const nameEl = row ? row.querySelector('.font-medium') : null;
+            if (nameEl) {
+                nameEl.innerHTML = escapeHtml(name) + (isGuest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : '');
+            }
+        }
+
+        // ---- Make regular (admin): guest -> regular, same record ----
+        function openMakeRegular(playerId) {
+            const player = allPlayers.find(pl => pl.id === playerId);
+            if (!player) return;
+            makeRegularPlayerId = playerId;
+            document.getElementById('make-regular-name').value = player.name;
+            document.getElementById('make-regular-phone').value = '';
+            document.getElementById('make-regular-tier').value = '3';
+            document.getElementById('make-regular-error').classList.add('hidden');
+            const sheet = document.getElementById('make-regular-sheet');
+            sheet.classList.remove('hidden');
+            sheet.classList.add('flex');
+        }
+
+        function closeMakeRegular() {
+            makeRegularPlayerId = null;
+            const sheet = document.getElementById('make-regular-sheet');
+            sheet.classList.add('hidden');
+            sheet.classList.remove('flex');
+        }
+
+        async function submitMakeRegular() {
+            if (!makeRegularPlayerId) return;
+            const errorEl = document.getElementById('make-regular-error');
+            const name = document.getElementById('make-regular-name').value.trim();
+            const phone = document.getElementById('make-regular-phone').value.trim();
+            const tier = parseInt(document.getElementById('make-regular-tier').value, 10);
+            const showError = msg => { errorEl.textContent = msg; errorEl.classList.remove('hidden'); };
+            if (!name) { showError('Name is required.'); return; }
+            if (!phone) { showError('Phone is required.'); return; }
+            const submitBtn = document.getElementById('make-regular-submit');
+            submitBtn.disabled = true;
+            try {
+                const res = await fetch(`/api/admin/players/${makeRegularPlayerId}/make-regular`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, phone, tier })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) { showError(data.error || 'Could not make regular.'); return; }
+                closeMakeRegular();
+                showToast(`${name} is now a regular player`);
+                await loadPlayers();
+            } catch (err) {
+                showError('Connection error. Try again.');
+            } finally {
+                submitBtn.disabled = false;
+            }
+        }
+
+        // ---- Generate teams from the selected 12 ----
+        async function generateTeams() {
+            if (selectedPlayers.size !== 12 || isGeneratingTeams) return;
+            isGeneratingTeams = true;
+            showGenerateError('');
+            updateSelectionCounter();
+            try {
+                // The shared draft must hold this exact selection first.
+                if (!(await flushDraftAutosave())) {
+                    showGenerateError('Could not save the selection. Retry saving, then generate.');
+                    return;
+                }
+                const selectedNames = [...selectedPlayers]
+                    .map(id => (allPlayers.find(pl => pl.id === id) || {}).name)
+                    .filter(Boolean)
+                    .sort();
+                // Saved teams for this exact 12 are shown as-is.
+                try {
+                    const draftRes = await fetch('/api/draft/current');
+                    if (draftRes.ok) {
+                        const draft = await draftRes.json();
+                        if (draft.blue_team?.length && draft.white_team?.length) {
+                            const savedNames = [...draft.blue_team, ...draft.white_team].sort();
+                            if (savedNames.length === selectedNames.length &&
+                                savedNames.every((n, i) => n === selectedNames[i])) {
+                                showSavedTeams(draft.blue_team, draft.white_team);
+                                return;
+                            }
                         }
                     }
-                }
-            } catch (e) {
-                // Continue to generate new teams
-            }
+                } catch (e) { /* fall through to generating */ }
 
-            // Generate new teams
-            const players = [];
-
-            cards.forEach((card, index) => {
-                const input = card.querySelector('.player-input');
-                const name = input.value.trim();
-                const originalId = parseInt(input.dataset.originalId) || 0;
-                const originalName = input.dataset.originalName || '';
-
-                // Check if this is a recognized player with unchanged name
-                if (originalId > 0 && name === originalName) {
-                    // Name unchanged, use original ID
-                    players.push({ id: originalId });
-                } else {
-                    // Name changed or originally unrecognized - include skill/fitness if available
-                    const playerData = { name };
-
-                    // Get skill from counter widget
-                    const skillInput = card.querySelector('.inline-controls .skill-display');
-                    if (skillInput) {
-                        playerData.skill = parseInt(skillInput.value);
-                    }
-
-                    // Get fitness from select or card data
-                    const fitnessSelect = card.querySelector('.fitness-select-compact');
-                    if (fitnessSelect) {
-                        playerData.fitness = parseInt(fitnessSelect.value);
-                    } else if (card.dataset.fitness) {
-                        playerData.fitness = parseInt(card.dataset.fitness);
-                    }
-
-                    players.push(playerData);
-                }
-            });
-
-            setGenerateFormDisabled(true);
-            document.getElementById('generate-loader').classList.remove('hidden');
-            document.getElementById('generate-error').classList.add('hidden');
-
-            try {
-                const considerFitness = document.getElementById('consider-fitness').checked;
                 const res = await fetch('/api/admin/generate-teams', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ players, consider_fitness: considerFitness })
+                    body: JSON.stringify({
+                        players: [...selectedPlayers].map(id => ({ id })),
+                        consider_fitness: true
+                    })
                 });
-
-                const data = await res.json();
-                document.getElementById('generate-loader').classList.add('hidden');
-
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     showGenerateError(data.error || 'Generation failed');
-                    setGenerateFormDisabled(false);
                     return;
                 }
-
                 showTeamsStep(data);
             } catch (err) {
-                document.getElementById('generate-loader').classList.add('hidden');
                 showGenerateError('Connection error');
-                setGenerateFormDisabled(false);
+            } finally {
+                isGeneratingTeams = false;
+                updateSelectionCounter();
             }
         }
 
-        function setGenerateFormDisabled(disabled) {
-            document.getElementById('generate-btn').disabled = disabled;
-            document.getElementById('consider-fitness').disabled = disabled;
-            document.getElementById('reset-changes-btn').disabled = disabled;
-            document.querySelectorAll('.player-input').forEach(input => input.disabled = disabled);
-        }
-
-        function showGenerateError(msg) {
-            const el = document.getElementById('generate-error');
-            el.textContent = msg;
-            el.classList.remove('hidden');
-        }
-
-        // ============ Admin: Teams Display ============
-        function showTeamsStep(data) {
-            document.getElementById('admin-step-edit').classList.add('hidden');
+        // ============ Teams Display ============
+        function showTeamsView() {
+            document.getElementById('view-manual-selection').classList.add('hidden');
+            document.getElementById('view-admin').classList.remove('hidden');
             document.getElementById('admin-step-teams').classList.remove('hidden');
-
             // Only admins save teams; everyone else can view/share.
-            const saveBtn = document.getElementById('save-teams-btn');
-            saveBtn.classList.toggle('hidden', !isAdmin);
-
-            // Scroll to top of page
+            document.getElementById('save-teams-btn').classList.toggle('hidden', !isAdmin);
             window.scrollTo(0, 0);
+        }
 
-            // Store teams with skills for swapping calculations
-            whiteTeam = data.home.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
-            blueTeam = data.away.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
-            teamSkills = {
-                white: data.home.total_skill,
-                blue: data.away.total_skill
-            };
+        function goBackToSelection() {
+            document.getElementById('view-admin').classList.add('hidden');
+            document.getElementById('admin-step-teams').classList.add('hidden');
+            document.getElementById('view-manual-selection').classList.remove('hidden');
+            renderPlayerSelectionList();
+            updateSelectionCounter();
+        }
 
+        function showTeamsStep(data) {
+            showTeamsView();
+            // Ratings are stripped server-side; names and IDs only.
+            whiteTeam = data.home.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
+            blueTeam = data.away.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
+            teamSkills = { white: 0, blue: 0 };
             renderTeams();
         }
 
         // Show previously saved teams (from draft)
         function showSavedTeams(savedBlueTeam, savedWhiteTeam) {
-            document.getElementById('admin-step-edit').classList.add('hidden');
-            document.getElementById('admin-step-teams').classList.remove('hidden');
-
-            // Only admins save teams; everyone else can view/share.
-            const saveBtn = document.getElementById('save-teams-btn');
-            saveBtn.classList.toggle('hidden', !isAdmin);
-
-            // Scroll to top of page
-            window.scrollTo(0, 0);
-
-            // Store teams - saved teams only have names, no skill/fitness.
-            // Resolve IDs by unique name so re-saving keeps history linked.
+            showTeamsView();
+            // Saved teams carry names; resolve IDs by unique name so
+            // re-saving keeps history linked.
             const idByName = (name) => {
-                const matches = allPlayers.filter(p => p.name === name);
+                const matches = allPlayers.filter(pl => pl.name === name);
                 return matches.length === 1 ? matches[0].id : 0;
             };
-            whiteTeam = savedWhiteTeam.map(name => ({ id: idByName(name), name, skill: 5, fitness: 3 }));
-            blueTeam = savedBlueTeam.map(name => ({ id: idByName(name), name, skill: 5, fitness: 3 }));
+            whiteTeam = savedWhiteTeam.map(name => ({ id: idByName(name), name, skill: 0, fitness: 0 }));
+            blueTeam = savedBlueTeam.map(name => ({ id: idByName(name), name, skill: 0, fitness: 0 }));
             teamSkills = { white: 0, blue: 0 };
-
             renderTeams();
             showToast('Loaded saved teams');
         }
@@ -4372,8 +3788,8 @@
         }
 
         function updateTeamStats() {
-            const whiteSkill = whiteTeam.reduce((sum, p) => sum + p.skill, 0);
-            const blueSkill = blueTeam.reduce((sum, p) => sum + p.skill, 0);
+            const whiteSkill = whiteTeam.reduce((sum, p) => sum + (p.skill || 0), 0);
+            const blueSkill = blueTeam.reduce((sum, p) => sum + (p.skill || 0), 0);
             const delta = Math.abs(whiteSkill - blueSkill).toFixed(1);
 
             document.getElementById('team-stats').innerHTML = `
@@ -4558,55 +3974,22 @@
         async function saveTeamsToServer(options = {}) {
             const btn = document.getElementById('save-teams-btn');
             btn.disabled = true;
-
-            // Collect current guest names from the review inputs
-            const inputs = document.querySelectorAll('.player-input');
-            const currentGuestNames = [];
-            inputs.forEach(input => {
-                const originalId = parseInt(input.dataset.id);
-                if (!originalId || originalId <= 0) {
-                    currentGuestNames.push(input.value.trim());
-                }
-            });
-
             try {
-                // Save teams
                 const res = await fetch('/api/draft/teams', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        blue_team: blueTeam.map(p => p.name),
-                        white_team: whiteTeam.map(p => p.name),
-                        blue_team_ids: blueTeam.map(p => p.id || 0),
-                        white_team_ids: whiteTeam.map(p => p.id || 0)
+                        blue_team: blueTeam.map(pl => pl.name),
+                        white_team: whiteTeam.map(pl => pl.name),
+                        blue_team_ids: blueTeam.map(pl => pl.id || 0),
+                        white_team_ids: whiteTeam.map(pl => pl.id || 0)
                     })
                 });
-
                 if (!res.ok) {
-                    const data = await res.json();
+                    const data = await res.json().catch(() => ({}));
                     if (!options.silent) showToast(data.error || 'Failed to save teams');
                     return false;
                 }
-
-                // Also save updated guest names to draft
-                if (currentGuestNames.length > 0) {
-                    const playerIDs = [];
-                    inputs.forEach(input => {
-                        const originalId = parseInt(input.dataset.id);
-                        if (originalId > 0) {
-                            playerIDs.push(originalId);
-                        }
-                    });
-                    await fetch('/api/draft/current', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            player_ids: playerIDs,
-                            guest_names: currentGuestNames
-                        })
-                    });
-                }
-
                 if (!options.silent) showToast('Teams saved!');
                 return true;
             } catch (err) {
@@ -4619,48 +4002,29 @@
 
         // ============ Regenerate Teams ============
         async function regenerateTeams() {
-            // Collect current player inputs from the edit step
-            const inputs = document.querySelectorAll('.player-input');
-            const players = [];
-
-            inputs.forEach(input => {
-                const name = input.value.trim();
-                const originalId = parseInt(input.dataset.id);
-                const originalName = input.dataset.originalName || '';
-
-                if (originalId > 0 && name === originalName) {
-                    players.push({ id: originalId });
-                } else {
-                    players.push({ name });
-                }
-            });
-
+            if (selectedPlayers.size !== 12) {
+                showToast('Select 12 players first');
+                return;
+            }
             const regenerateBtn = document.getElementById('regenerate-btn');
             regenerateBtn.disabled = true;
-
             try {
-                const considerFitness = document.getElementById('consider-fitness').checked;
                 const res = await fetch('/api/admin/generate-teams', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ players, consider_fitness: considerFitness })
+                    body: JSON.stringify({
+                        players: [...selectedPlayers].map(id => ({ id })),
+                        consider_fitness: true
+                    })
                 });
-
-                const data = await res.json();
-
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     showToast(data.error || 'Regeneration failed');
                     return;
                 }
-
-                // Update teams with new data
-                whiteTeam = data.home.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
-                blueTeam = data.away.players.map(p => ({ id: p.id || 0, name: p.name, skill: p.base_skill_rating, fitness: p.base_fitness_rating }));
-                teamSkills = {
-                    white: data.home.total_skill,
-                    blue: data.away.total_skill
-                };
-
+                whiteTeam = data.home.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
+                blueTeam = data.away.players.map(pl => ({ id: pl.id || 0, name: pl.name, skill: 0, fitness: 0 }));
+                teamSkills = { white: 0, blue: 0 };
                 renderTeams();
                 showToast('Teams regenerated');
             } catch (err) {
@@ -4923,88 +4287,6 @@
                 toast.classList.remove('opacity-100');
                 toast.classList.add('opacity-0');
             }, 2000);
-        }
-
-        // ============ Reset ============
-        function resetUpload() {
-            document.getElementById('admin-step-upload').classList.remove('hidden');
-            document.getElementById('admin-step-resolve').classList.add('hidden');
-            document.getElementById('admin-step-manual').classList.add('hidden');
-            document.getElementById('admin-step-edit').classList.add('hidden');
-            document.getElementById('admin-step-teams').classList.add('hidden');
-            document.getElementById('view-manual-selection').classList.add('hidden');
-            document.getElementById('file-input').value = '';
-            document.getElementById('upload-error').classList.add('hidden');
-            document.getElementById('generate-btn').disabled = true;
-            // Reset drop zone state
-            setDropZoneLoading(false);
-            document.getElementById('drop-zone').style.pointerEvents = '';
-            // Clear resolve state
-            unresolvedPlayers = [];
-            registeredPlayers = [];
-            parsedPlayers = [];
-            selectedPlayers = new Set();
-            guestCount = 0;
-            cameFromManualStep = false;
-            cameFromResolveStep = false;
-        }
-
-        function resetPlayerChanges() {
-            // Re-render the entire edit step with original data
-            if (originalPlayersData.length > 0) {
-                showEditStep(originalPlayersData);
-            }
-        }
-
-        function goBackToUpload() {
-            // If we came from the resolve step, go back there instead of all the way to upload
-            if (cameFromResolveStep) {
-                document.getElementById('admin-step-edit').classList.add('hidden');
-                document.getElementById('admin-step-resolve').classList.remove('hidden');
-                cameFromResolveStep = false; // Reset for next navigation
-                return;
-            }
-
-            // If we came from the manual selection step, go back there
-            if (cameFromManualStep) {
-                document.getElementById('admin-step-edit').classList.add('hidden');
-                // Show manual selection as top-level view
-                document.getElementById('view-admin').classList.add('hidden');
-                document.getElementById('view-manual-selection').classList.remove('hidden');
-                // Keep nav tabs visible
-                document.getElementById('nav-tabs').classList.remove('hidden');
-                document.querySelectorAll('.bottom-nav .nav-tab').forEach(t => t.classList.remove('active'));
-                document.getElementById('tab-admin').classList.add('active');
-                document.getElementById('tab-admin').setAttribute('aria-current', 'page');
-                cameFromManualStep = false; // Reset for next navigation
-                // Re-render with previous selections preserved
-                renderPlayerSelectionList();
-                updateSelectionCounter();
-                return;
-            }
-
-            // Otherwise, go all the way back to upload
-            document.getElementById('admin-step-upload').classList.remove('hidden');
-            document.getElementById('admin-step-resolve').classList.add('hidden');
-            document.getElementById('admin-step-edit').classList.add('hidden');
-            document.getElementById('admin-step-manual').classList.add('hidden');
-            document.getElementById('file-input').value = '';
-            document.getElementById('upload-error').classList.add('hidden');
-            // Reset drop zone state
-            setDropZoneLoading(false);
-            document.getElementById('drop-zone').style.pointerEvents = '';
-            // Clear resolve state
-            unresolvedPlayers = [];
-            registeredPlayers = [];
-            parsedPlayers = [];
-            selectedPlayers = new Set();
-            guestCount = 0;
-        }
-
-        function goBackToReview() {
-            document.getElementById('admin-step-edit').classList.remove('hidden');
-            document.getElementById('admin-step-teams').classList.add('hidden');
-            setGenerateFormDisabled(false);
         }
 
         // ============ Utilities ============
