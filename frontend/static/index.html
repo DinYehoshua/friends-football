@@ -612,14 +612,11 @@
                 gap: 8px;
                 padding: 12px 12px;
             }
-            /* Rate view - adjust for taller mobile nav */
-            #view-rate {
-                height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom)) !important;
-            }
-            /* Manual selection view - adjust for taller mobile nav */
-            #view-manual-selection {
-                height: calc(100dvh - 56px - 58px - env(safe-area-inset-bottom)) !important;
-            }
+            /* Locked screens (Ratings/Generate) fill the space main
+               leaves between brand bar and floating nav via flex —
+               see body.no-page-scroll rules. No per-view height math:
+               the old calc() heights ignored main's own padding and
+               the safe-area top, so the roster slid under the nav. */
             /* Rate Friends - Roster header must match row columns */
             #view-rate .roster-header {
                 grid-template-columns: 1fr 90px 110px;
@@ -756,41 +753,44 @@
             }
         }
 
-        /* ===== My Stats tiles ===== */
-        .stat-tiles {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
+        /* ===== My Stats: one slim strip (Din, 2026-12-26) =====
+           Six key numbers in a single row so players are visible
+           immediately on entering Ratings; full labels kept. */
+        .stats-caption {
+            font-size: 11px; font-weight: 700; letter-spacing: 0.06em;
+            text-transform: uppercase; color: #9DB8A8;
         }
-        .stat-tile {
-            background: rgba(255,255,255,0.06);
-            border: 1px solid rgba(255,255,255,0.10);
-            border-radius: 14px;
-            padding: 10px 4px 8px;
-            text-align: center;
+        .stats-period { font-size: 11px; color: #9DB8A8; }
+        .stat-strip { display: flex; align-items: stretch; }
+        .stat-cell { flex: 1 1 0; min-width: 0; text-align: center; padding: 2px 0 1px; }
+        .stat-cell + .stat-cell { border-left: 1px solid rgba(255,255,255,0.10); }
+        .stat-cell .stat-value {
+            display: block; font-size: 18px; font-weight: 800;
+            line-height: 1.15; color: #FFFFFF; white-space: nowrap;
         }
-        .stat-tile .stat-label {
-            display: block;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.06em;
-            text-transform: uppercase;
-            color: #9DB8A8;
-            white-space: nowrap;
+        .stat-cell .stat-label {
+            display: block; font-size: 9.5px; font-weight: 700;
+            letter-spacing: 0.05em; text-transform: uppercase;
+            color: #9DB8A8; white-space: nowrap;
         }
-        .stat-tile .stat-value {
-            display: block;
-            font-size: 26px;
-            font-weight: 800;
-            line-height: 1.2;
-            color: #FFFFFF;
-            white-space: nowrap;
-        }
-        .stat-tile.stat-win .stat-value { color: #7CFFC4; }
-        .stat-tile.stat-draw .stat-value { color: #FFD60A; }
-        .stat-tile.stat-loss .stat-value { color: #FF6961; }
+        .stat-cell.stat-win .stat-value { color: #7CFFC4; }
+        .stat-cell.stat-draw .stat-value { color: #FFD60A; }
+        .stat-cell.stat-loss .stat-value { color: #FF6961; }
         html.no-page-scroll, body.no-page-scroll { overflow: hidden; overscroll-behavior: none; height: 100dvh; }
         body.no-page-scroll { position: fixed; inset: 0; width: 100%; }
+        /* Locked screens: main is exactly the viewport, padded for the
+           fixed brand bar (top, inline style) and the floating nav
+           (bottom: nav ~55px + 8px offset + breathing room). The
+           active view flex-fills what remains and only its inner list
+           scrolls — page itself never scrolls on Ratings/Generate. */
+        body.no-page-scroll main {
+            height: 100dvh; min-height: 0;
+            display: flex; flex-direction: column;
+            box-sizing: border-box;
+            padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+        }
+        #view-rate, #view-manual-selection { flex: 1 1 auto; min-height: 0; }
+        #view-rate .roster-container { min-height: 0; }
         /* Brand header: always fixed at top (Din); content scrolls
            under a soft blur/gradient, no separator line */
         .brand-bar {
@@ -1133,13 +1133,6 @@
             border-bottom: 1px solid rgba(255,255,255,0.14);
         }
         .roster-header span { color: var(--ink-soft); }
-        /* My Stats tiles: lighter glass, same family as History */
-        .stat-tile {
-            background: linear-gradient(180deg, rgba(255,255,255,0.10), rgba(255,255,255,0.04));
-            border: var(--glass-border);
-            border-radius: 16px;
-            box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
-        }
         /* Pill controls: fitness dropdown + skill stepper, no gray boxes */
         .fitness-select {
             background-color: var(--glass-bg);
@@ -1324,9 +1317,11 @@
             color: rgba(255,255,255,0.32); letter-spacing: 0.04em;
         }
         /* Actions swap (pills <-> Generate Teams) + row regroup motion */
+        /* No translateY: the entering row must not ghost over the
+           search row below it during the 11<->12 swap */
         @keyframes swap-in {
-            from { opacity: 0; transform: translateY(6px) scale(0.99); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
+            from { opacity: 0; transform: scale(0.995); }
+            to { opacity: 1; transform: scale(1); }
         }
         .swap-in { animation: swap-in 0.32s cubic-bezier(0.22,0.9,0.28,1); }
         @keyframes row-enter {
@@ -1537,8 +1532,8 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 76px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
-            <div class="p-4 pb-2 flex items-start justify-between gap-3">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto w-full overflow-hidden">
+            <div class="px-4 pt-3 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="screen-title">Ratings</h2>
                     <p id="rate-subtitle" class="privacy-note mt-1">Ratings are anonymous — nobody sees who rated whom.</p>
@@ -1546,17 +1541,19 @@
                 <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New player</button>
             </div>
 
-            <!-- My Stats (last 365 days, from Match History) -->
-            <div id="my-stats" class="glass-card mx-4 mb-3 px-4 py-3 hidden">
-                <div class="flex items-center justify-between">
-                    <span class="text-sm font-semibold">My Stats</span>
-                    <span class="text-xs text-text-secondary">Last 365 days</span>
+            <!-- My Stats (last 365 days, from Match History): one slim
+                 strip so the players are visible right away -->
+            <div id="my-stats" class="glass-card mx-4 mb-3 px-3 pt-2 pb-2 hidden">
+                <div class="flex items-baseline justify-between px-1">
+                    <span class="stats-caption">My Stats</span>
+                    <span class="stats-period">Last 365 days</span>
                 </div>
-                <div id="my-stats-body" class="mt-2 text-sm text-text-secondary">Loading…</div>
+                <div id="my-stats-body" class="mt-1 text-sm text-text-secondary">Loading…</div>
             </div>
 
-            <!-- Roster with charcoal container -->
-            <div id="roster-scroll" class="roster-container flex-1 mx-4 mb-3">
+            <!-- Roster: only this list scrolls; its bottom clears the
+                 floating nav via main's locked-screen padding -->
+            <div id="roster-scroll" class="roster-container flex-1 min-h-0 mx-4">
                 <!-- Table header -->
                 <div class="roster-header">
                     <span>Player</span>
@@ -1644,7 +1641,7 @@
         </div>
 
         <!-- View D: Generate — Who's playing (one shared screen) -->
-        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 76px - env(safe-area-inset-bottom));">
+        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden">
             <div id="manual-selection-header" class="flex-shrink-0">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-3">
                     <div class="flex items-center justify-between mb-2">
@@ -2465,19 +2462,19 @@
                 const st = await res.json();
                 card.classList.remove('hidden');
                 if (st.played === 0) {
-                    body.textContent = 'No matches in the last 365 days yet — your record will build up from Match History.';
+                    body.textContent = 'No matches yet — your record builds up from Match History.';
                     return;
                 }
                 const winPct = st.scored_matches > 0 ? `${Math.round(st.win_percent)}%` : '—';
-                const tile = (label, value, cls = '') =>
-                    `<div class="stat-tile ${cls}"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div>`;
-                body.innerHTML = `<div class="stat-tiles">` +
-                    tile('Played', st.played) +
-                    tile('Wins', st.wins, 'stat-win') +
-                    tile('Draws', st.draws, 'stat-draw') +
-                    tile('Losses', st.losses, 'stat-loss') +
-                    tile('⚽ Goals', st.goals || 0) +
-                    tile('Win %', winPct) +
+                const cell = (label, value, cls = '') =>
+                    `<div class="stat-cell ${cls}"><span class="stat-value">${value}</span><span class="stat-label">${label}</span></div>`;
+                body.innerHTML = `<div class="stat-strip">` +
+                    cell('Played', st.played) +
+                    cell('Wins', st.wins, 'stat-win') +
+                    cell('Draws', st.draws, 'stat-draw') +
+                    cell('Losses', st.losses, 'stat-loss') +
+                    cell('⚽ Goals', st.goals || 0) +
+                    cell('Win %', winPct) +
                     `</div>`;
             } catch (err) {
                 body.innerHTML = 'Could not load your stats. <button class="history-action-btn state-retry-btn" onclick="loadMyStats()">Retry</button>';
