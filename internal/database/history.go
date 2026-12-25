@@ -1093,3 +1093,38 @@ func GetAttendanceCountsAt(now time.Time) (map[int]int, error) {
 	}
 	return counts, nil
 }
+
+// LatestMatchPlayerIDs returns the player IDs who played in the most
+// recent due match (the latest Saturday whose 19:30 cutoff has passed
+// and that actually has a saved match; skipped Saturdays have no match
+// row). Ratings uses it to keep last Saturday's guests in the main flow
+// (PR12). It exposes membership only, never counts or ratings.
+func LatestMatchPlayerIDs() (map[int]bool, error) {
+	return LatestMatchPlayerIDsAt(time.Now())
+}
+
+// LatestMatchPlayerIDsAt is LatestMatchPlayerIDs with a supplied time.
+func LatestMatchPlayerIDsAt(now time.Time) (map[int]bool, error) {
+	ids := map[int]bool{}
+	query := fmt.Sprintf(`
+		SELECT mp.player_id
+		FROM match_players mp
+		JOIN matches m ON m.id = mp.match_id
+		WHERE mp.player_id IS NOT NULL
+		  AND m.match_date = (
+			SELECT MAX(match_date) FROM matches WHERE match_date <= %s
+		  )`, Placeholder(1))
+	rows, err := DB.Query(query, LatestDueSaturday(now))
+	if err != nil {
+		return ids, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			return ids, err
+		}
+		ids[id] = true
+	}
+	return ids, rows.Err()
+}

@@ -384,7 +384,8 @@
         .player-select-card {
             display: flex;
             align-items: center;
-            padding: 10px 12px;
+            padding: 8px 12px;
+            min-height: 44px;
             background: rgba(255,255,255,0.06);
             border: 1px solid rgba(255,255,255,0.12);
             border-radius: 8px;
@@ -397,8 +398,9 @@
             transform: scale(0.98);
         }
         .player-select-card.selected {
-            border-color: #30D158;
-            background: rgba(48, 209, 88, 0.12);
+            border-color: var(--mint-border);
+            background: linear-gradient(180deg, rgba(124,255,196,0.14), rgba(124,255,196,0.06));
+            box-shadow: var(--mint-glow), inset 0 1px 0 rgba(255,255,255,0.10);
         }
         .player-select-card.disabled {
             opacity: 0.4;
@@ -411,10 +413,10 @@
             color: #FFFFFF;
         }
         .player-select-card .check-indicator {
-            width: 20px;
-            height: 20px;
+            width: 22px;
+            height: 22px;
             border-radius: 50%;
-            border: 2px solid #48484A;
+            border: 2px solid rgba(255,255,255,0.35);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -423,8 +425,9 @@
             flex-shrink: 0;
         }
         .player-select-card.selected .check-indicator {
-            background: #30D158;
-            border-color: #30D158;
+            background: var(--mint);
+            border-color: var(--mint);
+            box-shadow: 0 0 10px rgba(124,255,196,0.65);
         }
         .player-select-card .check-indicator::after {
             content: '';
@@ -443,9 +446,20 @@
         .selection-counter {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            font-size: 14px;
-            font-weight: 600;
+            gap: 7px;
+            font-size: 16px;
+            font-weight: 700;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: var(--glass-bg);
+            border: var(--glass-border);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.10);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .selection-counter svg { width: 20px; height: 20px; color: var(--mint); flex-shrink: 0; }
+        .selection-counter.complete {
+            border-color: var(--mint-border);
+            box-shadow: var(--mint-glow), inset 0 1px 0 rgba(255,255,255,0.10);
         }
         .selection-counter .count {
             color: #30D158;
@@ -710,7 +724,7 @@
         /* Keep sticky action footers above the bottom nav on mobile */
         @media (max-width: 768px) {
             .mobile-sticky-footer {
-                bottom: calc(58px + env(safe-area-inset-bottom));
+                bottom: calc(92px + env(safe-area-inset-bottom));
             }
         }
 
@@ -1061,6 +1075,11 @@
             --ink: #FFFFFF;
             --ink-soft: #C7E6D2;
             --ink-faint: rgba(255,255,255,0.45);
+            /* Mint/teal neon, same glow as the logo (PR12) */
+            --mint: #7CFFC4;
+            --mint-border: rgba(124,255,196,0.55);
+            --mint-bg: rgba(124,255,196,0.10);
+            --mint-glow: 0 0 14px rgba(124,255,196,0.28);
         }
         .glass-card {
             background: var(--card-bg);
@@ -1142,7 +1161,7 @@
         .player-select-card {
             background: var(--glass-bg);
             border: var(--glass-border);
-            border-radius: 16px;
+            border-radius: 14px;
         }
         .btn-secondary {
             background: var(--glass-bg);
@@ -1171,8 +1190,8 @@
         }
         .player-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .guest-tag {
-            flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--ink-soft);
-            border: var(--glass-border); background: var(--glass-bg);
+            flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--mint);
+            border: 1px solid rgba(124,255,196,0.45); background: var(--mint-bg);
             border-radius: 999px; padding: 1px 8px;
         }
         .guest-edit-btn {
@@ -1183,10 +1202,11 @@
             -webkit-tap-highlight-color: transparent;
         }
         .guest-edit-btn:hover { background: var(--glass-bg-hover); border-color: var(--glass-border-hover); }
+        /* Compact inline pill: sits beside the name, never grows the row */
         .make-regular-btn {
-            font-size: 11px; font-weight: 600; color: var(--ink);
-            background: var(--glass-bg); border: var(--glass-border);
-            border-radius: 999px; padding: 2px 10px; margin-top: 4px;
+            flex-shrink: 0; font-size: 10.5px; font-weight: 600; color: var(--mint);
+            background: var(--mint-bg); border: 1px solid rgba(124,255,196,0.40);
+            border-radius: 999px; padding: 1px 8px; line-height: 1.5;
             -webkit-tap-highlight-color: transparent;
         }
         .make-regular-btn:hover { background: var(--glass-bg-hover); border-color: var(--glass-border-hover); }
@@ -1220,6 +1240,137 @@
         }
         .who-list { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
         .last-played { margin-left: auto; flex-shrink: 0; font-size: 12px; color: var(--ink-soft); }
+
+        /* ===== PR12: mint glass primary, grouped lists, transitions ===== */
+        .btn-mint {
+            background: linear-gradient(180deg, rgba(124,255,196,0.22), rgba(124,255,196,0.08));
+            border: 1px solid var(--mint-border);
+            border-radius: 999px;
+            color: var(--ink);
+            font-weight: 700;
+            box-shadow: var(--mint-glow), inset 0 1px 0 rgba(255,255,255,0.14);
+            transition: background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .btn-mint:hover { background: linear-gradient(180deg, rgba(124,255,196,0.30), rgba(124,255,196,0.12)); }
+        .btn-mint:active { transform: scale(0.99); }
+        .btn-mint:disabled { opacity: 0.5; cursor: not-allowed; }
+        /* One list, one scroll: small section headers, nothing pinned */
+        .list-section-header {
+            font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+            text-transform: uppercase; color: var(--ink-soft);
+            padding: 10px 4px 5px;
+        }
+        .list-section-header:first-child { padding-top: 2px; }
+        #player-selection-list .player-select-card { margin-bottom: 5px; }
+        .collapse-toggle {
+            display: flex; align-items: center; gap: 8px; width: 100%;
+            text-align: left; font-size: 13px; font-weight: 600; color: var(--ink-soft);
+            background: var(--glass-bg); border: var(--glass-border);
+            border-radius: 14px; padding: 9px 12px; margin-bottom: 5px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .collapse-toggle:hover { background: var(--glass-bg-hover); }
+        .collapse-toggle .chev { margin-left: auto; transition: transform 0.25s ease; color: var(--mint); }
+        .collapse-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
+        .show-all-toggle {
+            display: block; margin: 8px auto 0; font-size: 13px; font-weight: 600;
+            color: var(--ink-soft); background: var(--glass-bg); border: var(--glass-border);
+            border-radius: 999px; padding: 7px 16px;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .show-all-toggle:hover { background: var(--glass-bg-hover); }
+        /* Full-width glass search */
+        .search-input {
+            width: 100%; background: var(--glass-bg); border: var(--glass-border);
+            border-radius: 14px; padding: 10px 36px 10px 38px; font-size: 15px; color: var(--ink);
+        }
+        .search-input:focus { outline: none; border-color: var(--mint-border); box-shadow: var(--mint-glow); }
+        .search-input::placeholder { color: var(--ink-faint); }
+        .search-icon {
+            position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+            width: 17px; height: 17px; color: var(--ink-soft); pointer-events: none;
+        }
+        /* Phone placeholders must read as placeholders, not real numbers */
+        #make-regular-phone::placeholder, #add-player-phone::placeholder {
+            color: rgba(255,255,255,0.32); letter-spacing: 0.04em;
+        }
+        /* Actions swap (pills <-> Generate Teams) + row regroup motion */
+        @keyframes swap-in {
+            from { opacity: 0; transform: translateY(6px) scale(0.99); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .swap-in { animation: swap-in 0.32s cubic-bezier(0.22,0.9,0.28,1); }
+        @keyframes row-enter {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .row-enter { animation: row-enter 0.3s ease; }
+        @media (prefers-reduced-motion: reduce) {
+            .swap-in, .row-enter { animation: none; }
+            .collapse-toggle .chev { transition: none; }
+        }
+        /* Hidden merge page picks */
+        .merge-pick.selected {
+            border-color: var(--mint-border); background: var(--mint-bg);
+            box-shadow: var(--mint-glow);
+        }
+        .merge-pick:disabled { opacity: 0.35; }
+
+        /* ===== PR12 mock magic: mint icons, partial-glow rows, floating nav ===== */
+        .btn-icon { width: 17px; height: 17px; flex-shrink: 0; color: var(--mint);
+            filter: drop-shadow(0 0 5px rgba(124,255,196,0.75)); }
+        .history-action-btn, .btn-mint, .btn-secondary {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+        .search-icon { color: var(--mint); filter: drop-shadow(0 0 5px rgba(124,255,196,0.7)); }
+        .guest-edit-btn { color: var(--mint); }
+        .counter-btn.plus { color: var(--mint); text-shadow: 0 0 7px rgba(124,255,196,0.8); }
+        .selection-counter svg { filter: drop-shadow(0 0 5px rgba(124,255,196,0.75)); }
+        /* Selected row: partial neon edge — bright mint highlight runs along
+           the top edge and fades down the sides, soft glow, no hard border */
+        .player-select-card.selected {
+            position: relative;
+            border-color: rgba(124,255,196,0.28);
+            background: linear-gradient(180deg, rgba(124,255,196,0.16), rgba(124,255,196,0.05));
+            box-shadow: 0 0 16px rgba(124,255,196,0.20), inset 0 1px 0 rgba(124,255,196,0.55);
+        }
+        .player-select-card.selected::before {
+            content: ''; position: absolute; inset: 0; border-radius: inherit;
+            pointer-events: none;
+            background:
+                linear-gradient(90deg, transparent, rgba(124,255,196,0.95) 22%, rgba(190,255,226,1) 50%, rgba(124,255,196,0.95) 78%, transparent) top / 100% 1.5px no-repeat,
+                linear-gradient(180deg, rgba(124,255,196,0.85), transparent 65%) left / 1.5px 100% no-repeat,
+                linear-gradient(180deg, rgba(124,255,196,0.85), transparent 65%) right / 1.5px 100% no-repeat;
+            filter: drop-shadow(0 0 4px rgba(124,255,196,0.8));
+        }
+        /* Floating glass bottom nav (mockup) */
+        .bottom-nav {
+            left: 12px; right: 12px;
+            bottom: calc(10px + env(safe-area-inset-bottom));
+            max-width: 32rem; margin: 0 auto;
+            background: linear-gradient(180deg, rgba(16,74,45,0.72), rgba(4,32,20,0.86));
+            border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 24px;
+            box-shadow: 0 14px 36px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            padding-bottom: 0;
+        }
+        .bottom-nav-inner { padding: 6px; gap: 4px; }
+        .bottom-nav .nav-tab {
+            border-radius: 18px; padding: 7px 0 6px; color: rgba(255,255,255,0.55);
+            transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+        .bottom-nav .nav-tab svg { width: 23px; height: 23px; }
+        .bottom-nav .nav-tab.active {
+            color: var(--mint);
+            background: linear-gradient(180deg, rgba(124,255,196,0.20), rgba(124,255,196,0.07));
+            box-shadow: inset 0 1px 0 rgba(124,255,196,0.45), 0 0 18px rgba(124,255,196,0.25);
+        }
+        .bottom-nav .nav-tab.active svg { filter: drop-shadow(0 0 6px rgba(124,255,196,0.9)); }
+        .bottom-nav .nav-tab.active::after {
+            bottom: -6px; width: 54px; height: 3px; border-radius: 3px;
+            background: var(--mint); box-shadow: 0 0 12px rgba(124,255,196,0.95);
+        }
     </style>
 </head>
 <body class="bg-pitch text-text-primary">
@@ -1252,14 +1403,14 @@
                 <span>History</span>
             </button>
             <button id="tab-admin" class="nav-tab" onclick="showView('admin')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2"/><path d="M15 10V8"/><path d="M11.5 6.5h-2"/><path d="M20.5 6.5h-2"/><path d="m17.8 3.7 1.4-1.4"/><path d="m17.8 9.3 1.4 1.4"/><path d="m12.2 3.7-1.4-1.4"/><path d="m12.2 9.3-1.4 1.4"/><path d="m3 21 9-9"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span>Generate</span>
             </button>
         </div>
     </nav>
 
     <!-- Main Content -->
-    <main class="min-h-screen" style="padding-top: calc(66px + env(safe-area-inset-top)); padding-bottom: calc(64px + env(safe-area-inset-bottom));">
+    <main class="min-h-screen" style="padding-top: calc(66px + env(safe-area-inset-top)); padding-bottom: calc(100px + env(safe-area-inset-bottom));">
         <!-- View A: Login Screen (Google SSO Only) -->
         <div id="view-login" class="view p-4 max-w-md mx-auto mt-20">
             <div class="text-center mb-12">
@@ -1319,13 +1470,13 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="screen-title">Ratings</h2>
                     <p id="rate-subtitle" class="privacy-note mt-1">Ratings are anonymous — nobody sees who rated whom.</p>
                 </div>
-                <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
+                <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New player</button>
             </div>
 
             <!-- My Stats (last 365 days, from Match History) -->
@@ -1350,6 +1501,7 @@
                 <div id="players-list">
                     <!-- Roster rows rendered here -->
                 </div>
+                <div id="ratings-guests"></div>
                 <div id="players-sentinel" class="h-2"></div>
                 <div class="px-4 py-4 text-center">
                     <button class="remove-players-btn hidden history-action-btn" onclick="openRemovePlayersModal()">Remove players</button>
@@ -1425,12 +1577,13 @@
         </div>
 
         <!-- View D: Generate — Who's playing (one shared screen) -->
-        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 58px - env(safe-area-inset-bottom));">
+        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 92px - env(safe-area-inset-bottom));">
             <div id="manual-selection-header" class="flex-shrink-0">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-3">
                     <div class="flex items-center justify-between mb-2">
                         <h2 class="screen-title">Generate</h2>
-                        <div class="selection-counter" id="selection-counter">
+                        <div class="selection-counter" id="selection-counter" aria-label="Players selected">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                             <span class="count" id="selection-count">0</span>
                             <span class="max">/ 12</span>
                         </div>
@@ -1439,43 +1592,50 @@
                          Teams at exactly 12 (Din, 2026-12-24) -->
                     <div id="generate-actions" class="flex gap-2 mb-2">
                         <div id="generate-pills" class="flex gap-2 flex-1">
-                            <button id="upload-screenshots-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="document.getElementById('file-input').click()">Upload screenshots</button>
-                            <button id="add-guest-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="openAddGuest()">+ Add guest</button>
+                            <button id="upload-screenshots-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="document.getElementById('file-input').click()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>Upload screenshots</button>
+                            <button id="add-guest-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="openAddGuest()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add guest</button>
                         </div>
-                        <button id="generate-teams-btn" class="btn-primary flex-1 py-2.5 hidden disabled:opacity-50" onclick="generateTeams()">Generate Teams</button>
+                        <button id="generate-teams-btn" class="btn-mint flex-1 py-2.5 hidden" onclick="generateTeams()">Generate Teams</button>
                         <input type="file" id="file-input" accept=".zip,image/png,image/jpeg,image/webp" multiple class="hidden" onchange="handleFileSelect(event)">
                     </div>
-                    <p class="privacy-note mb-2">Privacy: screenshots are sent to Gemini only to identify who registered. The app does not store them.</p>
+                    <p id="upload-privacy-note" class="privacy-note mb-2 hidden">Privacy: screenshots are sent to Gemini only to identify who registered. The app does not store them.</p>
                     <p id="generate-error" class="text-red-500 text-sm mb-2 hidden whitespace-pre-line"></p>
-                    <div class="flex gap-2">
-                        <div class="relative flex-1">
-                            <input
-                                type="text"
-                                id="player-search-input"
-                                placeholder="Search players..."
-                                class="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 pr-8 text-sm focus:border-accent focus:outline-none transition-colors"
-                                oninput="onSearchInput()"
-                            >
-                            <button
-                                id="search-clear-btn"
-                                onclick="clearSearch()"
-                                class="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors hidden"
-                                aria-label="Clear search"
-                            >
-                                ✕
-                            </button>
-                        </div>
-                        <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
+                    <div class="relative">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                        <input
+                            type="text"
+                            id="player-search-input"
+                            placeholder="Search players..."
+                            class="search-input"
+                            oninput="onSearchInput()"
+                        >
+                        <button
+                            id="search-clear-btn"
+                            onclick="clearSearch()"
+                            class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors hidden"
+                            aria-label="Clear search"
+                        >
+                            ✕
+                        </button>
                     </div>
                 </div>
             </div>
 
             <div id="manual-selection-content" class="flex-1 overflow-y-auto min-h-0">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-6">
-                    <div id="player-selection-list" class="space-y-1.5"></div>
+                    <div id="player-selection-list"></div>
                 </div>
             </div>
             <div id="draft-autosave-status" class="autosave-toast" style="z-index: 90;" role="status" aria-live="polite"></div>
+        </div>
+
+        <!-- Hidden admin tool: merge duplicate guest records.
+             Reachable only by typing the #/admin/merge hash; there is
+             deliberately no button or link to it anywhere in the app. -->
+        <div id="view-merge" class="view hidden p-4 max-w-2xl mx-auto safe-bottom">
+            <h2 class="screen-title">Merge guests</h2>
+            <p class="privacy-note mt-1 mb-4">Same person, two guest records? Pick both, choose which record stays, and confirm. Ratings, aliases, match history and the draft selection move to the record that stays; the other record is removed.</p>
+            <div id="merge-body"></div>
         </div>
     </main>
 
@@ -1492,7 +1652,7 @@
                 </div>
                 <div id="add-player-phone-row">
                     <label for="add-player-phone" class="block text-sm text-text-secondary mb-1">Phone (for first sign-in)</label>
-                    <input type="tel" id="add-player-phone" placeholder="0501234567" dir="ltr"
+                    <input type="tel" id="add-player-phone" placeholder="05X-XXXXXXX" dir="ltr"
                         class="w-full bg-white/5 border border-white/15 rounded-lg px-3 py-2 text-sm focus:border-accent focus:outline-none">
                 </div>
                 <div>
@@ -1559,7 +1719,7 @@
                 <p id="guest-error" class="text-red-500 text-sm hidden"></p>
                 <div class="flex gap-3 pt-1">
                     <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors" onclick="cancelGuestSheet()">Cancel</button>
-                    <button id="guest-confirm-btn" class="flex-1 btn-primary py-2.5 text-sm disabled:opacity-50" onclick="submitGuest(false)">Add guest</button>
+                    <button id="guest-confirm-btn" class="flex-1 btn-mint py-2.5 text-sm" onclick="submitGuest(false)">Add guest</button>
                 </div>
             </div>
         </div>
@@ -1573,6 +1733,7 @@
                 <span id="who-queue-indicator" class="history-status hidden"></span>
             </div>
             <p id="who-sheet-meta" class="text-sm text-text-secondary mt-1 hidden"></p>
+            <p class="privacy-note mt-2">Privacy: screenshots are sent to Gemini only to identify who registered. The app does not store them.</p>
             <div id="who-candidates" class="space-y-2 mt-4"></div>
             <div class="relative mt-4">
                 <input type="text" id="who-search-input" placeholder="Search players..." class="sheet-input" oninput="renderWhoList()">
@@ -1581,7 +1742,7 @@
             <p id="who-error" class="text-red-500 text-sm mt-3 hidden"></p>
             <div class="flex gap-3 pt-4">
                 <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors" onclick="skipWho()">Skip</button>
-                <button class="flex-1 btn-primary py-2.5 text-sm" onclick="addWhoAsGuest()">Add as guest</button>
+                <button class="flex-1 btn-mint py-2.5 text-sm" onclick="addWhoAsGuest()">Add as guest</button>
             </div>
         </div>
     </div>
@@ -1597,7 +1758,7 @@
                 </div>
                 <div>
                     <label for="make-regular-phone" class="block text-sm text-text-secondary mb-1">Phone (for first sign-in)</label>
-                    <input type="tel" id="make-regular-phone" placeholder="0501234567" dir="ltr" class="sheet-input">
+                    <input type="tel" id="make-regular-phone" placeholder="05X-XXXXXXX" dir="ltr" class="sheet-input">
                 </div>
                 <div>
                     <label for="make-regular-tier" class="block text-sm text-text-secondary mb-1">Tier</label>
@@ -1611,7 +1772,7 @@
                 <p id="make-regular-error" class="text-red-500 text-sm hidden"></p>
                 <div class="flex gap-3 pt-1">
                     <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors" onclick="closeMakeRegular()">Cancel</button>
-                    <button id="make-regular-submit" class="flex-1 btn-primary py-2.5 text-sm disabled:opacity-50" onclick="submitMakeRegular()">Save</button>
+                    <button id="make-regular-submit" class="flex-1 btn-mint py-2.5 text-sm" onclick="submitMakeRegular()">Save</button>
                 </div>
             </div>
         </div>
@@ -1684,8 +1845,8 @@
 
         // ============ Views ============
         // Hash routing: #/ratings, #/history, #/generate.
-        const VIEW_HASHES = { rate: '#/ratings', history: '#/history', admin: '#/generate' };
-        const HASH_VIEWS = { '#/ratings': 'rate', '#/history': 'history', '#/generate': 'admin' };
+        const VIEW_HASHES = { rate: '#/ratings', history: '#/history', admin: '#/generate', merge: '#/admin/merge' };
+        const HASH_VIEWS = { '#/ratings': 'rate', '#/history': 'history', '#/generate': 'admin', '#/admin/merge': 'merge' };
         let currentView = null;
         let routingFromHash = false;
 
@@ -1720,6 +1881,9 @@
                 navTabs.classList.add('hidden');
             } else if (view === 'rate') {
                 document.getElementById('view-rate').classList.remove('hidden');
+                // Re-group: guests selected in Generate since the last
+                // load belong in the main flow now.
+                if (allPlayers.length > 0) renderPlayers(true);
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-rate').classList.add('active');
                 document.getElementById('tab-rate').setAttribute('aria-current', 'page');
@@ -1737,6 +1901,11 @@
                 document.getElementById('tab-admin').setAttribute('aria-current', 'page');
                 // Load the current draft
                 loadCurrentDraft();
+            } else if (view === 'merge') {
+                // Hidden admin tool, hash-only; no nav tab is active.
+                document.getElementById('view-merge').classList.remove('hidden');
+                navTabs.classList.remove('hidden');
+                loadMergePage();
             }
         }
 
@@ -1846,9 +2015,9 @@
                 }
             }
             const myGoalsBtn = m.is_participant
-                ? `<button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'goals')">⚽ My goals</button>` : '';
+                ? `<button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'goals')"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3 2.2-1.1 3.6h-3.8L9 10.2Z"/><path d="M12 3v5M20.5 9 15 10.2M17.5 19.5 13.9 13.8M6.5 19.5l3.6-5.7M3.5 9 9 10.2"/></svg>My goals</button>` : '';
             const editTeamsBtn = isAdmin
-                ? `<button id="edit-teams-btn-${m.match_date}" class="history-action-btn history-edit-teams" onclick="toggleTeamEditMode('${m.match_date}')">👬 Edit teams</button>` : '';
+                ? `<button id="edit-teams-btn-${m.match_date}" class="history-action-btn history-edit-teams" onclick="toggleTeamEditMode('${m.match_date}')"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Edit teams</button>` : '';
             const goalsPanel = m.is_participant ? `
                 <div id="panel-goals-${m.match_date}" class="history-panel hidden">
                     <label class="block text-sm text-[#B9D8C4] mb-2" for="my-goals-${m.match_date}">How many goals did you score?</label>
@@ -1883,7 +2052,7 @@
                             ${historyTeamHtml(m.blue, 'BLUES', 'blue')}
                         </div>
                         <div class="history-actions">
-                            <button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'result')">✏️ Edit result</button>
+                            <button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'result')"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>Edit result</button>
                             ${myGoalsBtn}
                             ${editTeamsBtn}
                         </div>
@@ -2096,7 +2265,7 @@
             const panel = document.getElementById('panel-teams-' + matchDate);
             const btn = document.getElementById('edit-teams-btn-' + matchDate);
             if (panel) panel.classList.add('hidden');
-            if (btn) btn.textContent = '👬 Edit teams';
+            if (btn) btn.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Edit teams';
         }
 
         function renderTeamEdit(matchDate) {
@@ -2677,84 +2846,112 @@
             }
         }
 
-        function renderPlayers() {
-            const container = document.getElementById('players-list');
+        // Ratings order (PR12): regulars first in server order
+        // (attendance, then tier — tier is attendance frequency for
+        // sorting, nothing else), then guests who played the most
+        // recent Saturday or are in this week's selected 12. Guests
+        // never interleave among regulars whatever their tier; the
+        // remaining guests collapse under "Guests (n)" at the bottom.
+        let ratingsGuestsExpanded = false;
 
-            // Determine how many to show
-            const toShow = Math.min(visibleCount + BATCH_SIZE, allPlayers.length);
+        function isRecentGuest(player) {
+            return player.is_guest && (player.played_last_match ||
+                player.in_current_draft || selectedPlayers.has(player.id));
+        }
 
-            // Build HTML for visible players as compact roster rows
-            let html = '';
-            for (let i = 0; i < toShow; i++) {
-                const p = allPlayers[i];
+        function ratingsMainPlayers() {
+            const regulars = allPlayers.filter(pl => !pl.is_guest);
+            const recentGuests = allPlayers.filter(isRecentGuest);
+            return [...regulars, ...recentGuests];
+        }
 
-                // Skip rendering controls for current user - show disabled card instead
-                if (p.is_self) {
-                    html += `
-                        <div class="roster-row dormant opacity-50" data-player-id="${p.id}">
-                            <div class="min-w-0">
-                                <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}</span>
-                            </div>
-                            <div class="col-span-2 flex justify-center">
-                                <span class="text-sm text-[#B9D8C4]">You can't rate yourself</span>
-                            </div>
-                        </div>
-                    `;
-                    continue;
-                }
+        function ratingsOlderGuests() {
+            return allPlayers.filter(pl => pl.is_guest && !isRecentGuest(pl));
+        }
 
-                const r = ratings[p.id];
-                const isActive = touched.has(p.id);
-                const stateClass = isActive ? 'active' : 'dormant';
-
-                // Dormant: show dash, Active: show skill with color
-                let skillDisplay, skillColorClass;
-                if (isActive && r) {
-                    skillDisplay = r.skill;
-                    skillColorClass = getSkillColorClass(r.skill);
-                } else {
-                    skillDisplay = '–';
-                    skillColorClass = 'skill-dormant';
-                }
-
-                // Fitness: dormant = default (2=Ok), active = show selection
-                const currentFitness = (isActive && r) ? r.fitness : 2;
-
-                html += `
-                    <div class="roster-row ${stateClass}" data-player-id="${p.id}">
-                        <!-- Player name (no tier badge) -->
+        function ratingRowHtml(p) {
+            if (p.is_self) {
+                return `
+                    <div class="roster-row dormant opacity-50" data-player-id="${p.id}">
                         <div class="min-w-0">
-                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}${p.is_guest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : ''}</span>
-                            ${p.is_guest && isAdmin ? `<button class="make-regular-btn" onclick="openMakeRegular(${p.id})">Make regular</button>` : ''}
+                            <span class="font-medium text-sm truncate block">${escapeHtml(p.name)}</span>
                         </div>
-
-                        <!-- Fitness dropdown (center) -->
-                        <select class="fitness-select${!isActive ? ' dormant' : ''}" aria-label="Fitness for ${escapeHtml(p.name).replace(/"/g, '&quot;')}" onchange="setFitness(${p.id}, this.value)">
-                            ${FITNESS_OPTIONS.map(f => `
-                                <option value="${f.value}" ${currentFitness === f.value ? 'selected' : ''}>${f.label}</option>
-                            `).join('')}
-                        </select>
-
-                        <!-- Skill counter widget (right) -->
-                        <div class="counter-widget">
-                            <button class="counter-btn minus" onclick="adjustSkill(${p.id}, -1)" aria-label="Decrease skill for ${escapeHtml(p.name).replace(/"/g, '&quot;')}">−</button>
-                            <input
-                                type="text"
-                                class="skill-display ${skillColorClass}"
-                                value="${skillDisplay}"
-                                data-player-id="${p.id}"
-                                onchange="setSkillDirect(${p.id}, this)"
-                                onfocus="this.select()"
-                                readonly
-                            >
-                            <button class="counter-btn plus" onclick="adjustSkill(${p.id}, 1)" aria-label="Increase skill for ${escapeHtml(p.name).replace(/"/g, '&quot;')}">+</button>
+                        <div class="col-span-2 flex justify-center">
+                            <span class="text-sm text-[#B9D8C4]">You can't rate yourself</span>
                         </div>
                     </div>
                 `;
             }
+            const r = ratings[p.id];
+            const isActive = touched.has(p.id);
+            const stateClass = isActive ? 'active' : 'dormant';
+            const skillDisplay = (isActive && r) ? r.skill : '–';
+            const skillColorClass = (isActive && r) ? getSkillColorClass(r.skill) : 'skill-dormant';
+            const currentFitness = (isActive && r) ? r.fitness : 2;
+            const ariaName = escapeHtml(p.name).replace(/"/g, '&quot;');
+            return `
+                <div class="roster-row ${stateClass}" data-player-id="${p.id}">
+                    <div class="min-w-0 flex items-center gap-2">
+                        <span class="font-medium text-sm truncate">${escapeHtml(p.name)}${p.is_guest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : ''}</span>
+                        ${p.is_guest && isAdmin ? `<button class="make-regular-btn" onclick="openMakeRegular(${p.id})">Make regular</button>` : ''}
+                    </div>
+                    <select class="fitness-select${!isActive ? ' dormant' : ''}" aria-label="Fitness for ${ariaName}" onchange="setFitness(${p.id}, this.value)">
+                        ${FITNESS_OPTIONS.map(f => `
+                            <option value="${f.value}" ${currentFitness === f.value ? 'selected' : ''}>${f.label}</option>
+                        `).join('')}
+                    </select>
+                    <div class="counter-widget">
+                        <button class="counter-btn minus" onclick="adjustSkill(${p.id}, -1)" aria-label="Decrease skill for ${ariaName}">−</button>
+                        <input
+                            type="text"
+                            class="skill-display ${skillColorClass}"
+                            value="${skillDisplay}"
+                            data-player-id="${p.id}"
+                            onchange="setSkillDirect(${p.id}, this)"
+                            onfocus="this.select()"
+                            readonly
+                        >
+                        <button class="counter-btn plus" onclick="adjustSkill(${p.id}, 1)" aria-label="Increase skill for ${ariaName}">+</button>
+                    </div>
+                </div>
+            `;
+        }
 
-            container.innerHTML = html;
+        function toggleRatingsGuests() {
+            ratingsGuestsExpanded = !ratingsGuestsExpanded;
+            renderRatingsGuests();
+        }
+
+        function renderRatingsGuests() {
+            const box = document.getElementById('ratings-guests');
+            if (!box) return;
+            const older = ratingsOlderGuests();
+            // The collapsed section sits after the whole main flow;
+            // while more main rows are still loading in, keep it out.
+            if (older.length === 0 || visibleCount < ratingsMainPlayers().length) {
+                box.innerHTML = '';
+                return;
+            }
+            box.innerHTML = `
+                <div class="px-3 pt-2 pb-1">
+                    <button class="collapse-toggle" aria-expanded="${ratingsGuestsExpanded}" onclick="toggleRatingsGuests()">
+                        <span>Guests (${older.length})</span>
+                        <span class="chev" aria-hidden="true">▾</span>
+                    </button>
+                </div>
+                ${ratingsGuestsExpanded ? older.map(ratingRowHtml).join('') : ''}
+            `;
+        }
+
+        function renderPlayers(keepVisibleCount) {
+            const container = document.getElementById('players-list');
+            const main = ratingsMainPlayers();
+            const toShow = keepVisibleCount
+                ? Math.min(Math.max(visibleCount, BATCH_SIZE), main.length)
+                : Math.min(visibleCount + BATCH_SIZE, main.length);
+            container.innerHTML = main.slice(0, toShow).map(ratingRowHtml).join('');
             visibleCount = toShow;
+            renderRatingsGuests();
             const rosterState = document.getElementById('players-state');
             if (rosterState) {
                 if (allPlayers.length === 0) {
@@ -2764,7 +2961,6 @@
                     rosterState.classList.add('hidden');
                 }
             }
-
         }
 
         // Adjust skill by delta (+1 or -1)
@@ -2884,20 +3080,12 @@
             if (!autosaveInFlight && dirtyRatings.size > 0) saveRatings();
         }
 
-        let autosaveToastTimer = null;
+        // Silent autosave (Din, 2026-12-25): no Saving/Saved UI.
+        // Only failures surface, with Retry, and never auto-hide.
         function setAutosaveStatus(state) {
             const el = document.getElementById('autosave-status');
             if (!el) return;
-            clearTimeout(autosaveToastTimer);
-            if (state === 'saving' || state === 'pending') {
-                el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
-                el.classList.add('show');
-            } else if (state === 'saved') {
-                el.textContent = 'Saved \u2713';
-                el.classList.add('show');
-                // Fade out after ~1.8s; errors never auto-hide.
-                autosaveToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
-            } else if (state === 'error') {
+            if (state === 'error') {
                 el.innerHTML = '<span class="autosave-error">Could not save ratings.</span>' +
                     '<button type="button" class="autosave-retry-btn" onclick="flushAutosave()">Retry</button>';
                 el.classList.add('show');
@@ -2973,7 +3161,7 @@
         // above the fold is unchanged.
         const playersObserver = new IntersectionObserver(entries => {
             if (!entries.some(e => e.isIntersecting)) return;
-            if (visibleCount > 0 && visibleCount < allPlayers.length) {
+            if (visibleCount > 0 && visibleCount < ratingsMainPlayers().length) {
                 renderPlayers();
             }
         }, { root: document.getElementById('roster-scroll'), rootMargin: '400px' });
@@ -3047,19 +3235,10 @@
             return draftSavePromise;
         }
 
-        let draftToastTimer = null;
         function setDraftAutosaveStatus(state) {
             const el = document.getElementById('draft-autosave-status');
             if (!el) return;
-            clearTimeout(draftToastTimer);
-            if (state === 'saving' || state === 'pending') {
-                el.innerHTML = '<span class="state-spinner" aria-hidden="true"></span>Saving\u2026';
-                el.classList.add('show');
-            } else if (state === 'saved') {
-                el.textContent = 'Saved \u2713';
-                el.classList.add('show');
-                draftToastTimer = setTimeout(() => el.classList.remove('show'), 1800);
-            } else if (state === 'error') {
+            if (state === 'error') {
                 el.innerHTML = '<span class="autosave-error">Could not save selection.</span>' +
                     '<button type="button" class="autosave-retry-btn" onclick="flushDraftAutosave()">Retry</button>';
                 el.classList.add('show');
@@ -3100,6 +3279,7 @@
                         ids = ids.filter(id => knownIds.has(id));
                     }
                     selectedPlayers = new Set(ids.slice(0, 12));
+                    actionsAt12 = selectedPlayers.size === 12;
                 }
                 // On error keep the current selection: wiping it here
                 // could autosave an empty draft over everyone else's.
@@ -3110,38 +3290,136 @@
             updateSelectionCounter();
         }
 
+        // Grouped selection list (PR12): ONE list, ONE scroll.
+        // Selected players form the top section, unselected below,
+        // small section headers, nothing pinned to the viewport — the
+        // selected section scrolls away naturally. Guests always sit
+        // below regulars regardless of tier (tier is attendance
+        // frequency for sorting; a guest's default tier 3 must not
+        // interleave them among regulars): selected guests are in the
+        // top group after selected regulars, unselected guests
+        // collapse under "Guests (n)" at the very bottom. At exactly
+        // 12 only the selected 12 show, with a "Show all" toggle.
+        let showAllAt12 = false;
+        let generateGuestsExpanded = false;
+        let regroupTimer = null;
+
+        function selectionRowHtml(player) {
+            const isSelected = selectedPlayers.has(player.id);
+            const isDisabled = !isSelected && selectedPlayers.size >= 12;
+            const editBtn = player.is_guest
+                ? `<button class="guest-edit-btn" aria-label="Edit guest ${escapeHtml(player.name).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openEditGuest(${player.id})">\u270E</button>`
+                : '';
+            return `
+                <div class="player-select-card${isSelected ? ' selected' : ''}${isDisabled ? ' disabled' : ''}"
+                     data-player-id="${player.id}"
+                     onclick="togglePlayerSelection(${player.id})">
+                    <span class="player-name"><span class="player-name-text">${escapeHtml(player.name)}</span>${guestTagHtml(player)}</span>
+                    ${editBtn}
+                    <div class="check-indicator"></div>
+                </div>
+            `;
+        }
+
         function renderPlayerSelectionList() {
             const container = document.getElementById('player-selection-list');
             if (!container) return;
             const searchQuery = (document.getElementById('player-search-input')?.value || '').trim().toLowerCase();
-            // /api/players returns attendance order; keep server order.
-            let players = [...allPlayers];
-            if (searchQuery) {
-                players = players.filter(pl => pl.name.toLowerCase().includes(searchQuery));
+            // /api/players returns attendance order; keep server order
+            // within each section, regulars before guests.
+            const pool = searchQuery
+                ? allPlayers.filter(pl => pl.name.toLowerCase().includes(searchQuery))
+                : [...allPlayers];
+            if (pool.length === 0) {
+                container.innerHTML = `<div class="state-block" role="status">${searchQuery ? 'No players match your search.' : 'No players yet. An admin can add the first player.'}</div>`;
+                return;
             }
-            let html = players.map(player => {
-                const isSelected = selectedPlayers.has(player.id);
-                const isDisabled = !isSelected && selectedPlayers.size >= 12;
-                const editBtn = player.is_guest
-                    ? `<button class="guest-edit-btn" aria-label="Edit guest ${escapeHtml(player.name).replace(/"/g, '&quot;')}" onclick="event.stopPropagation(); openEditGuest(${player.id})">\u270E</button>`
-                    : '';
-                return `
-                    <div class="player-select-card${isSelected ? ' selected' : ''}${isDisabled ? ' disabled' : ''}"
-                         data-player-id="${player.id}"
-                         onclick="togglePlayerSelection(${player.id})">
-                        <span class="player-name"><span class="player-name-text">${escapeHtml(player.name)}</span>${guestTagHtml(player)}</span>
-                        ${editBtn}
-                        <div class="check-indicator"></div>
-                    </div>
-                `;
-            }).join('');
-            if (players.length === 0) {
-                html = `<div class="state-block" role="status">${searchQuery ? 'No players match your search.' : 'No players yet. An admin can add the first player.'}</div>`;
+            const regularsFirst = arr => [...arr.filter(pl => !pl.is_guest), ...arr.filter(pl => pl.is_guest)];
+            const selected = regularsFirst(pool.filter(pl => selectedPlayers.has(pl.id)));
+            const unselectedRegulars = pool.filter(pl => !selectedPlayers.has(pl.id) && !pl.is_guest);
+            const unselectedGuests = pool.filter(pl => !selectedPlayers.has(pl.id) && pl.is_guest);
+            const at12 = selectedPlayers.size >= 12;
+            // Searching is explicit intent: it looks through the
+            // collapsed guests and, at 12, through the hidden rest.
+            const hideUnselected = at12 && !showAllAt12 && !searchQuery;
+            const guestsOpen = generateGuestsExpanded || !!searchQuery;
+
+            let html = '';
+            if (selected.length > 0) {
+                html += `<div class="list-section-header">Playing (${selected.length})</div>`;
+                html += selected.map(selectionRowHtml).join('');
+            }
+            if (!hideUnselected && unselectedRegulars.length > 0) {
+                if (selected.length > 0) {
+                    html += `<div class="list-section-header">Not playing</div>`;
+                }
+                html += unselectedRegulars.map(selectionRowHtml).join('');
+            }
+            if (!hideUnselected && unselectedGuests.length > 0) {
+                html += `
+                    <button class="collapse-toggle" aria-expanded="${guestsOpen}" onclick="toggleGenerateGuests()">
+                        <span>Guests (${unselectedGuests.length})</span>
+                        <span class="chev" aria-hidden="true">▾</span>
+                    </button>`;
+                if (guestsOpen) html += unselectedGuests.map(selectionRowHtml).join('');
+            }
+            if (at12 && !searchQuery) {
+                html += `<button class="show-all-toggle" onclick="toggleShowAllAt12()">${showAllAt12 ? 'Show only the 12' : 'Show all players'}</button>`;
             }
             container.innerHTML = html;
         }
 
+        function toggleGenerateGuests() {
+            generateGuestsExpanded = !generateGuestsExpanded;
+            renderPlayerSelectionList();
+        }
+
+        function toggleShowAllAt12() {
+            showAllAt12 = !showAllAt12;
+            renderSelectionAnimated();
+        }
+
+        // FLIP: rows glide to their new section instead of teleporting.
+        function renderSelectionAnimated() {
+            const container = document.getElementById('player-selection-list');
+            if (!container) { renderPlayerSelectionList(); return; }
+            const before = new Map();
+            container.querySelectorAll('.player-select-card').forEach(el => {
+                before.set(el.dataset.playerId, el.getBoundingClientRect().top);
+            });
+            renderPlayerSelectionList();
+            container.querySelectorAll('.player-select-card').forEach(el => {
+                const prevTop = before.get(el.dataset.playerId);
+                if (prevTop === undefined) {
+                    el.classList.add('row-enter');
+                    return;
+                }
+                const dy = prevTop - el.getBoundingClientRect().top;
+                if (!dy) return;
+                el.style.transition = 'none';
+                el.style.transform = `translateY(${dy}px)`;
+                requestAnimationFrame(() => {
+                    el.style.transition = 'transform 0.38s cubic-bezier(0.22,0.9,0.28,1)';
+                    el.style.transform = '';
+                });
+            });
+        }
+
+        function scheduleRegroup(delayMs) {
+            clearTimeout(regroupTimer);
+            regroupTimer = setTimeout(() => {
+                regroupTimer = null;
+                renderSelectionAnimated();
+            }, delayMs);
+        }
+
+        function cancelRegroup() {
+            clearTimeout(regroupTimer);
+            regroupTimer = null;
+        }
+
         function filterPlayerSelection() {
+            cancelRegroup();
             renderPlayerSelectionList();
             document.getElementById('manual-selection-content').scrollTop = 0;
         }
@@ -3162,6 +3440,7 @@
 
         function togglePlayerSelection(playerId) {
             if (isUploadInProgress) return;
+            const was12 = selectedPlayers.size >= 12;
             if (selectedPlayers.has(playerId)) {
                 selectedPlayers.delete(playerId);
             } else if (selectedPlayers.size < 12) {
@@ -3169,13 +3448,35 @@
             } else {
                 return;
             }
-            renderPlayerSelectionList();
+            // The tapped row updates in place right away; regrouping
+            // waits for a short idle pause so toggling several players
+            // never moves a row out from under the finger. Crossing
+            // 11<->12 regroups a little sooner, once the check and the
+            // actions swap have landed.
+            const container = document.getElementById('player-selection-list');
+            if (container) {
+                container.querySelectorAll('.player-select-card').forEach(el => {
+                    const id = parseInt(el.dataset.playerId, 10);
+                    const isSelected = selectedPlayers.has(id);
+                    el.classList.toggle('selected', isSelected);
+                    el.classList.toggle('disabled', !isSelected && selectedPlayers.size >= 12);
+                });
+            }
             updateSelectionCounter();
             markDraftDirty();
+            const now12 = selectedPlayers.size >= 12;
+            if (now12 !== was12) {
+                if (!now12) showAllAt12 = false; // full list returns by itself
+                scheduleRegroup(420);
+            } else {
+                scheduleRegroup(700);
+            }
         }
 
         // Counter + actions row: at exactly 12 the two pills are
         // replaced entirely by Generate Teams in the same spot.
+        let actionsAt12 = null;
+
         function updateSelectionCounter() {
             const countEl = document.getElementById('selection-count');
             const counterEl = document.getElementById('selection-counter');
@@ -3188,6 +3489,14 @@
             counterEl.classList.remove('over');
             pills.classList.toggle('hidden', total === 12);
             generateBtn.classList.toggle('hidden', total !== 12);
+            // Animated swap when crossing 11<->12 (not on first paint).
+            if (actionsAt12 !== null && actionsAt12 !== (total === 12)) {
+                const entering = total === 12 ? generateBtn : pills;
+                entering.classList.remove('swap-in');
+                void entering.offsetWidth;
+                entering.classList.add('swap-in');
+            }
+            actionsAt12 = total === 12;
             generateBtn.disabled = isGeneratingTeams || isUploadInProgress;
             generateBtn.textContent = isGeneratingTeams ? 'Generating\u2026' : 'Generate Teams';
             const uploadBtn = document.getElementById('upload-screenshots-btn');
@@ -3196,7 +3505,7 @@
             addGuestBtn.disabled = isUploadInProgress;
             const uploadLabel = isUploadInProgress
                 ? '<span class="state-spinner" aria-hidden="true"></span>Reading registration\u2026'
-                : 'Upload screenshots';
+                : '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>Upload screenshots';
             if (uploadBtn.innerHTML !== uploadLabel) uploadBtn.innerHTML = uploadLabel;
         }
 
@@ -3234,6 +3543,7 @@
 
             isUploadInProgress = true;
             showGenerateError('');
+            document.getElementById('upload-privacy-note').classList.remove('hidden');
             // Playful counter rising while Gemini reads, honestly
             // capped at 11 until the real result arrives.
             uploadDisplayCount = 0;
@@ -3269,13 +3579,17 @@
                     .map(pl => pl.id))].slice(0, 12);
                 selectedPlayers = new Set(resolvedIds);
                 unresolvedQueue = data.unresolved || [];
-                renderPlayerSelectionList();
+                cancelRegroup();
+                renderSelectionAnimated();
                 markDraftDirty();
                 if (unresolvedQueue.length > 0) openWhoSheet();
             } catch (err) {
                 showGenerateError('Connection error');
             } finally {
                 isUploadInProgress = false;
+                if (unresolvedQueue.length === 0) {
+                    document.getElementById('upload-privacy-note').classList.add('hidden');
+                }
                 clearInterval(uploadCounterTimer);
                 uploadCounterTimer = null;
                 uploadDisplayCount = null;
@@ -3295,6 +3609,7 @@
             const sheet = document.getElementById('who-sheet');
             sheet.classList.add('hidden');
             sheet.classList.remove('flex');
+            document.getElementById('upload-privacy-note').classList.add('hidden');
         }
 
         function renderWhoSheet() {
@@ -3357,7 +3672,8 @@
                 selectedPlayers.add(playerId);
                 markDraftDirty();
             }
-            renderPlayerSelectionList();
+            cancelRegroup();
+            renderSelectionAnimated();
             updateSelectionCounter();
         }
 
@@ -3589,7 +3905,7 @@
         }
 
         function updateRatingRowName(playerId, name, isGuest) {
-            const row = document.querySelector(`#players-list [data-player-id="${playerId}"]`);
+            const row = document.querySelector(`#players-list [data-player-id="${playerId}"], #ratings-guests [data-player-id="${playerId}"]`);
             const nameEl = row ? row.querySelector('.font-medium') : null;
             if (nameEl) {
                 nameEl.innerHTML = escapeHtml(name) + (isGuest && !isAdmin ? ' <span class="guest-tag">Guest</span>' : '');
@@ -4287,6 +4603,136 @@
                 toast.classList.remove('opacity-100');
                 toast.classList.add('opacity-0');
             }, 2000);
+        }
+
+
+        // ============ Merge guests (hidden admin tool) ============
+        // Reachable only via the #/admin/merge hash — no visible link.
+        // The server enforces admin-only; this page just drives it.
+        let mergeState = null;
+
+        async function loadMergePage() {
+            mergeState = { guests: [], first: null, second: null, survivor: null, confirming: false, message: '', error: '' };
+            renderMergePage();
+            if (!isAdmin) return;
+            try {
+                const res = await fetch('/api/players');
+                if (res.ok) {
+                    allPlayers = await res.json();
+                    mergeState.guests = allPlayers.filter(pl => pl.is_guest);
+                } else {
+                    mergeState.error = 'Could not load guests.';
+                }
+            } catch (err) {
+                mergeState.error = 'Connection error. Try again.';
+            }
+            renderMergePage();
+        }
+
+        function mergeGuestName(id) {
+            const guest = (mergeState.guests || []).find(pl => pl.id === id);
+            return guest ? guest.name : '';
+        }
+
+        function pickMergeGuest(slot, id) {
+            mergeState[slot] = mergeState[slot] === id ? null : id;
+            if (mergeState.first && mergeState.second && mergeState.first !== mergeState.second) {
+                if (mergeState.survivor !== mergeState.first && mergeState.survivor !== mergeState.second) {
+                    mergeState.survivor = mergeState.first;
+                }
+            } else {
+                mergeState.survivor = null;
+            }
+            mergeState.confirming = false;
+            mergeState.message = '';
+            mergeState.error = '';
+            renderMergePage();
+        }
+
+        function pickMergeSurvivor(id) {
+            mergeState.survivor = id;
+            renderMergePage();
+        }
+
+        function renderMergePage() {
+            const body = document.getElementById('merge-body');
+            if (!body || !mergeState) return;
+            if (!isAdmin) {
+                body.innerHTML = '<div class="state-block" role="status">Admins only.</div>';
+                return;
+            }
+            const st = mergeState;
+            const notice = `
+                ${st.message ? `<p class="text-sm mb-3" style="color: var(--mint);">${escapeHtml(st.message)}</p>` : ''}
+                ${st.error ? `<p class="text-red-500 text-sm mb-3">${escapeHtml(st.error)}</p>` : ''}`;
+            if (st.guests.length < 2) {
+                body.innerHTML = notice + '<div class="state-block" role="status">Fewer than two guest records — nothing to merge.</div>';
+                return;
+            }
+            if (st.confirming && st.survivor) {
+                const mergedId = st.survivor === st.first ? st.second : st.first;
+                body.innerHTML = notice + `
+                    <div class="glass-card p-4">
+                        <p class="text-sm">Merge <strong>${escapeHtml(mergeGuestName(mergedId))}</strong> into <strong>${escapeHtml(mergeGuestName(st.survivor))}</strong>?</p>
+                        <p class="privacy-note mt-2">Ratings, nickname aliases, match history and the draft selection move to ${escapeHtml(mergeGuestName(st.survivor))}. If someone rated both records, the rating of ${escapeHtml(mergeGuestName(st.survivor))} stays. The ${escapeHtml(mergeGuestName(mergedId))} record is then removed for good.</p>
+                        <div class="flex gap-3 pt-4">
+                            <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary" onclick="mergeState.confirming = false; renderMergePage();">Back</button>
+                            <button id="merge-confirm-btn" class="flex-1 btn-mint py-2.5 text-sm" onclick="submitMerge()">Merge</button>
+                        </div>
+                    </div>`;
+                return;
+            }
+            const pickList = (slot, other) => st.guests.map(pl => `
+                <button class="candidate-btn merge-pick${st[slot] === pl.id ? ' selected' : ''}"
+                        ${other === pl.id ? 'disabled' : ''}
+                        onclick="pickMergeGuest('${slot}', ${pl.id})">
+                    <span class="player-name-text">${escapeHtml(pl.name)}</span>
+                </button>`).join('');
+            const bothPicked = st.first && st.second && st.first !== st.second;
+            body.innerHTML = notice + `
+                <div class="list-section-header">First guest</div>
+                <div class="space-y-1.5">${pickList('first', st.second)}</div>
+                <div class="list-section-header">Second guest</div>
+                <div class="space-y-1.5">${pickList('second', st.first)}</div>
+                ${bothPicked ? `
+                    <div class="list-section-header">Which record stays?</div>
+                    <div class="flex gap-2">
+                        <button class="candidate-btn merge-pick flex-1${st.survivor === st.first ? ' selected' : ''}" onclick="pickMergeSurvivor(${st.first})">Keep ${escapeHtml(mergeGuestName(st.first))}</button>
+                        <button class="candidate-btn merge-pick flex-1${st.survivor === st.second ? ' selected' : ''}" onclick="pickMergeSurvivor(${st.second})">Keep ${escapeHtml(mergeGuestName(st.second))}</button>
+                    </div>
+                    <button class="btn-mint w-full py-2.5 text-sm mt-4" onclick="mergeState.confirming = true; renderMergePage();">Review merge</button>
+                ` : ''}`;
+        }
+
+        async function submitMerge() {
+            const st = mergeState;
+            if (!st || !st.survivor) return;
+            const mergedId = st.survivor === st.first ? st.second : st.first;
+            const btn = document.getElementById('merge-confirm-btn');
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/admin/players/merge', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ survivor_id: st.survivor, merged_id: mergedId })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    st.error = data.error || 'Could not merge guests.';
+                    st.confirming = false;
+                    renderMergePage();
+                    return;
+                }
+                const message = `${data.merged_name} merged into ${data.survivor_name}.`;
+                await loadPlayers();
+                await loadMergePage();
+                mergeState.message = message;
+                renderMergePage();
+            } catch (err) {
+                st.error = 'Connection error. Try again.';
+                st.confirming = false;
+                renderMergePage();
+            }
         }
 
         // ============ Utilities ============
