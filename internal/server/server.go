@@ -65,6 +65,13 @@
 //	  - Convert a guest to a regular player in place (admin only)
 //	  - Body: {"name": "Moshe Levi", "phone": "0501234567", "tier": 2}
 //
+//	POST /api/admin/players/merge
+//	  - Merge two guest records into one (admin only; hidden page, no
+//	    visible link). Ratings/aliases/history/draft move to the
+//	    survivor; same-voter conflicts keep the survivor's rating;
+//	    the merged record is deleted. Response carries no ratings.
+//	  - Body: {"survivor_id": 21, "merged_id": 34}
+//
 //	POST /api/admin/players
 //	  - Add a player (admin only, is_admin checked in DB; phone required)
 //	  - Body: {"name": "New Player", "phone": "0501234567", "tier": 3}
@@ -216,6 +223,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/admin/players/{id}/archive", s.requireAdmin(s.handleArchivePlayer))
 	s.mux.HandleFunc("POST /api/admin/players/{id}/restore", s.requireAdmin(s.handleRestorePlayer))
 	s.mux.HandleFunc("POST /api/admin/players/{id}/make-regular", s.requireAdmin(s.handleMakeRegular))
+	// Merge two guest records into one (hidden #/admin/merge page, no
+	// visible link anywhere). Admin-only; returns no ratings.
+	s.mux.HandleFunc("POST /api/admin/players/merge", s.requireAdmin(s.handleMergeGuests))
 
 	// Health check and deployed-version identification
 	s.mux.HandleFunc("GET /health", s.handleHealth)

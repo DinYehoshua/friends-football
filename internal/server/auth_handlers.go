@@ -242,6 +242,12 @@ type PlayerResponse struct {
 	// sorting uses it server-side. A player's own count is in
 	// /api/stats/me.
 	Attendance int `json:"-"`
+	// PlayedLastMatch: played in the most recent due Saturday match.
+	// InCurrentDraft: selected in this week's shared Generate draft.
+	// Ratings keeps guests matching either in the main flow and
+	// collapses the rest (PR12). Membership only — no counts.
+	PlayedLastMatch bool `json:"played_last_match"`
+	InCurrentDraft  bool `json:"in_current_draft"`
 	// Voter's existing ratings for this player (null if not rated)
 	MySkillRating   *int    `json:"my_skill_rating,omitempty"`
 	MyFitnessRating *string `json:"my_fitness_rating,omitempty"` // "Low", "Ok", "Good", "Great", "Excellent"
@@ -268,6 +274,23 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("[Players] Error fetching attendance: %v", err)
 		attendance = map[int]int{}
+	}
+
+	// Grouping hints for Ratings (PR12): last Saturday's players and
+	// this week's draft selection. Failures degrade to "no hint" —
+	// the list itself must still load.
+	playedLastMatch, err := database.LatestMatchPlayerIDs()
+	if err != nil {
+		log.Printf("[Players] Error fetching latest match players: %v", err)
+		playedLastMatch = map[int]bool{}
+	}
+	inCurrentDraft := map[int]bool{}
+	if draft, err := database.GetCurrentDraft(); err != nil {
+		log.Printf("[Players] Error fetching current draft: %v", err)
+	} else if draft != nil {
+		for _, id := range draft.PlayerIDs {
+			inCurrentDraft[id] = true
+		}
 	}
 
 	query := fmt.Sprintf(`
@@ -301,6 +324,8 @@ func (s *Server) handleGetPlayers(w http.ResponseWriter, r *http.Request) {
 			p.MyFitnessRating = &category
 		}
 		p.Attendance = attendance[p.ID]
+		p.PlayedLastMatch = playedLastMatch[p.ID]
+		p.InCurrentDraft = inCurrentDraft[p.ID]
 		players = append(players, p)
 	}
 	sort.Slice(players, func(i, j int) bool {
