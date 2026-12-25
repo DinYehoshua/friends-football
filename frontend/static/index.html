@@ -724,7 +724,7 @@
         /* Keep sticky action footers above the bottom nav on mobile */
         @media (max-width: 768px) {
             .mobile-sticky-footer {
-                bottom: calc(58px + env(safe-area-inset-bottom));
+                bottom: calc(92px + env(safe-area-inset-bottom));
             }
         }
 
@@ -1316,6 +1316,61 @@
             box-shadow: var(--mint-glow);
         }
         .merge-pick:disabled { opacity: 0.35; }
+
+        /* ===== PR12 mock magic: mint icons, partial-glow rows, floating nav ===== */
+        .btn-icon { width: 17px; height: 17px; flex-shrink: 0; color: var(--mint);
+            filter: drop-shadow(0 0 5px rgba(124,255,196,0.75)); }
+        .history-action-btn, .btn-mint, .btn-secondary {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+        .search-icon { color: var(--mint); filter: drop-shadow(0 0 5px rgba(124,255,196,0.7)); }
+        .guest-edit-btn { color: var(--mint); }
+        .counter-btn.plus { color: var(--mint); text-shadow: 0 0 7px rgba(124,255,196,0.8); }
+        .selection-counter svg { filter: drop-shadow(0 0 5px rgba(124,255,196,0.75)); }
+        /* Selected row: partial neon edge — bright mint highlight runs along
+           the top edge and fades down the sides, soft glow, no hard border */
+        .player-select-card.selected {
+            position: relative;
+            border-color: rgba(124,255,196,0.28);
+            background: linear-gradient(180deg, rgba(124,255,196,0.16), rgba(124,255,196,0.05));
+            box-shadow: 0 0 16px rgba(124,255,196,0.20), inset 0 1px 0 rgba(124,255,196,0.55);
+        }
+        .player-select-card.selected::before {
+            content: ''; position: absolute; inset: 0; border-radius: inherit;
+            pointer-events: none;
+            background:
+                linear-gradient(90deg, transparent, rgba(124,255,196,0.95) 22%, rgba(190,255,226,1) 50%, rgba(124,255,196,0.95) 78%, transparent) top / 100% 1.5px no-repeat,
+                linear-gradient(180deg, rgba(124,255,196,0.85), transparent 65%) left / 1.5px 100% no-repeat,
+                linear-gradient(180deg, rgba(124,255,196,0.85), transparent 65%) right / 1.5px 100% no-repeat;
+            filter: drop-shadow(0 0 4px rgba(124,255,196,0.8));
+        }
+        /* Floating glass bottom nav (mockup) */
+        .bottom-nav {
+            left: 12px; right: 12px;
+            bottom: calc(10px + env(safe-area-inset-bottom));
+            max-width: 32rem; margin: 0 auto;
+            background: linear-gradient(180deg, rgba(16,74,45,0.72), rgba(4,32,20,0.86));
+            border: 1px solid rgba(255,255,255,0.16);
+            border-radius: 24px;
+            box-shadow: 0 14px 36px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            padding-bottom: 0;
+        }
+        .bottom-nav-inner { padding: 6px; gap: 4px; }
+        .bottom-nav .nav-tab {
+            border-radius: 18px; padding: 7px 0 6px; color: rgba(255,255,255,0.55);
+            transition: color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+        .bottom-nav .nav-tab svg { width: 23px; height: 23px; }
+        .bottom-nav .nav-tab.active {
+            color: var(--mint);
+            background: linear-gradient(180deg, rgba(124,255,196,0.20), rgba(124,255,196,0.07));
+            box-shadow: inset 0 1px 0 rgba(124,255,196,0.45), 0 0 18px rgba(124,255,196,0.25);
+        }
+        .bottom-nav .nav-tab.active svg { filter: drop-shadow(0 0 6px rgba(124,255,196,0.9)); }
+        .bottom-nav .nav-tab.active::after {
+            bottom: -6px; width: 54px; height: 3px; border-radius: 3px;
+            background: var(--mint); box-shadow: 0 0 12px rgba(124,255,196,0.95);
+        }
     </style>
 </head>
 <body class="bg-pitch text-text-primary">
@@ -1348,14 +1403,14 @@
                 <span>History</span>
             </button>
             <button id="tab-admin" class="nav-tab" onclick="showView('admin')">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4V2"/><path d="M15 10V8"/><path d="M11.5 6.5h-2"/><path d="M20.5 6.5h-2"/><path d="m17.8 3.7 1.4-1.4"/><path d="m17.8 9.3 1.4 1.4"/><path d="m12.2 3.7-1.4-1.4"/><path d="m12.2 9.3-1.4 1.4"/><path d="m3 21 9-9"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 <span>Generate</span>
             </button>
         </div>
     </nav>
 
     <!-- Main Content -->
-    <main class="min-h-screen" style="padding-top: calc(66px + env(safe-area-inset-top)); padding-bottom: calc(64px + env(safe-area-inset-bottom));">
+    <main class="min-h-screen" style="padding-top: calc(66px + env(safe-area-inset-top)); padding-bottom: calc(100px + env(safe-area-inset-bottom));">
         <!-- View A: Login Screen (Google SSO Only) -->
         <div id="view-login" class="view p-4 max-w-md mx-auto mt-20">
             <div class="text-center mb-12">
@@ -1415,13 +1470,13 @@
         </div>
 
         <!-- View B: Rate Friends -->
-        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
+        <div id="view-rate" class="view hidden flex flex-col max-w-2xl mx-auto" style="height: calc(100dvh - 66px - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: hidden;">
             <div class="p-4 pb-2 flex items-start justify-between gap-3">
                 <div>
                     <h2 class="screen-title">Ratings</h2>
                     <p id="rate-subtitle" class="privacy-note mt-1">Ratings are anonymous — nobody sees who rated whom.</p>
                 </div>
-                <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()">+ New player</button>
+                <button class="add-player-btn hidden flex-shrink-0 history-action-btn" onclick="openAddPlayerModal()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New player</button>
             </div>
 
             <!-- My Stats (last 365 days, from Match History) -->
@@ -1522,7 +1577,7 @@
         </div>
 
         <!-- View D: Generate — Who's playing (one shared screen) -->
-        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 58px - env(safe-area-inset-bottom));">
+        <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden" style="height: calc(100dvh - 57px - 92px - env(safe-area-inset-bottom));">
             <div id="manual-selection-header" class="flex-shrink-0">
                 <div class="max-w-2xl mx-auto px-4 pt-3 pb-3">
                     <div class="flex items-center justify-between mb-2">
@@ -1537,8 +1592,8 @@
                          Teams at exactly 12 (Din, 2026-12-24) -->
                     <div id="generate-actions" class="flex gap-2 mb-2">
                         <div id="generate-pills" class="flex gap-2 flex-1">
-                            <button id="upload-screenshots-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="document.getElementById('file-input').click()">Upload screenshots</button>
-                            <button id="add-guest-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="openAddGuest()">+ Add guest</button>
+                            <button id="upload-screenshots-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="document.getElementById('file-input').click()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>Upload screenshots</button>
+                            <button id="add-guest-btn" class="generate-pill history-action-btn flex-1 whitespace-nowrap" onclick="openAddGuest()"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add guest</button>
                         </div>
                         <button id="generate-teams-btn" class="btn-mint flex-1 py-2.5 hidden" onclick="generateTeams()">Generate Teams</button>
                         <input type="file" id="file-input" accept=".zip,image/png,image/jpeg,image/webp" multiple class="hidden" onchange="handleFileSelect(event)">
@@ -1960,9 +2015,9 @@
                 }
             }
             const myGoalsBtn = m.is_participant
-                ? `<button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'goals')">⚽ My goals</button>` : '';
+                ? `<button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'goals')"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 3 2.2-1.1 3.6h-3.8L9 10.2Z"/><path d="M12 3v5M20.5 9 15 10.2M17.5 19.5 13.9 13.8M6.5 19.5l3.6-5.7M3.5 9 9 10.2"/></svg>My goals</button>` : '';
             const editTeamsBtn = isAdmin
-                ? `<button id="edit-teams-btn-${m.match_date}" class="history-action-btn history-edit-teams" onclick="toggleTeamEditMode('${m.match_date}')">👬 Edit teams</button>` : '';
+                ? `<button id="edit-teams-btn-${m.match_date}" class="history-action-btn history-edit-teams" onclick="toggleTeamEditMode('${m.match_date}')"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Edit teams</button>` : '';
             const goalsPanel = m.is_participant ? `
                 <div id="panel-goals-${m.match_date}" class="history-panel hidden">
                     <label class="block text-sm text-[#B9D8C4] mb-2" for="my-goals-${m.match_date}">How many goals did you score?</label>
@@ -1997,7 +2052,7 @@
                             ${historyTeamHtml(m.blue, 'BLUES', 'blue')}
                         </div>
                         <div class="history-actions">
-                            <button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'result')">✏️ Edit result</button>
+                            <button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'result')"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>Edit result</button>
                             ${myGoalsBtn}
                             ${editTeamsBtn}
                         </div>
@@ -2210,7 +2265,7 @@
             const panel = document.getElementById('panel-teams-' + matchDate);
             const btn = document.getElementById('edit-teams-btn-' + matchDate);
             if (panel) panel.classList.add('hidden');
-            if (btn) btn.textContent = '👬 Edit teams';
+            if (btn) btn.innerHTML = '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Edit teams';
         }
 
         function renderTeamEdit(matchDate) {
@@ -3450,7 +3505,7 @@
             addGuestBtn.disabled = isUploadInProgress;
             const uploadLabel = isUploadInProgress
                 ? '<span class="state-spinner" aria-hidden="true"></span>Reading registration\u2026'
-                : 'Upload screenshots';
+                : '<svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg>Upload screenshots';
             if (uploadBtn.innerHTML !== uploadLabel) uploadBtn.innerHTML = uploadLabel;
         }
 
