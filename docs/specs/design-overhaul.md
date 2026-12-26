@@ -74,7 +74,7 @@ API, or algorithm changes.
 | D12 | All interaction flows pass, zero console errors | flow | pass | QA flows pass, zero console errors |
 | D13 | Ratings page does not scroll; inner list only; guests after regulars; "You can't rate yourself" present | flow | pass | QA flows + Ratings screenshot |
 | D14 | Ratings secrecy unchanged (meters percent-only, no rating fields in history) | unit | pass | go test ./... green (existing secrecy tests) |
-| D15 | Share poster plum with gradient masthead strip + FF logo | screenshot | pass | share-poster.png rendered from dev seed |
+| D15 | Share poster = Din mockup 2026-12-26: portrait stadium night, floodlights, metallic SATURDAY LINEUP, DD.MM.YYYY date pill, glass panels + W/B shield crests, Bring Both Colors pill, World Cup 2026 tri-color (red/blue/green) ball, Friends Football footer; classic behind internal toggle | screenshot vs Din mockup | pass | share-poster.png rendered from dev seed, visually compared |
 | D16 | go vet + go test ./... green; node --check clean | unit | pass | go vet clean, go test green, node --check clean |
 | D17 | Sheets/modals white, 24px top radius, plum primary pill | screenshot | pass | Add-guest + Who-is + New-player sheet screenshots |
 | D18 | Ratings controls proportionate: stepper visual 34px in 44px hit area, fitness pill 40px; visual/row ratio 0.30–0.68, consistent sizes | assertion | pass | QA control-proportion pass all viewports (Din review 2026-12-26) |

@@ -3914,10 +3914,10 @@
 
         // Helper: draw rounded rectangle path
 
-        // Share poster (approved mock, 2026-12-26): landscape, drawn
-        // in code — pitch from above with mowing stripes and center
-        // circle, glass panels, Whites left / Blues right, date,
-        // logo, "Bring both colors". No external image asset.
+        // Share poster (Din's own mockup, 2026-12-26): portrait
+        // stadium-night poster drawn in code — floodlights, glass
+        // panels with shield crests, metallic title, ball on pitch.
+        // No external image asset.
         function upcomingSaturdayLabel() {
             const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
             const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -3926,112 +3926,313 @@
             let add = (6 - d.getDay() + 7) % 7;
             if (add === 0 && (now.getHours() > 19 || (now.getHours() === 19 && now.getMinutes() >= 30))) add = 7;
             d.setDate(d.getDate() + add);
-            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            return `${dd}.${mm}.${d.getFullYear()}`;
         }
 
-        // Share poster (design guidelines §5): plum background, thin
-        // gradient masthead strip, FF logo, white team panels.
         async function generateMatchImage() {
             const canvas = document.getElementById('share-canvas');
             const ctx = canvas.getContext('2d');
-            const W = 1920, H = 1080;
+            const W = 1080, H = 1920;
             canvas.width = W;
             canvas.height = H;
             const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-            const PLUM = '#37003C';
 
-            ctx.fillStyle = PLUM;
+            // Night sky / stadium backdrop.
+            const sky = ctx.createLinearGradient(0, 0, 0, H);
+            sky.addColorStop(0, '#020610');
+            sky.addColorStop(0.35, '#0a1626');
+            sky.addColorStop(0.62, '#10233a');
+            sky.addColorStop(1, '#06130c');
+            ctx.fillStyle = sky;
             ctx.fillRect(0, 0, W, H);
-            // Gradient masthead strip with confetti dots.
-            const strip = ctx.createLinearGradient(0, 0, W, 0);
-            strip.addColorStop(0, '#05EFFF');
-            strip.addColorStop(0.45, '#2E7CF6');
-            strip.addColorStop(1, '#844DFE');
-            ctx.fillStyle = strip;
-            ctx.fillRect(0, 0, W, 26);
-            const confetti = ['rgba(255,255,255,0.5)', 'rgba(0,255,135,0.55)', 'rgba(233,0,82,0.5)'];
-            for (let i = 0; i < 42; i++) {
-                ctx.fillStyle = confetti[i % 3];
-                ctx.beginPath();
-                ctx.arc((i * 173) % W, 60 + ((i * 97) % 120), 4 + (i % 3) * 2, 0, Math.PI * 2);
-                ctx.fill();
+            // Stands: dark tiered arcs either side.
+            for (const side of [0, 1]) {
+                for (let i = 0; i < 7; i++) {
+                    ctx.strokeStyle = `rgba(120,160,210,${0.025 + i * 0.007})`;
+                    ctx.lineWidth = 16;
+                    ctx.beginPath();
+                    ctx.ellipse(side ? W + 260 : -260, 900, 620 + i * 46, 560 + i * 40, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
             }
-
-            // FF logo: two leaning F-people (white) + cyan dot ball.
-            const logoX = W / 2 - 250, logoY = 78, u = 1.55;
-            ctx.fillStyle = '#FFFFFF';
-            for (const dx of [0, 37]) {
-                ctx.beginPath(); ctx.arc(logoX + (18 + dx) * u, logoY + 7 * u, 5 * u, 0, Math.PI * 2); ctx.fill();
-                ctx.beginPath();
-                const pts = [[10,14],[27,14],[25.5,20],[17,20],[16,25],[23,25],[21.5,31],[14.5,31],[12,42],[4,42]];
-                pts.forEach(([px, py], i) => {
-                    const X = logoX + (px + dx) * u, Y = logoY + py * u;
-                    if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
-                });
-                ctx.closePath(); ctx.fill();
+            // Pitch.
+            const pitchY = 1420;
+            const pitch = ctx.createLinearGradient(0, pitchY, 0, H);
+            pitch.addColorStop(0, '#2e7d32');
+            pitch.addColorStop(0.5, '#1e5c26');
+            pitch.addColorStop(1, '#123d1a');
+            ctx.fillStyle = pitch;
+            ctx.fillRect(0, pitchY, W, H - pitchY);
+            for (let i = 0; i < 8; i++) { // mowing stripes
+                if (i % 2) continue;
+                ctx.fillStyle = 'rgba(255,255,255,0.045)';
+                ctx.fillRect(i * W / 8, pitchY, W / 8, H - pitchY);
             }
-            ctx.fillStyle = '#05EFFF';
-            ctx.beginPath(); ctx.arc(logoX + 52 * u, logoY + 40 * u, 5 * u, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.75)';
+            ctx.fillRect(0, 1812, W, 5);
+            // Floodlights.
+            drawFloodlight(ctx, 120, 470, 1);
+            drawFloodlight(ctx, W - 120, 470, -1);
 
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = `800 46px ${FONT}`;
-            ctx.textAlign = 'left';
-            ctx.fillText('Friends Football', W / 2 - 140, logoY + 52);
+            // Metallic title.
             ctx.textAlign = 'center';
+            const metal = ctx.createLinearGradient(0, 90, 0, 360);
+            metal.addColorStop(0, '#ffffff');
+            metal.addColorStop(0.45, '#c7d3e2');
+            metal.addColorStop(0.55, '#7e93ad');
+            metal.addColorStop(0.75, '#e8f0f8');
+            metal.addColorStop(1, '#93a9c2');
+            ctx.fillStyle = metal;
+            ctx.font = `900 148px ${FONT}`;
+            ctx.shadowColor = 'rgba(0,0,0,0.65)';
+            ctx.shadowBlur = 18;
+            ctx.shadowOffsetY = 6;
+            ctx.fillText('SATURDAY', W / 2, 225);
+            ctx.fillText('LINEUP', W / 2, 372);
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
 
-            ctx.font = `800 92px ${FONT}`;
-            ctx.fillText('Saturday Lineup', W / 2, 268);
-
-            // Date pill (lavender on plum).
+            // Date pill.
             const dateLabel = upcomingSaturdayLabel();
-            ctx.font = `700 34px ${FONT}`;
-            const pillW = ctx.measureText(dateLabel).width + 64;
-            ctx.fillStyle = '#F1EAF4';
-            roundRect(ctx, W / 2 - pillW / 2, 300, pillW, 56, 28);
+            ctx.font = `800 52px ${FONT}`;
+            const pillW = ctx.measureText(dateLabel).width + 110;
+            ctx.fillStyle = 'rgba(10,22,38,0.82)';
+            roundRect(ctx, W / 2 - pillW / 2, 412, pillW, 84, 42);
             ctx.fill();
-            ctx.fillStyle = PLUM;
-            ctx.fillText(dateLabel, W / 2, 338);
+            ctx.strokeStyle = 'rgba(200,220,245,0.75)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(dateLabel, W / 2, 470);
 
-            const panelW = 640, panelH = 520, gap = 64;
+            // Glass panels + crests.
+            const panelW = 462, panelH = 970, panelY = 585, gap = 36;
             const leftX = W / 2 - panelW - gap / 2;
             const rightX = W / 2 + gap / 2;
-            const panelY = 392;
-            drawPosterPanel(ctx, leftX, panelY, panelW, panelH, 'WHITES', whiteTeam, '#FFFFFF');
-            drawPosterPanel(ctx, rightX, panelY, panelW, panelH, 'BLUES', blueTeam, '#2E7CF6');
+            drawPosterPanel(ctx, leftX, panelY, panelW, panelH, whiteTeam, false);
+            drawPosterPanel(ctx, rightX, panelY, panelW, panelH, blueTeam, true);
+            drawShield(ctx, leftX + panelW / 2, panelY + 6, 'W', false);
+            drawShield(ctx, rightX + panelW / 2, panelY + 6, 'B', true);
 
-            ctx.fillStyle = '#00FF87';
-            ctx.font = `700 34px ${FONT}`;
-            ctx.fillText('Bring both colors', W / 2, panelY + panelH + 76);
+            // Bring Both Colors pill overlapping panel bottoms.
+            ctx.font = `800 46px ${FONT}`;
+            const bring = 'Bring Both Colors';
+            const bw = ctx.measureText(bring).width + 90;
+            ctx.fillStyle = 'rgba(8,18,32,0.92)';
+            roundRect(ctx, W / 2 - bw / 2, panelY + panelH - 42, bw, 84, 42);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(160,205,255,0.8)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(bring, W / 2, panelY + panelH + 16);
+
+            drawPosterBall(ctx, W / 2, 1718, 96);
+
+            ctx.font = `600 40px ${FONT}`;
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fillText('Friends Football', W / 2 - 26, 1888);
+            drawMiniBall(ctx, W / 2 + ctx.measureText('Friends Football').width / 2 + 22, 1874, 17);
 
             return new Promise(resolve => canvas.toBlob(resolve, 'image/png', 1.0));
         }
 
-        function drawPosterPanel(ctx, x, y, w, h, title, players, dotColor) {
-            const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        function drawFloodlight(ctx, x, y, dir) {
             ctx.save();
+            // Light cone.
+            const cone = ctx.createLinearGradient(x, y, x + dir * 420, y + 520);
+            cone.addColorStop(0, 'rgba(210,235,255,0.16)');
+            cone.addColorStop(1, 'rgba(210,235,255,0)');
+            ctx.fillStyle = cone;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + dir * 480, y + 560);
+            ctx.lineTo(x + dir * 90, y + 620);
+            ctx.closePath();
+            ctx.fill();
+            // Lamp bank.
+            ctx.translate(x, y);
+            ctx.rotate(dir * -0.32);
+            ctx.fillStyle = 'rgba(8,16,28,0.9)';
+            roundRect(ctx, -78, -58, 156, 116, 14);
+            ctx.fill();
+            ctx.shadowColor = 'rgba(220,240,255,0.95)';
+            ctx.shadowBlur = 34;
             ctx.fillStyle = '#FFFFFF';
-            ctx.shadowColor = 'rgba(0,0,0,0.35)';
-            ctx.shadowBlur = 28;
-            ctx.shadowOffsetY = 10;
-            roundRect(ctx, x, y, w, h, 32);
+            for (let r = 0; r < 4; r++) for (let c = 0; c < 5; c++) {
+                ctx.beginPath();
+                ctx.arc(-56 + c * 28, -38 + r * 26, 8.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawPosterPanel(ctx, x, y, w, h, players, isBlue) {
+            const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            const accent = isBlue ? '#2ea8ff' : '#e8f0f8';
+            ctx.save();
+            const glass = ctx.createLinearGradient(0, y, 0, y + h);
+            glass.addColorStop(0, isBlue ? 'rgba(10,60,120,0.55)' : 'rgba(200,215,232,0.30)');
+            glass.addColorStop(1, isBlue ? 'rgba(4,26,58,0.62)' : 'rgba(30,48,66,0.45)');
+            ctx.fillStyle = glass;
+            ctx.shadowColor = isBlue ? 'rgba(46,168,255,0.55)' : 'rgba(220,235,250,0.45)';
+            ctx.shadowBlur = 30;
+            roundRect(ctx, x, y, w, h, 30);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+            // Header band behind crest.
+            ctx.fillStyle = isBlue ? 'rgba(20,90,170,0.35)' : 'rgba(255,255,255,0.20)';
+            roundRect(ctx, x + 14, y + 14, w - 28, 118, 22);
             ctx.fill();
             ctx.restore();
 
             ctx.textAlign = 'center';
-            ctx.beginPath(); ctx.arc(x + w / 2 - 112, y + 64, 12, 0, Math.PI * 2);
-            ctx.fillStyle = dotColor; ctx.fill();
-            if (dotColor === '#FFFFFF') {
-                ctx.strokeStyle = '#C9B8D4'; ctx.lineWidth = 3; ctx.stroke();
-            }
-            ctx.fillStyle = '#37003C';
-            ctx.font = `800 42px ${FONT}`;
-            ctx.fillText(title, x + w / 2 + 16, y + 80);
-
-            ctx.font = `600 46px ${FONT}`;
-            const rowH = (h - 130) / Math.max(players.length, 1);
+            const rowH = (h - 250) / Math.max(players.length, 1);
             players.forEach((pl, i) => {
-                ctx.fillText(pl.name, x + w / 2, y + 128 + rowH * i + rowH * 0.68);
+                const cy = y + 215 + rowH * i + rowH / 2;
+                let size = 54;
+                ctx.font = `700 ${size}px ${FONT}`;
+                while (ctx.measureText(pl.name).width > w - 56 && size > 30) {
+                    size -= 3;
+                    ctx.font = `700 ${size}px ${FONT}`;
+                }
+                ctx.fillStyle = '#FFFFFF';
+                ctx.shadowColor = 'rgba(0,0,0,0.55)';
+                ctx.shadowBlur = 8;
+                ctx.fillText(pl.name, x + w / 2, cy + size * 0.36);
+                ctx.shadowBlur = 0;
+                if (i < players.length - 1) {
+                    const dy = cy + rowH / 2;
+                    const line = ctx.createLinearGradient(x + 60, 0, x + w - 60, 0);
+                    line.addColorStop(0, 'rgba(255,255,255,0)');
+                    line.addColorStop(0.5, isBlue ? 'rgba(120,200,255,0.65)' : 'rgba(255,255,255,0.55)');
+                    line.addColorStop(1, 'rgba(255,255,255,0)');
+                    ctx.fillStyle = line;
+                    ctx.fillRect(x + 60, dy, w - 120, 2);
+                    ctx.beginPath();
+                    ctx.arc(x + w / 2, dy + 1, 5, 0, Math.PI * 2);
+                    ctx.fillStyle = accent;
+                    ctx.fill();
+                }
             });
+        }
+
+        function drawShield(ctx, cx, cy, letter, isBlue) {
+            const w = 168, h = 196;
+            const accent = isBlue ? '#2ea8ff' : '#e8f0f8';
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(cx - w / 2, cy - h / 2 + 22);
+            ctx.quadraticCurveTo(cx, cy - h / 2 - 16, cx + w / 2, cy - h / 2 + 22);
+            ctx.lineTo(cx + w / 2, cy + 6);
+            ctx.quadraticCurveTo(cx + w / 2, cy + h / 2 - 34, cx, cy + h / 2);
+            ctx.quadraticCurveTo(cx - w / 2, cy + h / 2 - 34, cx - w / 2, cy + 6);
+            ctx.closePath();
+            const fill = ctx.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+            fill.addColorStop(0, isBlue ? '#0d3f78' : '#5a6d82');
+            fill.addColorStop(1, isBlue ? '#061f42' : '#263646');
+            ctx.fillStyle = fill;
+            ctx.shadowColor = isBlue ? 'rgba(46,168,255,0.7)' : 'rgba(230,242,252,0.6)';
+            ctx.shadowBlur = 22;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 5;
+            ctx.stroke();
+            ctx.clip();
+            ctx.fillStyle = isBlue ? 'rgba(46,168,255,0.20)' : 'rgba(255,255,255,0.16)';
+            for (const dx of [-52, 0, 52]) ctx.fillRect(cx + dx - 13, cy - h / 2, 26, h);
+            ctx.restore();
+            // Stars + ball + letter.
+            ctx.fillStyle = accent;
+            ctx.font = '28px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('★', cx - 56, cy - 42);
+            ctx.fillText('★', cx + 56, cy - 42);
+            drawMiniBall(ctx, cx, cy - 34, 34, accent);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '900 44px -apple-system, BlinkMacSystemFont, sans-serif';
+            ctx.fillText(letter, cx, cy + 62);
+        }
+
+        function drawMiniBall(ctx, cx, cy, r, accent) {
+            ctx.save();
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = '#FFFFFF'; ctx.fill();
+            ctx.clip();
+            ctx.fillStyle = accent || '#22303f';
+            ctx.beginPath();
+            for (let i = 0; i < 5; i++) {
+                const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+                const px = cx + Math.cos(a) * r * 0.42, py = cy + Math.sin(a) * r * 0.42;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath(); ctx.fill();
+            for (let i = 0; i < 5; i++) {
+                const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+                ctx.beginPath();
+                ctx.arc(cx + Math.cos(a) * r * 1.02, cy + Math.sin(a) * r * 1.02, r * 0.34, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(20,34,48,0.55)'; ctx.lineWidth = Math.max(2, r * 0.07); ctx.stroke();
+        }
+
+        function drawPosterBall(ctx, cx, cy, r) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(cx, cy + r * 0.92, r * 1.05, r * 0.20, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.45)';
+            ctx.fill();
+            const body = ctx.createRadialGradient(cx - r * 0.4, cy - r * 0.45, r * 0.15, cx, cy, r * 1.15);
+            body.addColorStop(0, '#ffffff');
+            body.addColorStop(0.7, '#e9edf2');
+            body.addColorStop(1, '#aeb9c6');
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = body; ctx.fill();
+            ctx.clip();
+            // Colored swoosh panels (red / blue / green, like Din's ball).
+            // World Cup 2026 (Trionda-style) curved tri-color panels:
+            // red, blue and green swooshes meeting near the center.
+            const panels = [['#d8232a', -2.25], ['#1c6fd9', -0.15], ['#1d9e57', 1.95]];
+            for (const [color, a] of panels) {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(a) * r * 0.12, cy + Math.sin(a) * r * 0.12);
+                ctx.bezierCurveTo(
+                    cx + Math.cos(a - 0.55) * r * 0.85, cy + Math.sin(a - 0.55) * r * 0.85,
+                    cx + Math.cos(a - 0.25) * r * 1.25, cy + Math.sin(a - 0.25) * r * 1.25,
+                    cx + Math.cos(a + 0.75) * r * 1.12, cy + Math.sin(a + 0.75) * r * 1.12);
+                ctx.bezierCurveTo(
+                    cx + Math.cos(a + 0.55) * r * 0.55, cy + Math.sin(a + 0.55) * r * 0.55,
+                    cx + Math.cos(a + 0.35) * r * 0.30, cy + Math.sin(a + 0.35) * r * 0.30,
+                    cx + Math.cos(a) * r * 0.12, cy + Math.sin(a) * r * 0.12);
+                ctx.fill();
+            }
+            ctx.strokeStyle = 'rgba(30,44,60,0.35)';
+            ctx.lineWidth = 3;
+            for (let i = 0; i < 5; i++) {
+                const a = i * Math.PI * 2 / 5 + 0.5;
+                ctx.beginPath();
+                ctx.moveTo(cx + Math.cos(a) * r * 0.25, cy + Math.sin(a) * r * 0.25);
+                ctx.quadraticCurveTo(cx + Math.cos(a + 0.4) * r * 0.7, cy + Math.sin(a + 0.4) * r * 0.7,
+                    cx + Math.cos(a) * r * 1.05, cy + Math.sin(a) * r * 1.05);
+                ctx.stroke();
+            }
+            const shine = ctx.createRadialGradient(cx - r * 0.42, cy - r * 0.5, 4, cx - r * 0.42, cy - r * 0.5, r * 0.75);
+            shine.addColorStop(0, 'rgba(255,255,255,0.85)');
+            shine.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = shine;
+            ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+            ctx.restore();
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(15,26,38,0.5)'; ctx.lineWidth = 3; ctx.stroke();
         }
 
         function roundRect(ctx, x, y, w, h, r) {
