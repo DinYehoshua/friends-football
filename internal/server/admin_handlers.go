@@ -241,20 +241,23 @@ type GenerateTeamsRequest struct {
 // TeamPlayerResponse represents a player in a generated team response.
 // Ratings are secret: no per-player skill/fitness ever leaves the server.
 type TeamPlayerResponse struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
+	ID      int    `json:"id"`
+	Name    string `json:"name"`
+	IsGuest bool   `json:"is_guest,omitempty"`
 }
 
 // TeamResponse represents a team in the API response (no totals —
-// team skill/fitness sums would leak ratings).
+// team skill/fitness sums would leak ratings; the balance meters
+// expose only integer percentage shares, see balance_handlers.go).
 type TeamResponse struct {
 	Players []TeamPlayerResponse `json:"players"`
 }
 
 // GenerateTeamsResponse represents the response from team generation.
 type GenerateTeamsResponse struct {
-	Home TeamResponse `json:"home"`
-	Away TeamResponse `json:"away"`
+	Home    TeamResponse `json:"home"`
+	Away    TeamResponse `json:"away"`
+	Balance TeamsBalance `json:"balance"`
 }
 
 // handleGenerateTeams generates balanced teams from 12 players.
@@ -288,45 +291,12 @@ func (s *Server) handleGenerateTeams(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Collect IDs for rating lookup (only real players, not guests)
-	playerIDs := make([]int, 0, len(dbPlayers))
-	guestCount := 0
-	for _, p := range dbPlayers {
-		if p.ID > 0 {
-			playerIDs = append(playerIDs, p.ID)
-		} else {
-			guestCount++
-		}
-	}
-	log.Printf("[Generate] Resolved %d DB players, %d guests", len(playerIDs), guestCount)
-
-	// Step 2: Get average ratings from anonymous_ratings (read-only)
-	var avgRatings map[int]database.PlayerRatingAvg
-	if len(playerIDs) > 0 {
-		avgRatings, err = database.ComputeAverageRatings(playerIDs)
-		if err != nil {
-			writeError(w, http.StatusInternalServerError, "failed to compute ratings: "+err.Error())
-			return
-		}
-	}
-
-	// Step 3: Build balancer players, using peer ratings if available, else base ratings
-	players := make([]balancer.Player, len(dbPlayers))
-	for i, p := range dbPlayers {
-		skillRating := p.BaseSkillRating
-		fitnessRating := p.BaseFitnessRating
-
-		if avg, ok := avgRatings[p.ID]; ok {
-			skillRating = avg.AvgSkillRating
-			fitnessRating = avg.AvgFitnessRating
-		}
-
-		players[i] = balancer.Player{
-			ID:            p.ID,
-			Name:          p.Name,
-			SkillRating:   skillRating,
-			FitnessRating: fitnessRating,
-		}
+	// Step 2+3: effective ratings (peer averages, else base), shared
+	// with the balance meters.
+	players, err := effectiveBalancerPlayers(dbPlayers)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to compute ratings: "+err.Error())
+		return
 	}
 
 	// Step 4: Generate balanced teams. Fitness always counts, whatever
@@ -338,9 +308,14 @@ func (s *Server) handleGenerateTeams(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("[Generate] Teams balanced (took %v)", time.Since(start))
 
+	guestByID := make(map[int]bool, len(dbPlayers))
+	for _, p := range dbPlayers {
+		guestByID[p.ID] = p.IsGuest
+	}
 	response := GenerateTeamsResponse{
-		Home: buildTeamResponse(result.Home),
-		Away: buildTeamResponse(result.Away),
+		Home:    buildTeamResponse(result.Home, guestByID),
+		Away:    buildTeamResponse(result.Away, guestByID),
+		Balance: teamsBalance(result.Home.Players, result.Away.Players),
 	}
 
 	writeJSON(w, http.StatusOK, response)
@@ -437,12 +412,13 @@ func resolvePlayers(inputs []PlayerInput) ([]database.Player, error) {
 }
 
 // buildTeamResponse converts balancer.Team to TeamResponse.
-func buildTeamResponse(team balancer.Team) TeamResponse {
+func buildTeamResponse(team balancer.Team, guestByID map[int]bool) TeamResponse {
 	players := make([]TeamPlayerResponse, len(team.Players))
 	for i, p := range team.Players {
 		players[i] = TeamPlayerResponse{
-			ID:   p.ID,
-			Name: p.Name,
+			ID:      p.ID,
+			Name:    p.Name,
+			IsGuest: guestByID[p.ID],
 		}
 	}
 	return TeamResponse{Players: players}
