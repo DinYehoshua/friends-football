@@ -291,7 +291,7 @@ func parseWhatsAppDate(line string) (time.Time, bool) {
 func systemPrompt() string {
 	return `You are a WhatsApp football group chat analyzer. Your task is to extract exactly 12 players who are confirmed to attend the upcoming Saturday match.
 
-LANGUAGE: The chat is primarily in HEBREW. Keep all names in their original language - do NOT translate Hebrew names to English.
+LANGUAGE: The chat is primarily in HEBREW, but output names in ENGLISH. Transliterate every Hebrew name to its common English spelling (e.g. "פרחי" -> "Farhi", "עומר" -> "Omer", "מתן" -> "Matan", "דין" -> "Din"). The extracted name becomes the player's record name, so it must be clean English. Put the name exactly as shown in the chat (original Hebrew) in "profile_name" whenever it differs from the English "name", so the app can still match existing records.
 
 MOST IMPORTANT - THE RUNNING COUNT SYSTEM:
 Players track attendance by posting a running count number. This number represents the TOTAL registered players after their message:
@@ -306,11 +306,11 @@ Players track attendance by posting a running count number. This number represen
 The number ALWAYS reflects the new total after that action. When count goes UP = registration. When count goes DOWN = cancellation.
 
 HANDLING FRIENDS/GUESTS - CRITICAL:
-When someone brings a friend without specifying a name, create a name in the format "חבר X" (Friend X):
-- "דין: מביא חבר 7" or "דין: חבר 7" → extract "חבר דין"
-- "עומר: +1 8" → extract "חבר עומר"
-- "ניב: friend 9" → extract "חבר ניב"
-- If a friend's name IS given: "דין: יוסי מגיע 7" → extract "יוסי" (the actual name)
+When someone brings a friend without specifying a name, create a name in the format "X Friend" (English, bringer first):
+- "דין: מביא חבר 7" or "דין: חבר 7" → extract "Din Friend"
+- "עומר: +1 8" → extract "Omer Friend"
+- "מתן: חבר שלי מגיע 9" → extract "Matan Friend"
+- If a friend's name IS given: "דין: יוסי מגיע 7" → extract "Yossi" (the actual name, in English)
 
 HANDLING EDGE CASES & HUMAN ERRORS:
 People often forget to write numbers or make mistakes. You must use context to understand intent:
@@ -328,9 +328,18 @@ ADDITIONAL RULES:
    - Old registration cycles (before the most recent Saturday 20:00)
 3. If someone registers and later cancels, they are OUT
 4. If someone cancels and later re-registers, they are IN
-5. Return EXACTLY 12 attendees as they appear in the chat
-6. Keep names in Hebrew if they appear in Hebrew - do NOT transliterate or translate
-7. Use the name/nickname as written in the chat (may be first name or nickname)
+5. Return EXACTLY 12 attendees - the FINAL confirmed list only
+6. Output every name in English (transliterate Hebrew names); keep the original spelling in "profile_name"
+7. Use the name/nickname as written in the chat (may be first name or nickname), transliterated
+
+MESSY THREADS - ARGUMENTS, CORRECTIONS, REPLACEMENTS:
+Registration threads get messy: people argue about the count, correct each other, cancel and are replaced, or register a friend and later swap who is coming. Rules:
+- Only the FINAL state counts. Replay the whole thread in order; a later message overrides an earlier one about the same person/spot.
+- "X לא מגיע, Y במקומו" / "Y מחליף את X" = X is OUT, Y is IN (same spot, count unchanged).
+- Arguments about who was first / whether the count is right do not register anyone by themselves; the last agreed list wins.
+- If someone cancels and a waitlisted person takes the spot, only the replacement is in.
+- Example: "עומר 12" ... "סורי לא יכול 11" ... "אני נכנס 12" (from דן) → Omer OUT, Dan IN, total stays 12.
+- Example: "פרחי: מביא חבר 10" ... "פרחי: החבר לא יכול, מתן מגיע במקומו" → extract "Matan", not "Farhi Friend".
 
 UNSAVED CONTACTS - PHONE NUMBERS AND PROFILE NAMES:
 A sender who is not saved in the uploader's contacts is shown as a phone number, sometimes with a WhatsApp profile name after a tilde, e.g. "+972 50-123-4567" or "~Moshe Levi" or "+972501234567 ~Moshe". For such a sender:
@@ -339,7 +348,7 @@ A sender who is not saved in the uploader's contacts is shown as a phone number,
 - "name" is the profile name if one is shown, otherwise the phone number as shown.
 For a saved contact (a regular name is shown), put that name in "name" and omit "phone" and "profile_name". Never invent a phone number or profile name that is not shown.
 
-OUTPUT: Return a JSON array of exactly 12 objects - the final confirmed attendees in their original language. Each object: {"name": "..."} plus "phone" and/or "profile_name" only when shown for an unsaved contact.`
+OUTPUT: Return a JSON array of exactly 12 objects - the final confirmed attendees, names in English. Each object: {"name": "English Name"} plus "profile_name" with the original name as shown whenever it differs, and "phone" only when shown for an unsaved contact.`
 }
 
 // IsRateLimitError checks if the error is a rate limit (429), quota, or 403 error.
@@ -388,7 +397,7 @@ func screenshotPrompt() string {
 	return systemPrompt() + `
 
 INPUT FORMAT - SCREENSHOTS:
-The input is one or more screenshots of the WhatsApp group, in chronological order. Read the sender name shown above each message bubble (the sender of the registration is who registered, unless the message registers someone else). Hebrew text may render right-to-left; read names exactly as shown. Ignore the phone status bar, timestamps, and any messages unrelated to registration. Apply the same running-count logic across all screenshots together.
+The input is one or more screenshots of the WhatsApp group, in chronological order. Read the sender name shown above each message bubble (the sender of the registration is who registered, unless the message registers someone else). Hebrew text may render right-to-left; read names exactly as shown, then transliterate them to English in "name" and keep the original in "profile_name". Ignore the phone status bar, timestamps, and any messages unrelated to registration. Apply the same running-count logic across all screenshots together.
 In screenshots an unsaved contact's bubble header shows a phone number (e.g. "+972 50-123-4567") and/or a WhatsApp profile name prefixed with ~ (e.g. "~Moshe Levi"). Extract the number into "phone" and the profile name (without the ~) into "profile_name" exactly as shown; do not guess a saved-contact name for them.`
 }
 
@@ -738,13 +747,15 @@ func isPartialMatch(query string, player database.Player) bool {
 }
 
 // isFriendLabel reports whether a normalized label is a "friend of X"
-// guest label ("חבר עומר", "Friend Omer", "חבר של עומר").
+// guest label ("חבר עומר", "Friend Omer", "חבר של עומר", or the current
+// English convention "Omer Friend").
 func isFriendLabel(normalized string) bool {
 	fields := strings.Fields(normalized)
 	if len(fields) < 2 {
 		return false
 	}
-	return fields[0] == "חבר" || fields[0] == "friend"
+	return fields[0] == "חבר" || fields[0] == "friend" ||
+		fields[len(fields)-1] == "חבר" || fields[len(fields)-1] == "friend"
 }
 
 // normalizePhone converts an Israeli number to canonical local form
