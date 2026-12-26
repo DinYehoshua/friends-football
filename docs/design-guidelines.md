@@ -1,6 +1,6 @@
 # Friends Football — Design Guidelines
 
-**Version:** 1.0 · **Date:** 2026-12-26 · **Status:** Living document
+**Version:** 1.1 · **Date:** 2026-12-26 · **Status:** Living document — research closed (see §10)
 
 This document defines the design language for Friends Football, modeled on the
 official Fantasy Premier League (FPL) visual identity and adapted to our app.
@@ -26,8 +26,8 @@ dot as a football at the right figure's foot.
 6. [Accessibility](#6-accessibility)
 7. [Do / don't vs. the previous design](#7-do--dont-vs-the-previous-design)
 8. [Migration notes](#8-migration-notes)
-9. [Open decisions](#9-open-decisions)
-10. [Sources](#10-sources)
+9. [Decisions](#9-decisions)
+10. [Source closure](#10-source-closure)
 
 ---
 
@@ -117,6 +117,92 @@ badges; hero numbers; neon green as a pinpoint accent.
 
 **Do not copy:** the lion/crown (trademark), club kits, sponsor clutter,
 photographic player cutouts, heavy confetti, gradients everywhere.
+
+### 1.9 Inner screens: where the tables and lists live
+
+Public screenshots, app-store listings, and reporting on the logged-in game
+(no account was used) show a consistent inner-screen system:
+
+- **My Team / Points (pitch view).** Players sit on a pitch in formation
+  rows. Since 2024/25 each player is a **card**: shirt/photo, name on a
+  white background strip, price or points beneath. White name strips were
+  added explicitly for legibility over the pitch. Bench is a separate row
+  below, visually demoted. Captain/vice-captain are small circular letter
+  badges on the card; chips (Wildcard, Free Hit, Bench Boost, Triple
+  Captain) are labeled buttons with a Play/confirm state, not decoration.
+- **Transfers / player list.** A dense, sortable table/list: position
+  filter, club filter, search, price and points as the hero numeric
+  columns, form and ownership secondary. Row density is high; names are
+  short "web names"; an info icon opens the player profile. Filters are
+  dropdowns/pills above the list, never a separate screen.
+- **Player profile.** A sheet/card: photo, position + club, price, form,
+  ownership, ICT index, fixtures with difficulty coloring, status news
+  line. One hero number, then a stat grid.
+- **Leagues table.** Rank, movement arrow (small circular green-up /
+  red-down badge), team/manager name, gameweek points, total points.
+  Your own row is highlighted. Classic and head-to-head share the pattern.
+- **Fixtures / FDR.** Fixture Difficulty Rating 1–5 is color-coded:
+  green (1–2, easy), grey/amber (3, neutral), red (4–5, hard). The number
+  always accompanies the color — color is never the only carrier.
+- **Status flags.** Yellow flag = doubtful (75/50/25% chance of playing),
+  red flag = out (0%: injured, suspended, unavailable), no flag =
+  available. The percentage and a short news line always accompany the
+  flag color.
+- **Position identity** is textual (GKP/DEF/MID/FWD) plus club kit/crest;
+  there is no strong per-position color system to borrow.
+- **Price/points typography.** Prices in £m with one decimal, points as
+  integers; both bold, tabular, right-aligned in tables. Rank movement
+  and price changes use small green/red indicators.
+
+**Lessons for Friends Football:** white name strips/cards over any busy
+background; dense lists stay white with thin dividers and one hero numeric
+column; status = color + number + words; own-row highlight; filters as
+pills above the list; profile/detail as a sheet, not a screen.
+
+### 1.10 Premier League app and website
+
+The official app (App Store listing, v5.12.0, Dec 2026) carries the same
+identity: plum/white structure, gradient masthead moments, card-based
+match centre, fixtures/results/standings, player/club profiles, and full
+FPL squad management (Classic, Draft, Challenge) inside it. Standings use
+the standard dense table (Pos, Team, P, W, D, L, GF, GA, GD, Pts) with form
+as a short W/D/L sequence and qualification zones marked in the table.
+No separate dark theme is offered; dark plum surfaces are anchors
+(headers, hero panels, footer), not a mode.
+
+### 1.11 Brand history in one paragraph
+
+2016 (DesignStudio + Robin Brand Consultants): lion reduced to crowned
+head, five bold colors — purple, sky blue, magenta, yellow, lime green —
+bespoke lowercase rounded sans, digital/app-icon-first. DixonBaxi added
+broadcast graphics. 2023 (Nomad Studio): "bigger, bolder, brighter" —
+light/dark lion versions merged into one master asset with a white keyline,
+six vibrant tones simplified into **three gradients**, typeface usage
+reduced to two weights balancing impact vs. information, graphic pattern
+demoted to a secondary role. This is why today's FPL masthead is a
+gradient, not flat color blocks.
+
+### 1.12 Honesty table: verified vs. approximated
+
+| Fact | Status | Basis |
+|---|---|---|
+| Plum `#37003C`, RGB 55/0/60, Pantone 2627 C | VERIFIED | Official logo site values via brand sources |
+| Five-color 2016 palette; lowercase bespoke type | VERIFIED | Contemporary reporting (SportsPro, Designboom, Daily Business) |
+| 2023: six tones → three gradients; two type weights; pattern secondary | VERIFIED | Design Week / It's Nice That reporting on Nomad |
+| Electric Violet `#963CFF` | VERIFIED (secondary) | Brandfetch brand data |
+| Neon green `#00FF87`, magenta `#E90052`, cyan `#04F5FF` family | VERIFIED as palette family | FPL community palette documentation; exact stops vary by source |
+| FDR 1–5 color coding green/grey-amber/red | VERIFIED | Official FPL help + multiple guides |
+| Yellow/red status flags + chance % | VERIFIED | Official game behavior, multiple guides |
+| Player cards with white name strips (2024/25) | VERIFIED | GiveMeSport / OneFootball reporting |
+| Page background `#FAF9FA`, divider/border lavenders | APPROXIMATED | Sampled from rendered homepage |
+| Gradient stops `#05EFFF → #844DFE` | APPROXIMATED | Sampled; official gradient stops are not published |
+| Radii 16–20px, spacing rhythm | APPROXIMATED | Observed proportions, adapted to mobile |
+| Inner-screen row density / exact table metrics | APPROXIMATED | Public screenshots and reporting; no logged-in access |
+| `--cyan #05C8E8`, `--plum-soft`, `--lavender`, `--border` | OURS | Adaptations for legibility, stated as such |
+
+No official public design-token file exists; anyone claiming exact FPL
+spacing/type tokens is approximating. Our tokens are therefore **ours**,
+anchored on verified brand colors and observed patterns.
 
 ---
 
@@ -299,39 +385,54 @@ ellipsis-truncated names.
 
 ---
 
-## 9. Open decisions
+## 9. Decisions
 
-Each decision lists the recommendation; Din decides before the redesign PR.
+All six decisions were approved by Din on 2026-12-26, following the
+recommendations. They are **DECIDED**; reopening one requires a version
+bump of this document.
 
-1. **Gradient masthead or white masthead with plum logo?**
-   Recommendation: gradient — it is the FPL signature; the rest of the
-   screen stays calm.
-2. **Fixed white bottom nav or floating?**
-   Recommendation: fixed white, like the official site; also eliminates
-   content-overlap bugs.
-3. **Plum stats card or white?**
-   Recommendation: plum — one anchor per screen.
-4. **Muted cyan `#05C8E8` or original bright `#05EFFF`?**
-   Recommendation: bright only inside the gradient and the logo dot; muted
-   everywhere else.
-5. **Share poster plum or light?**
-   Recommendation: plum — it stands out in WhatsApp.
-6. **Dark mode later?**
-   Recommendation: not now; one good light theme first.
+1. **Gradient masthead** — DECIDED. It is the FPL signature; the rest of
+   the screen stays calm.
+2. **Fixed white bottom nav** — DECIDED. Like the official site; also
+   eliminates content-overlap bugs.
+3. **Plum stats card** — DECIDED. One anchor per screen.
+4. **Bright cyan only in gradient + logo dot; muted elsewhere** — DECIDED.
+5. **Plum share poster** — DECIDED. It stands out in WhatsApp.
+6. **No dark mode now** — DECIDED. One good light theme first; dark plum
+   is an anchor surface, not a mode (matching FPL itself).
 
 ---
 
-## 10. Sources
+## 10. Source closure
+
+Research closed on **2026-12-26** at Din's request: know everything once,
+then work from this document. Future design deliberations resolve from
+this document, not by returning to Premier League / FPL sites. Sources
+are revisited only for a deliberate version bump (e.g. a future PL
+rebrand), recorded here with date and what changed.
+
+**Sources consulted for v1.0–v1.1:**
 
 - Direct browser observation of fantasy.premierleague.com/en, 2026-12-26
-  (colors sampled from the rendered page; layout, typography, and component
-  patterns as described in §1).
-- Premier League brand color `#37003C` / Pantone 2627 C and the 2016
-  five-color palette: public brand sources.
-- Electric Violet `#963CFF`: Brandfetch brand data.
-- Neon green `#00FF87` and magenta `#E90052`: documented FPL community
-  palette.
+  (layout, masthead, hero, cards; colors sampled).
+- Premier League app, Apple App Store listing (v5.12.0, Dec 2026):
+  feature set, FPL-in-app, match centre, standings/profiles.
+- Brand color sources: official logo-site values (Pantone 2627 C /
+  `#37003C`) via designyourway.net; canny-creative.com brand atlas;
+  Brandfetch (Electric Violet `#963CFF`, Valentino `#360D3A`).
+- 2016 rebrand: SportsPro, Designboom, Daily Business Group (five
+  colors, lowercase type, DesignStudio + Robin).
+- 2023 refresh: Design Week, It's Nice That, Creative Bloq (Nomad;
+  gradients, two type weights, pattern secondary, master lion asset).
+- Inner screens: GiveMeSport and OneFootball on 2024/25 player cards /
+  pitch redesign; FPL help/guide pages (ICT, FDR, statistics); FDR color
+  coding (official help + guides); status-flag guides (yellow/red +
+  chance %); captain/chip guides (official Scout chip article).
+- FPL community palette documentation (neon `#00FF87`, magenta
+  `#E90052`, cyan family, FDR scale).
 
-Sampled hex values are visual matches, not official published tokens. Where
-this document adapts a value for legibility (e.g. `--cyan`), the adaptation
-is stated explicitly.
+**Known limits, accepted at closure:** no logged-in access was used, so
+inner-screen metrics are approximated from public material (§1.12); no
+official token file is published, so gradient stops and spacing are
+sampled/adapted. These limits do not block the redesign: our tokens are
+defined in §3 and verified by the QA harness, not by resemblance claims.
