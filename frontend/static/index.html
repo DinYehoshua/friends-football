@@ -306,7 +306,7 @@
         }
         #view-rate .roster-container::-webkit-scrollbar { display: none; }
         .roster-header {
-            display: grid; grid-template-columns: 1fr 96px 124px;
+            display: grid; grid-template-columns: 1fr 88px 116px;
             padding: 12px 16px; gap: 8px;
             background: var(--surface);
             border-bottom: 1px solid var(--border);
@@ -317,8 +317,8 @@
             letter-spacing: 0.06em; color: var(--plum-soft);
         }
         .roster-row {
-            display: grid; grid-template-columns: 1fr 96px 124px;
-            align-items: center; padding: 10px 16px; gap: 8px;
+            display: grid; grid-template-columns: 1fr 88px 116px;
+            align-items: center; padding: 8px 16px; gap: 8px;
             border-bottom: 1px solid var(--lavender);
         }
         .roster-row:last-child { border-bottom: none; }
@@ -353,9 +353,9 @@
         .fitness-select {
             appearance: none; -webkit-appearance: none;
             background-color: var(--lavender); border: 1px solid transparent;
-            border-radius: 999px; padding: 10px 28px 10px 12px;
-            font-size: 13px; font-weight: 600; color: var(--plum);
-            cursor: pointer; min-height: 44px; width: 100%; max-width: 104px;
+            border-radius: 999px; padding: 7px 26px 7px 11px;
+            font-size: 12.5px; font-weight: 600; color: var(--plum);
+            cursor: pointer; min-height: 40px; width: 100%; max-width: 96px;
             background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%235A2A5E' d='M6 8L2 4h8z'/%3E%3C/svg%3E");
             background-repeat: no-repeat; background-position: right 10px center;
         }
@@ -365,16 +365,24 @@
         .counter-widget {
             display: inline-flex; align-items: center; justify-content: center; gap: 4px;
         }
+        /* 44px hit area, 34px visual circle: proportionate to the row */
         .counter-btn {
-            width: 44px; height: 44px; flex-shrink: 0;
+            position: relative; width: 44px; height: 44px; flex-shrink: 0;
             display: flex; align-items: center; justify-content: center;
-            border-radius: 50%; font-size: 18px; font-weight: 700;
+            border-radius: 50%; font-size: 16px; font-weight: 700;
+            background: transparent; border: none; isolation: isolate;
             user-select: none; cursor: pointer;
-            transition: transform 0.15s ease, background-color 0.15s ease;
+            transition: transform 0.15s ease;
+        }
+        .counter-btn::before {
+            content: ''; position: absolute; width: 34px; height: 34px;
+            border-radius: 50%; z-index: -1;
         }
         .counter-btn:active { transform: scale(0.92); }
-        .counter-btn.minus { background: var(--surface); border: 1px solid var(--border); color: var(--plum); }
-        .counter-btn.plus { background: var(--plum); border: 1px solid var(--plum); color: #FFFFFF; }
+        .counter-btn.minus { color: var(--plum); }
+        .counter-btn.minus::before { background: var(--surface); border: 1px solid var(--border); }
+        .counter-btn.plus { color: #FFFFFF; }
+        .counter-btn.plus::before { background: var(--plum); border: 1px solid var(--plum); }
         .skill-display {
             width: 28px; text-align: center; background: transparent; border: none;
             font-size: 17px; font-weight: 800; color: var(--plum);
@@ -459,6 +467,7 @@
             color: var(--plum); white-space: nowrap; font-variant-numeric: tabular-nums;
         }
         .history-score .dash { color: #C9B8D4; font-weight: 400; margin: 0 4px; }
+        .history-teams ul { list-style: none; margin: 0; padding: 0; }
         .history-teams { display: flex; border-top: 1px solid var(--lavender); padding-top: 12px; }
         .history-teams > div { flex: 1; min-width: 0; }
         .history-teams > div:first-child { border-right: 1px solid var(--lavender); padding-right: 12px; }
@@ -472,6 +481,7 @@
         .history-player {
             display: flex; align-items: center; gap: 8px;
             padding: 4px 0; font-size: 15px; color: var(--plum);
+            text-align: left;
         }
         .history-player .name { overflow-wrap: anywhere; min-width: 0; }
         .history-player.guest .name { color: var(--plum-soft); font-style: italic; }
@@ -479,24 +489,17 @@
             background: var(--lavender); border-radius: 8px;
             padding: 4px 6px; margin: 0 -6px; font-weight: 700;
         }
-        .goals-circle {
-            position: relative; width: 26px; height: 26px; border-radius: 50%;
-            background: var(--lavender);
-            display: inline-flex; align-items: center; justify-content: center;
-            font-size: 13px; font-weight: 700; flex-shrink: 0; color: var(--plum);
+        /* Goals: small plum status pill (FPL flag language), name stays
+           flush left, pill aligns to the column's right edge. */
+        .goals-pill {
+            margin-left: auto; flex-shrink: 0;
+            display: inline-flex; align-items: center; gap: 4px;
+            background: var(--plum); color: #FFFFFF;
+            border-radius: 999px; padding: 2px 8px 2px 6px;
+            font-size: 12px; font-weight: 800; line-height: 1.5;
+            font-variant-numeric: tabular-nums;
         }
-        .goals-circle.filled-white, .goals-circle.filled-blue {
-            width: 27px; height: 27px; font-weight: 800; color: var(--plum);
-            background: radial-gradient(circle at 30% 24%, #FFFFFF, #E7DCEC 55%, #C9B8D4 100%);
-            box-shadow: inset 0 -3px 6px rgba(55,0,60,0.18), 0 2px 6px rgba(55,0,60,0.15);
-            isolation: isolate;
-        }
-        .goals-circle.filled-white::before, .goals-circle.filled-blue::before {
-            content: ''; position: absolute; inset: 24%; z-index: -1;
-            background: rgba(55,0,60,0.22);
-            clip-path: polygon(50% 0%, 100% 38%, 81% 100%, 19% 100%, 0% 38%);
-        }
-        .goals-circle.empty { background: var(--lavender); }
+        .goals-pill svg { width: 12px; height: 12px; color: var(--neon); }
         .history-actions {
             display: flex; align-items: stretch; gap: 8px; margin-top: 14px;
             border-top: 1px solid var(--lavender); padding-top: 12px; flex-wrap: nowrap;
@@ -659,15 +662,16 @@
             border-radius: 50%; border: 1px solid var(--border);
             background: var(--surface); color: var(--plum); flex-shrink: 0;
         }
-        .balance-meter { padding: 10px 14px 12px; margin-bottom: 10px; }
+        .balance-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .balance-meter { padding: 10px 12px 12px; min-width: 0; }
         .balance-meter-head {
-            display: flex; align-items: center; gap: 7px;
-            font-size: 12px; font-weight: 700; letter-spacing: 0.06em;
+            display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+            font-size: 11px; white-space: nowrap; font-weight: 700; letter-spacing: 0.06em;
             text-transform: uppercase; color: var(--plum-soft); margin-bottom: 8px;
         }
         .balance-meter-head svg { width: 16px; height: 16px; color: var(--plum); }
         .balance-meter-head .balance-pct {
-            margin-left: auto; font-size: 13px; font-weight: 800; color: var(--plum);
+            margin-left: auto; font-size: 12px; font-weight: 800; color: var(--plum); white-space: nowrap;
             font-variant-numeric: tabular-nums; letter-spacing: 0;
         }
         .balance-track {
@@ -946,6 +950,7 @@
                         <h2 class="screen-title">Your Teams</h2>
                     </div>
 
+                    <div class="balance-meters">
                     <div class="balance-meter" aria-label="Skill balance">
                         <div class="balance-meter-head">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 20v-6M12 20V8M19 20V4"/></svg>
@@ -971,6 +976,7 @@
                             <span class="balance-dot w"></span><span class="balance-dot b"></span>
                             <span class="balance-marker" id="balance-fitness-marker" style="left:50%"></span>
                         </div>
+                    </div>
                     </div>
 
                     <div class="teams-card">
@@ -1409,9 +1415,11 @@
             const items = players.map(p => {
                 const filled = p.goals !== null && p.goals !== undefined;
                 const me = myPlayerId && p.player_id === myPlayerId;
+                const goalsPill = filled
+                    ? `<span class="goals-pill" aria-label="${p.goals} goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7l3 2.2-1.1 3.5h-3.8L9 9.2Z" fill="currentColor" stroke="none"/></svg>${p.goals}</span>`
+                    : '';
                 return `<li class="history-player${p.is_guest ? ' guest' : ''}${me ? ' me' : ''}">
-                            <span class="goals-circle${filled ? ' filled-' + side : ' empty'}" title="${filled ? '⚽ Goals' : ''}" aria-label="${filled ? p.goals + ' goals' : ''}">${filled ? p.goals : ''}</span>
-                            <span class="name">${escapeHtml(p.name)}</span>
+                            <span class="name">${escapeHtml(p.name)}</span>${goalsPill}
                         </li>`;
             }).join('');
             return `<div>

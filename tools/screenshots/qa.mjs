@@ -143,6 +143,38 @@ function layoutAudit() {
       problems.push({ check: 'contrast>=4.5', detail: `${label(el)} color=${s.color} on rgb(${bg.join(',')}) ratio=${ratio.toFixed(2)} font=${size}px` });
     }
   });
+  // Control proportion (Din 2026-12-26): visual control size vs row
+  // height must stay in bounds, and identical controls must match.
+  document.querySelectorAll('#players-list .roster-row').forEach((row) => {
+    if (!vis(row)) return;
+    const rh = row.getBoundingClientRect().height;
+    row.querySelectorAll('.counter-btn, .fitness-select').forEach((el) => {
+      if (!vis(el)) return;
+      let vh = el.getBoundingClientRect().height;
+      if (el.classList.contains('counter-btn')) {
+        const before = parseFloat(getComputedStyle(el, '::before').height);
+        if (before > 0) vh = before; // visual circle, hit area may be larger
+      }
+      const ratio = vh / rh;
+      if (ratio > 0.68 || ratio < 0.3)
+        problems.push({ check: 'control-proportion', detail: `${label(el)} visual ${Math.round(vh)}px vs row ${Math.round(rh)}px ratio=${ratio.toFixed(2)} outside 0.30-0.68` });
+    });
+  });
+  ['.counter-btn', '.fitness-select'].forEach((sel) => {
+    const sizes = [...document.querySelectorAll('#players-list ' + sel)].filter(vis)
+      .map((el) => Math.round(el.getBoundingClientRect().height));
+    if (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 2)
+      problems.push({ check: 'control-proportion', detail: `${sel} heights vary ${Math.min(...sizes)}-${Math.max(...sizes)}px across rows` });
+  });
+
+  // Column alignment (Din 2026-12-26): history player names in a team
+  // column must share a left edge within 2px.
+  document.querySelectorAll('.history-teams ul').forEach((ul) => {
+    const lefts = [...ul.querySelectorAll('.history-player .name')].filter(vis)
+      .map((el) => el.getBoundingClientRect().left);
+    if (lefts.length > 1 && Math.max(...lefts) - Math.min(...lefts) > 2)
+      problems.push({ check: 'column-alignment', detail: `history name left edges spread ${(Math.max(...lefts) - Math.min(...lefts)).toFixed(1)}px in one column` });
+  });
   return problems;
 }
 
@@ -174,7 +206,7 @@ async function audit(page, vp, screen) {
   const problems = await page.evaluate(layoutAudit);
   const byCheck = {};
   for (const p of problems) (byCheck[p.check] ||= []).push(p.detail);
-  for (const check of ['no-horizontal-scroll', 'no-nav-overlap', 'no-text-truncation', 'no-text-overflow', 'no-ellipsis-truncation', 'sticky-header-opaque', 'tap-target>=40px', 'contrast>=4.5']) {
+  for (const check of ['no-horizontal-scroll', 'no-nav-overlap', 'no-text-truncation', 'no-text-overflow', 'no-ellipsis-truncation', 'sticky-header-opaque', 'tap-target>=40px', 'contrast>=4.5', 'control-proportion', 'column-alignment']) {
     const list = byCheck[check] || [];
     record(vp.name, screen, check, list.length === 0, list.slice(0, 6).join(' ;; ') + (list.length > 6 ? ` ;; +${list.length - 6} more` : ''));
   }
@@ -203,6 +235,12 @@ for (const vp of VIEWPORTS) {
   await visible(page, '#manual-selection-content');
   await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '12', { timeout: 10000 }).catch(() => {});
   await audit(page, vp, 'generate-12');
+  await page.locator('.player-select-card.selected').first().click().catch(() => {});
+  await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '11', { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1000); // regroup delay
+  await audit(page, vp, 'generate-below-12');
+  await page.locator('.player-select-card:not(.selected)').first().click().catch(() => {});
+  await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '12', { timeout: 10000 }).catch(() => {});
   await page.click('#generate-teams-btn').catch(() => {});
   await visible(page, '#admin-step-teams').catch(() => {});
   await audit(page, vp, 'your-teams');
@@ -220,6 +258,16 @@ for (const vp of VIEWPORTS) {
 
   await page.goto(`${base}/#/ratings`, { waitUntil: 'networkidle' });
   await visible(page, '#players-list .roster-row');
+  await flow('add-player-sheet', async () => {
+    const btn = page.locator('.add-player-btn');
+    if (!(await btn.isVisible().catch(() => false))) return 'add-player button not visible for this user (skipped)';
+    await btn.click();
+    await visible(page, '#add-player-modal');
+    await audit(page, vp, 'add-player-sheet');
+    await page.evaluate(() => closeAddPlayerModal());
+    return 'new player sheet renders';
+  });
+
   await flow('rate-player-autosave', async () => {
     const row = page.locator('#players-list .roster-row:not(.dormant), #players-list .roster-row').filter({ has: page.locator('button.plus') }).first();
     const input = row.locator('input.skill-display');
@@ -313,7 +361,15 @@ for (const vp of VIEWPORTS) {
     await page.waitForTimeout(900);
     const whiteAfter = await page.locator('#white-team .team-row').first().innerText();
     if (whiteAfter.trim() === whiteBefore.trim()) throw new Error(`white[0] unchanged after swap: "${whiteBefore.trim()}"`);
-    return `swapped "${whiteBefore.trim()}" <-> "${blueBefore.trim()}"`;
+    const poster = await page.evaluate(async () => {
+      const blob = await generateMatchImage();
+      const buf = await blob.arrayBuffer();
+      let bin = ''; const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return btoa(bin);
+    });
+    await writeFile(path.join(outDir, 'share-poster.png'), Buffer.from(poster, 'base64'));
+    return `swapped "${whiteBefore.trim()}" <-> "${blueBefore.trim()}"; share poster captured`;
   });
 
   await context.close();

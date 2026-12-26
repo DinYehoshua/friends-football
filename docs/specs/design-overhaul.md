@@ -76,11 +76,16 @@ API, or algorithm changes.
 | D14 | Ratings secrecy unchanged (meters percent-only, no rating fields in history) | unit | pass | go test ./... green (existing secrecy tests) |
 | D15 | Share poster plum with gradient masthead strip + FF logo | screenshot | pass | share-poster.png rendered from dev seed |
 | D16 | go vet + go test ./... green; node --check clean | unit | pass | go vet clean, go test green, node --check clean |
-| D17 | Sheets/modals white, 24px top radius, plum primary pill | screenshot | pass | Add-guest + Who-is sheet screenshots |
+| D17 | Sheets/modals white, 24px top radius, plum primary pill | screenshot | pass | Add-guest + Who-is + New-player sheet screenshots |
+| D18 | Ratings controls proportionate: stepper visual 34px in 44px hit area, fitness pill 40px; visual/row ratio 0.30–0.68, consistent sizes | assertion | pass | QA control-proportion pass all viewports (Din review 2026-12-26) |
+| D19 | History names flush left, left edges align within 2px per column | assertion | pass | QA column-alignment pass; ul padding reset |
+| D20 | Goals shown as small plum pill (ball icon + count) at column right edge; no crystal-ball circle | screenshot | pass | History screenshot; goals-pill in index.html |
+| D21 | Your Teams Skill/Fitness meters side by side at 360/390/430 | screenshot | pass | Your Teams screenshots all viewports |
+| D22 | Generate below 12 shows Upload screenshots + Add guest pills | screenshot | pass | generate-below-12 screenshots all viewports |
 
 ### Generic QA layer
 
-- QA summary line from `tools/screenshots/run.sh`: **168/168 passed, 0 failed** (was 112/168 before)
+- QA summary line from `tools/screenshots/run.sh`: **249/249 passed, 0 failed** (was 112/168 on old design; new control-proportion + column-alignment assertions and below-12/Add-player screens added after Din's review)
 - Remaining generic failures: none
 - Screenshots: Ratings/History/Generate/Your Teams/sheets at 390×844 (+360/430), share poster; in PR description
 
