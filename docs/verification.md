@@ -5,6 +5,8 @@ phone viewport **before** merge — measured assertions, interaction
 flows and screenshots — so Din approves from evidence instead of
 merging to discover bugs and sending testing videos.
 
+Design source of truth: `docs/design-guidelines.md` (tokens, components, per-screen rules).
+
 ## One command (everything)
 
 ```bash
