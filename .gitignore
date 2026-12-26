@@ -23,3 +23,8 @@
 _chat*.txt
 *.zip
 players_seed.json
+
+# Visual verification output
+tools/screenshots/output/
+tools/screenshots/node_modules/
+dev.db

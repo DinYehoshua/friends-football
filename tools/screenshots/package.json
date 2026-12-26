@@ -1,0 +1,1 @@
+{"dependencies":{"playwright-core":"^1.49.0"},"description":"Visual-verification screenshots for Friends Football (see docs/verification.md)","name":"ff-screenshots","private":true,"type":"module"}
