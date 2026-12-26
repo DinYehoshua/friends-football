@@ -52,7 +52,21 @@ function layoutAudit() {
     document.querySelectorAll('button, a, select, input, .player-select-card, .team-row').forEach((el) => {
       if (nav.contains(el) || !vis(el)) return;
       if (el.closest('#guest-sheet, #who-sheet, #make-regular-sheet, #add-player-modal, #remove-players-modal')) return; // sheets sit above nav by design
-      const r = el.getBoundingClientRect();
+      // Visible portion only: rows clipped by a scroll container that
+      // ends above the nav are not overlapping it (they scroll into
+      // view). Elements trapped under the nav still intersect.
+      let r = el.getBoundingClientRect();
+      let clip = { top: 0, left: 0, right: vw, bottom: window.innerHeight };
+      for (let n = el.parentElement; n; n = n.parentElement) {
+        const os = getComputedStyle(n);
+        if (/(auto|scroll|hidden|clip)/.test(os.overflowY + os.overflowX)) {
+          const nr2 = n.getBoundingClientRect();
+          clip = { top: Math.max(clip.top, nr2.top), left: Math.max(clip.left, nr2.left),
+                   right: Math.min(clip.right, nr2.right), bottom: Math.min(clip.bottom, nr2.bottom) };
+        }
+      }
+      r = { left: Math.max(r.left, clip.left), right: Math.min(r.right, clip.right),
+            top: Math.max(r.top, clip.top), bottom: Math.min(r.bottom, clip.bottom) };
       const ix = Math.min(r.right, nr.right) - Math.max(r.left, nr.left);
       const iy = Math.min(r.bottom, nr.bottom) - Math.max(r.top, nr.top);
       if (ix > 4 && iy > 4)
@@ -129,6 +143,42 @@ function layoutAudit() {
       problems.push({ check: 'contrast>=4.5', detail: `${label(el)} color=${s.color} on rgb(${bg.join(',')}) ratio=${ratio.toFixed(2)} font=${size}px` });
     }
   });
+  // Control proportion (Din 2026-12-26): visual control size vs row
+  // height must stay in bounds, and identical controls must match.
+  document.querySelectorAll('.roster-row').forEach((row) => {
+    if (!vis(row)) return;
+    // Cap denominator: a wrapped long name makes the row tall, which
+    // must not flag normal controls as too small.
+    const rh = Math.min(row.getBoundingClientRect().height, 80);
+    row.querySelectorAll('.counter-btn, .fitness-select').forEach((el) => {
+      if (!vis(el)) return;
+      let vh = el.getBoundingClientRect().height;
+      if (el.classList.contains('counter-btn')) {
+        const before = parseFloat(getComputedStyle(el, '::before').height);
+        if (before > 0) vh = before; // visual circle, hit area may be larger
+      }
+      const ratio = vh / rh;
+      if (ratio > 0.68 || ratio < 0.3)
+        problems.push({ check: 'control-proportion', detail: `${label(el)} visual ${Math.round(vh)}px vs row ${Math.round(rh)}px ratio=${ratio.toFixed(2)} outside 0.30-0.68` });
+    });
+  });
+  ['.counter-btn', '.fitness-select'].forEach((sel) => {
+    const sizes = [...document.querySelectorAll('#players-list ' + sel)].filter(vis)
+      .map((el) => Math.round(el.getBoundingClientRect().height));
+    if (sizes.length > 1 && Math.max(...sizes) - Math.min(...sizes) > 2)
+      problems.push({ check: 'control-proportion', detail: `${sel} heights vary ${Math.min(...sizes)}-${Math.max(...sizes)}px across rows` });
+  });
+
+  // Column alignment (Din 2026-12-26): history team dots and player
+  // names in a column must each share a left edge within 2px.
+  document.querySelectorAll('.history-teams ul').forEach((ul) => {
+    for (const sel of ['.history-player .history-dot', '.history-player .name']) {
+      const lefts = [...ul.querySelectorAll(sel)].filter(vis)
+        .map((el) => el.getBoundingClientRect().left);
+      if (lefts.length > 1 && Math.max(...lefts) - Math.min(...lefts) > 2)
+        problems.push({ check: 'column-alignment', detail: `history ${sel} left edges spread ${(Math.max(...lefts) - Math.min(...lefts)).toFixed(1)}px in one column` });
+    }
+  });
   return problems;
 }
 
@@ -137,7 +187,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--proxy-bypass-list=<-loopback>'],
 });
 
-async function newPage(vp) {
+async function newPage(vp, playerId = 1) {
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
     deviceScaleFactor: 2, isMobile: true, hasTouch: true,
@@ -150,7 +200,7 @@ async function newPage(vp) {
   }
   page.on('pageerror', (e) => consoleErrors.push(`[${vp.name}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) consoleErrors.push(`[${vp.name}] console: ${m.text()}`); }); // resource-load errors = sandbox CDN/cert noise, tracked separately
-  const login = await context.request.post(`${base}/api/dev/login`, { data: { player_id: 1 } });
+  const login = await context.request.post(`${base}/api/dev/login`, { data: { player_id: playerId } });
   if (!login.ok()) throw new Error(`dev login failed: ${login.status()}`);
   return { context, page };
 }
@@ -160,7 +210,7 @@ async function audit(page, vp, screen) {
   const problems = await page.evaluate(layoutAudit);
   const byCheck = {};
   for (const p of problems) (byCheck[p.check] ||= []).push(p.detail);
-  for (const check of ['no-horizontal-scroll', 'no-nav-overlap', 'no-text-truncation', 'no-text-overflow', 'no-ellipsis-truncation', 'sticky-header-opaque', 'tap-target>=40px', 'contrast>=4.5']) {
+  for (const check of ['no-horizontal-scroll', 'no-nav-overlap', 'no-text-truncation', 'no-text-overflow', 'no-ellipsis-truncation', 'sticky-header-opaque', 'tap-target>=40px', 'contrast>=4.5', 'control-proportion', 'column-alignment']) {
     const list = byCheck[check] || [];
     record(vp.name, screen, check, list.length === 0, list.slice(0, 6).join(' ;; ') + (list.length > 6 ? ` ;; +${list.length - 6} more` : ''));
   }
@@ -181,7 +231,7 @@ for (const vp of VIEWPORTS) {
   await page.click('#tab-history');
   await visible(page, '#history-list > *');
   await audit(page, vp, 'history');
-  await page.evaluate(() => window.scrollTo(0, 900));
+  await page.evaluate(() => { window.scrollTo(0, 900); const h = document.getElementById('view-history'); if (h) h.scrollTop = 900; });
   await audit(page, vp, 'history-scrolled');
   await page.evaluate(() => window.scrollTo(0, 0));
 
@@ -189,6 +239,12 @@ for (const vp of VIEWPORTS) {
   await visible(page, '#manual-selection-content');
   await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '12', { timeout: 10000 }).catch(() => {});
   await audit(page, vp, 'generate-12');
+  await page.locator('.player-select-card.selected').first().click().catch(() => {});
+  await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '11', { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1000); // regroup delay
+  await audit(page, vp, 'generate-below-12');
+  await page.locator('.player-select-card:not(.selected)').first().click().catch(() => {});
+  await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '12', { timeout: 10000 }).catch(() => {});
   await page.click('#generate-teams-btn').catch(() => {});
   await visible(page, '#admin-step-teams').catch(() => {});
   await audit(page, vp, 'your-teams');
@@ -206,6 +262,69 @@ for (const vp of VIEWPORTS) {
 
   await page.goto(`${base}/#/ratings`, { waitUntil: 'networkidle' });
   await visible(page, '#players-list .roster-row');
+  await flow('add-player-sheet', async () => {
+    const btn = page.locator('.add-player-btn');
+    if (!(await btn.isVisible().catch(() => false))) return 'add-player button not visible for this user (skipped)';
+    await btn.click();
+    await visible(page, '#add-player-modal');
+    await audit(page, vp, 'add-player-sheet');
+    await page.evaluate(() => closeAddPlayerModal());
+    return 'new player sheet renders';
+  });
+
+  await flow('ratings-unrated-and-guest-states', async () => {
+    // Admin view: unrated regular, then guests (Make regular + an
+    // unrated guest's Not rated hint) — Din asked how these look.
+    const scrollToRow = async (text) => {
+      // Roster lazy-loads on scroll: keep scrolling to the bottom
+      // until the row exists in the DOM.
+      for (let i = 0; i < 12; i++) {
+        const found = await page.evaluate((t) => {
+          const row = [...document.querySelectorAll('.roster-row')]
+            .find((r) => r.textContent.includes(t));
+          if (row) { row.scrollIntoView({ block: 'center' }); return true; }
+          const el = document.getElementById('roster-scroll');
+          if (el) el.scrollTop = el.scrollHeight;
+          return false;
+        }, text);
+        if (found) return true;
+        await page.waitForTimeout(500);
+      }
+      return false;
+    };
+    if (!(await scrollToRow('Kilo Eleven'))) throw new Error('unrated regular row not found');
+    await page.waitForTimeout(600);
+    await audit(page, vp, 'ratings-unrated-regular');
+    if (!(await scrollToRow('Guest Four'))) throw new Error('unrated guest row not found');
+    await page.waitForTimeout(600);
+    await audit(page, vp, 'ratings-guest-states');
+    const hints = await page.locator('.not-rated-hint').count();
+    if (hints < 2) throw new Error(`expected Not rated hints, found ${hints}`);
+    return `unrated regular + guest states captured, ${hints} Not rated hints`;
+  });
+
+  await flow('ratings-guest-tag-nonadmin', async () => {
+    const { context: ctx2, page: page2 } = await newPage(vp, 2);
+    try {
+      await page2.goto(`${base}/#/ratings`, { waitUntil: 'networkidle' });
+      await visible(page2, '#players-list .roster-row');
+      for (let i = 0; i < 12; i++) {
+        if (await page2.locator('#ratings-guests .guest-tag').count()) break;
+        await page2.evaluate(() => { const el = document.getElementById('roster-scroll'); if (el) el.scrollTop = el.scrollHeight; });
+        await page2.waitForTimeout(500);
+      }
+      await page2.evaluate(() => {
+        const tag = document.querySelector('#ratings-guests .guest-tag');
+        if (tag) tag.closest('.roster-row')?.scrollIntoView({ block: 'center' });
+      });
+      await page2.waitForTimeout(600);
+      const tags = await page2.locator('#ratings-guests .guest-tag').count();
+      if (tags < 1) throw new Error('no Guest tag visible for non-admin');
+      await audit(page2, vp, 'ratings-guest-tag-nonadmin');
+      return `${tags} Guest tags visible for non-admin`;
+    } finally { await ctx2.close(); }
+  });
+
   await flow('rate-player-autosave', async () => {
     const row = page.locator('#players-list .roster-row:not(.dormant), #players-list .roster-row').filter({ has: page.locator('button.plus') }).first();
     const input = row.locator('input.skill-display');
@@ -299,7 +418,15 @@ for (const vp of VIEWPORTS) {
     await page.waitForTimeout(900);
     const whiteAfter = await page.locator('#white-team .team-row').first().innerText();
     if (whiteAfter.trim() === whiteBefore.trim()) throw new Error(`white[0] unchanged after swap: "${whiteBefore.trim()}"`);
-    return `swapped "${whiteBefore.trim()}" <-> "${blueBefore.trim()}"`;
+    const poster = await page.evaluate(async () => {
+      const blob = await generateMatchImage();
+      const buf = await blob.arrayBuffer();
+      let bin = ''; const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+      return btoa(bin);
+    });
+    await writeFile(path.join(outDir, 'share-poster.png'), Buffer.from(poster, 'base64'));
+    return `swapped "${whiteBefore.trim()}" <-> "${blueBefore.trim()}"; share poster captured`;
   });
 
   await context.close();
