@@ -3955,12 +3955,13 @@
             ctx.drawImage(img, 0, 0, W, H);
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            // Date inside the template's empty pill.
-            ctx.font = `800 46px ${FONT}`;
+            // Date inside the template's empty pill, sized and
+            // centered to the pill like Din's mockup (2026-12-27).
+            ctx.font = `800 44px ${FONT}`;
             ctx.fillStyle = '#FFFFFF';
             ctx.shadowColor = 'rgba(0,0,0,0.55)';
             ctx.shadowBlur = 8;
-            ctx.fillText(upcomingSaturdayLabel(), W / 2, 543);
+            ctx.fillText(upcomingSaturdayLabel(), W / 2, 556);
             // Names: panel centers and row rhythm measured on template.
             const columns = [
                 { cx: 296, players: whiteTeam, accent: '#e8f0f8' },
