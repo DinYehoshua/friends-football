@@ -28,4 +28,4 @@ curl -sf "$FF_BASE_URL/health" >/dev/null || { cat /tmp/ff-dev-server.log; exit 
 
 cd tools/screenshots
 [ -d node_modules ] || npm install --no-audit --no-fund
-node screenshots.mjs
+node qa.mjs
