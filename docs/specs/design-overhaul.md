@@ -82,10 +82,15 @@ API, or algorithm changes.
 | D20 | Goals shown as small plum pill (ball icon + count) at column right edge; no crystal-ball circle | screenshot | pass | History screenshot; goals-pill in index.html |
 | D21 | Your Teams Skill/Fitness meters side by side at 360/390/430 | screenshot | pass | Your Teams screenshots all viewports |
 | D22 | Generate below 12 shows Upload screenshots + Add guest pills | screenshot | pass | generate-below-12 screenshots all viewports |
+| D23 | Ratings states legible: unrated regular (dash + Not rated hint), guest admin view (Make regular, hint wraps below, no overlap), unrated guest, non-admin Guest tag | screenshot | pass | ratings-unrated-regular, ratings-guest-states, ratings-guest-tag-nonadmin screenshots (Din voice review 2026-12-26) |
+| D24 | New player modal vertically centered | screenshot | pass | add-player-sheet screenshot |
+| D25 | History team dot left of every name, uniform indent, goals pill only for scorers; dot+name left edges align ≤2px | assertion | pass | QA column-alignment (dots + names) pass; History screenshot |
+| D26 | Generate check circle solid plum + white check, clean empty ring; rows compressed (48px) | screenshot | pass | generate-below-12 screenshot |
+| D27 | Swap meter update shows loading state during /api/teams/balance round-trip (meters are server shares, not instant); stale shares dim/pulse, aria-busy, latest request wins | flow | pass | QA tap-tap swap flow pass; loading class in refreshTeamsBalance |
 
 ### Generic QA layer
 
-- QA summary line from `tools/screenshots/run.sh`: **249/249 passed, 0 failed** (was 112/168 on old design; new control-proportion + column-alignment assertions and below-12/Add-player screens added after Din's review)
+- QA summary line from `tools/screenshots/run.sh`: **281/281 passed, 0 failed** (was 112/168 on old design; control-proportion + column-alignment assertions, below-12/Add-player screens, and unrated/guest-state screens added after Din's reviews 2026-12-26)
 - Remaining generic failures: none
 - Screenshots: Ratings/History/Generate/Your Teams/sheets at 390×844 (+360/430), share poster; in PR description
 

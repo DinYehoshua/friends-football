@@ -145,9 +145,11 @@ function layoutAudit() {
   });
   // Control proportion (Din 2026-12-26): visual control size vs row
   // height must stay in bounds, and identical controls must match.
-  document.querySelectorAll('#players-list .roster-row').forEach((row) => {
+  document.querySelectorAll('.roster-row').forEach((row) => {
     if (!vis(row)) return;
-    const rh = row.getBoundingClientRect().height;
+    // Cap denominator: a wrapped long name makes the row tall, which
+    // must not flag normal controls as too small.
+    const rh = Math.min(row.getBoundingClientRect().height, 80);
     row.querySelectorAll('.counter-btn, .fitness-select').forEach((el) => {
       if (!vis(el)) return;
       let vh = el.getBoundingClientRect().height;
@@ -167,13 +169,15 @@ function layoutAudit() {
       problems.push({ check: 'control-proportion', detail: `${sel} heights vary ${Math.min(...sizes)}-${Math.max(...sizes)}px across rows` });
   });
 
-  // Column alignment (Din 2026-12-26): history player names in a team
-  // column must share a left edge within 2px.
+  // Column alignment (Din 2026-12-26): history team dots and player
+  // names in a column must each share a left edge within 2px.
   document.querySelectorAll('.history-teams ul').forEach((ul) => {
-    const lefts = [...ul.querySelectorAll('.history-player .name')].filter(vis)
-      .map((el) => el.getBoundingClientRect().left);
-    if (lefts.length > 1 && Math.max(...lefts) - Math.min(...lefts) > 2)
-      problems.push({ check: 'column-alignment', detail: `history name left edges spread ${(Math.max(...lefts) - Math.min(...lefts)).toFixed(1)}px in one column` });
+    for (const sel of ['.history-player .history-dot', '.history-player .name']) {
+      const lefts = [...ul.querySelectorAll(sel)].filter(vis)
+        .map((el) => el.getBoundingClientRect().left);
+      if (lefts.length > 1 && Math.max(...lefts) - Math.min(...lefts) > 2)
+        problems.push({ check: 'column-alignment', detail: `history ${sel} left edges spread ${(Math.max(...lefts) - Math.min(...lefts)).toFixed(1)}px in one column` });
+    }
   });
   return problems;
 }
@@ -183,7 +187,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--proxy-bypass-list=<-loopback>'],
 });
 
-async function newPage(vp) {
+async function newPage(vp, playerId = 1) {
   const context = await browser.newContext({
     viewport: { width: vp.width, height: vp.height },
     deviceScaleFactor: 2, isMobile: true, hasTouch: true,
@@ -196,7 +200,7 @@ async function newPage(vp) {
   }
   page.on('pageerror', (e) => consoleErrors.push(`[${vp.name}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) consoleErrors.push(`[${vp.name}] console: ${m.text()}`); }); // resource-load errors = sandbox CDN/cert noise, tracked separately
-  const login = await context.request.post(`${base}/api/dev/login`, { data: { player_id: 1 } });
+  const login = await context.request.post(`${base}/api/dev/login`, { data: { player_id: playerId } });
   if (!login.ok()) throw new Error(`dev login failed: ${login.status()}`);
   return { context, page };
 }
@@ -266,6 +270,59 @@ for (const vp of VIEWPORTS) {
     await audit(page, vp, 'add-player-sheet');
     await page.evaluate(() => closeAddPlayerModal());
     return 'new player sheet renders';
+  });
+
+  await flow('ratings-unrated-and-guest-states', async () => {
+    // Admin view: unrated regular, then guests (Make regular + an
+    // unrated guest's Not rated hint) — Din asked how these look.
+    const scrollToRow = async (text) => {
+      // Roster lazy-loads on scroll: keep scrolling to the bottom
+      // until the row exists in the DOM.
+      for (let i = 0; i < 12; i++) {
+        const found = await page.evaluate((t) => {
+          const row = [...document.querySelectorAll('.roster-row')]
+            .find((r) => r.textContent.includes(t));
+          if (row) { row.scrollIntoView({ block: 'center' }); return true; }
+          const el = document.getElementById('roster-scroll');
+          if (el) el.scrollTop = el.scrollHeight;
+          return false;
+        }, text);
+        if (found) return true;
+        await page.waitForTimeout(500);
+      }
+      return false;
+    };
+    if (!(await scrollToRow('Kilo Eleven'))) throw new Error('unrated regular row not found');
+    await page.waitForTimeout(600);
+    await audit(page, vp, 'ratings-unrated-regular');
+    if (!(await scrollToRow('Guest Four'))) throw new Error('unrated guest row not found');
+    await page.waitForTimeout(600);
+    await audit(page, vp, 'ratings-guest-states');
+    const hints = await page.locator('.not-rated-hint').count();
+    if (hints < 2) throw new Error(`expected Not rated hints, found ${hints}`);
+    return `unrated regular + guest states captured, ${hints} Not rated hints`;
+  });
+
+  await flow('ratings-guest-tag-nonadmin', async () => {
+    const { context: ctx2, page: page2 } = await newPage(vp, 2);
+    try {
+      await page2.goto(`${base}/#/ratings`, { waitUntil: 'networkidle' });
+      await visible(page2, '#players-list .roster-row');
+      for (let i = 0; i < 12; i++) {
+        if (await page2.locator('#ratings-guests .guest-tag').count()) break;
+        await page2.evaluate(() => { const el = document.getElementById('roster-scroll'); if (el) el.scrollTop = el.scrollHeight; });
+        await page2.waitForTimeout(500);
+      }
+      await page2.evaluate(() => {
+        const tag = document.querySelector('#ratings-guests .guest-tag');
+        if (tag) tag.closest('.roster-row')?.scrollIntoView({ block: 'center' });
+      });
+      await page2.waitForTimeout(600);
+      const tags = await page2.locator('#ratings-guests .guest-tag').count();
+      if (tags < 1) throw new Error('no Guest tag visible for non-admin');
+      await audit(page2, vp, 'ratings-guest-tag-nonadmin');
+      return `${tags} Guest tags visible for non-admin`;
+    } finally { await ctx2.close(); }
   });
 
   await flow('rate-player-autosave', async () => {

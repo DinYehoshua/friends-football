@@ -484,6 +484,11 @@
             text-align: left;
         }
         .history-player .name { overflow-wrap: anywhere; min-width: 0; }
+        /* Team dot left of every name (Din 2026-12-26): fills the
+           column, names indent uniformly after it. */
+        .history-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+        .history-dot-white { background: #FFFFFF; border: 1.5px solid #C9B8D4; }
+        .history-dot-blue { background: var(--blue-team); }
         .history-player.guest .name { color: var(--plum-soft); font-style: italic; }
         .history-player.me {
             background: var(--lavender); border-radius: 8px;
@@ -572,12 +577,12 @@
             width: 17px; height: 17px; color: var(--plum-soft); pointer-events: none;
         }
         .player-select-card {
-            display: flex; align-items: center; padding: 8px 14px; min-height: 52px;
+            display: flex; align-items: center; padding: 6px 14px; min-height: 48px;
             background: var(--surface); border: 1px solid var(--border);
             border-radius: 14px; cursor: pointer; user-select: none;
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }
-        #player-selection-list .player-select-card { margin-bottom: 6px; }
+        #player-selection-list .player-select-card { margin-bottom: 5px; }
         .player-select-card:active { transform: scale(0.99); }
         .player-select-card.selected { background: var(--lavender); border-color: #D8C6E2; }
         .player-select-card.disabled .player-name,
@@ -588,15 +593,17 @@
         }
         .player-name-text { overflow-wrap: anywhere; min-width: 0; }
         .player-select-card .check-indicator {
-            width: 26px; height: 26px; border-radius: 50%;
+            width: 24px; height: 24px; border-radius: 50%;
             border: 2px solid #C9B8D4; background: var(--surface);
             display: flex; align-items: center; justify-content: center;
             margin-left: 10px; flex-shrink: 0;
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }
+        /* Solid plum check circle (Din 2026-12-26): the gradient wedge
+           read as unclear; flat plum + white check, clean ring empty. */
         .player-select-card.selected .check-indicator {
-            background-color: var(--violet); background-image: var(--gradient);
-            border-color: transparent;
+            background-color: var(--plum);
+            border-color: var(--plum);
         }
         .player-select-card .check-indicator::after {
             content: ''; width: 6px; height: 10px; border: solid #FFFFFF;
@@ -663,6 +670,12 @@
             background: var(--surface); color: var(--plum); flex-shrink: 0;
         }
         .balance-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        /* Meters update via API after a swap: dim + pulse while the
+           round-trip is in flight so stale shares never look final. */
+        .balance-meters.loading .balance-track,
+        .balance-meters.loading .balance-pct { opacity: 0.4; }
+        .balance-meters.loading .balance-track { animation: meter-pulse 0.7s ease-in-out infinite alternate; }
+        @keyframes meter-pulse { from { opacity: 0.25; } to { opacity: 0.55; } }
         .balance-meter { padding: 10px 12px 12px; min-width: 0; }
         .balance-meter-head {
             display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
@@ -1074,7 +1087,7 @@
 
 
     <!-- Add Player modal (admin only) -->
-    <div id="add-player-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto bg-black/80 backdrop-blur-sm p-4 pt-[6dvh]" onclick="if (event.target === this) closeAddPlayerModal()">
+    <div id="add-player-modal" class="fixed inset-0 z-50 hidden items-center justify-center overflow-y-auto bg-black/80 backdrop-blur-sm p-4" onclick="if (event.target === this) closeAddPlayerModal()">
         <div class="w-full max-w-sm max-h-[88dvh] overflow-y-auto rounded-xl history-card border border-white/15 p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="add-player-title">
             <h3 id="add-player-title" class="text-lg font-semibold mb-4">New player</h3>
             <div class="space-y-3">
@@ -1419,7 +1432,7 @@
                     ? `<span class="goals-pill" aria-label="${p.goals} goals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7l3 2.2-1.1 3.5h-3.8L9 9.2Z" fill="currentColor" stroke="none"/></svg>${p.goals}</span>`
                     : '';
                 return `<li class="history-player${p.is_guest ? ' guest' : ''}${me ? ' me' : ''}">
-                            <span class="name">${escapeHtml(p.name)}</span>${goalsPill}
+                            <span class="history-dot history-dot-${side}" aria-hidden="true"></span><span class="name">${escapeHtml(p.name)}</span>${goalsPill}
                         </li>`;
             }).join('');
             return `<div>
@@ -3524,8 +3537,15 @@
             set('fitness', teamsBalance && teamsBalance.fitness);
         }
 
-        // Meters come from the server as aggregate shares only.
+        // Meters come from the server as aggregate shares only, so a
+        // swap's meter update waits on this API round-trip: show a
+        // loading state meanwhile. Sequence guard: only the latest
+        // request may paint or clear the loading state.
+        let balanceRequestSeq = 0;
         async function refreshTeamsBalance() {
+            const seq = ++balanceRequestSeq;
+            const meters = document.querySelector('.balance-meters');
+            if (meters) { meters.classList.add('loading'); meters.setAttribute('aria-busy', 'true'); }
             try {
                 const res = await fetch('/api/teams/balance', {
                     method: 'POST',
@@ -3535,10 +3555,16 @@
                         blue: blueTeam.map(pl => pl.id ? { id: pl.id } : { name: pl.name })
                     })
                 });
-                if (!res.ok) return;
+                if (!res.ok || seq !== balanceRequestSeq) return;
                 teamsBalance = await res.json();
                 renderBalanceMeters();
             } catch (e) { /* meters keep last known state */ }
+            finally {
+                if (seq === balanceRequestSeq && meters) {
+                    meters.classList.remove('loading');
+                    meters.removeAttribute('aria-busy');
+                }
+            }
         }
 
         // Admin tap-tap swap: first tap selects, second tap on the
