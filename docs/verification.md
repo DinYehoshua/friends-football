@@ -55,19 +55,42 @@ Known failures on the current design are expected and listed in the
 report — they are the redesign's fix list, not harness bugs. A design
 PR should reduce them; it must not add new ones silently.
 
+## Two layers: generic + per-feature spec
+
+QA is generic — today one feature, tomorrow another — and must prove
+that everything agreed in conversation, plans and mockups came out
+exact. Two layers:
+
+1. **Generic layer (always runs):** the measured assertions, flows,
+   viewports, contrast and screenshots above. Same for every PR,
+   whatever the feature.
+2. **Spec layer (per feature):** before building, copy
+   `docs/feature-spec-template.md` to `docs/specs/<feature>.md` and
+   turn the conversation/plan/mockup decisions into measurable
+   acceptance criteria, each with a verification method
+   (assertion / flow / screenshot-vs-mockup / unit / manual-only
+   with reason), a result, and evidence. Design tokens, behavior
+   rules, secrecy rules, non-goals and deviations are recorded
+   explicitly. Worked example: `docs/specs/example-your-teams.md`.
+   Validate no empty result cells:
+   `node tools/screenshots/check-spec.mjs docs/specs/<feature>.md`.
+
 ## PR requirements (from now on)
 
-Every design/UI PR must include in its description:
+Every PR must include in its description:
 
-1. The QA summary line (passed/total) from a full run.
-2. Screenshots of every changed screen at 390×844 (attach or link).
-3. Any remaining QA failures, named, with measurements — or "none".
-4. What was not verified (real-phone items below).
+1. The filled acceptance-criteria table from its spec file, with a
+   result and evidence for every criterion.
+2. The QA summary line (passed/total) from a full generic run.
+3. Screenshots of every changed screen at 390×844 (attach or link).
+4. Any remaining QA failures, named, with measurements — or "none".
+5. What was not verified (real-phone items below).
 
 Din merges; nothing enters main without him. After merge, Muse
 checks the live site and reports — Din's phone check is a final
 confirmation, not bug discovery. Any bug Din does find becomes a new
-assertion in `qa.mjs` so it cannot regress.
+generic assertion in `qa.mjs` or a new spec criterion, so it cannot
+regress.
 
 ## Manual steps (same thing, pieces)
 
