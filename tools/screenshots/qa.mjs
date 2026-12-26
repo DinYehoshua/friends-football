@@ -52,7 +52,21 @@ function layoutAudit() {
     document.querySelectorAll('button, a, select, input, .player-select-card, .team-row').forEach((el) => {
       if (nav.contains(el) || !vis(el)) return;
       if (el.closest('#guest-sheet, #who-sheet, #make-regular-sheet, #add-player-modal, #remove-players-modal')) return; // sheets sit above nav by design
-      const r = el.getBoundingClientRect();
+      // Visible portion only: rows clipped by a scroll container that
+      // ends above the nav are not overlapping it (they scroll into
+      // view). Elements trapped under the nav still intersect.
+      let r = el.getBoundingClientRect();
+      let clip = { top: 0, left: 0, right: vw, bottom: window.innerHeight };
+      for (let n = el.parentElement; n; n = n.parentElement) {
+        const os = getComputedStyle(n);
+        if (/(auto|scroll|hidden|clip)/.test(os.overflowY + os.overflowX)) {
+          const nr2 = n.getBoundingClientRect();
+          clip = { top: Math.max(clip.top, nr2.top), left: Math.max(clip.left, nr2.left),
+                   right: Math.min(clip.right, nr2.right), bottom: Math.min(clip.bottom, nr2.bottom) };
+        }
+      }
+      r = { left: Math.max(r.left, clip.left), right: Math.min(r.right, clip.right),
+            top: Math.max(r.top, clip.top), bottom: Math.min(r.bottom, clip.bottom) };
       const ix = Math.min(r.right, nr.right) - Math.max(r.left, nr.left);
       const iy = Math.min(r.bottom, nr.bottom) - Math.max(r.top, nr.top);
       if (ix > 4 && iy > 4)
@@ -181,7 +195,7 @@ for (const vp of VIEWPORTS) {
   await page.click('#tab-history');
   await visible(page, '#history-list > *');
   await audit(page, vp, 'history');
-  await page.evaluate(() => window.scrollTo(0, 900));
+  await page.evaluate(() => { window.scrollTo(0, 900); const h = document.getElementById('view-history'); if (h) h.scrollTop = 900; });
   await audit(page, vp, 'history-scrolled');
   await page.evaluate(() => window.scrollTo(0, 0));
 
