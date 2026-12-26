@@ -89,6 +89,8 @@ API, or algorithm changes.
 | D27 | Swap meter update shows loading state during /api/teams/balance round-trip (meters are server shares, not instant); stale shares dim/pulse, aria-busy, latest request wins | flow | pass | QA tap-tap swap flow pass; loading class in refreshTeamsBalance |
 | D28 | History match cards have no WHITES/BLUES column headers above names (redundant with score line + dots beside names); dots, alignment, goals pills kept | screenshot | pass | History screenshot (Din voice note 2026-12-27); QA 281/281 |
 
+| D29 | WhatsApp/social link preview: og:title "Friends Football ⚽🤝", og:description, og:type/url, og:image 1200×630 absolute production URL served 200 image/jpeg at /og-image.jpg, twitter summary_large_image, theme-color plum | curl | pass | Served HTML contains all tags; GET /og-image.jpg 200 image/jpeg (dev server verified); QA 281/281. WhatsApp caches previews, so first share after deploy may lag |
+
 ### Generic QA layer
 
 - QA summary line from `tools/screenshots/run.sh`: **281/281 passed, 0 failed** (was 112/168 on old design; control-proportion + column-alignment assertions, below-12/Add-player screens, and unrated/guest-state screens added after Din's reviews 2026-12-26)

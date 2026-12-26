@@ -233,6 +233,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/admin/players/merge", s.requireAdmin(s.handleMergeGuests))
 
 	// Health check and deployed-version identification
+	s.mux.HandleFunc("GET /og-image.jpg", s.handleOGImage)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
 	s.mux.HandleFunc("GET /version", s.handleVersion)
 
