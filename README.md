@@ -158,3 +158,16 @@ go build -o friends-football main.go
 ## License
 
 Private project - all rights reserved.
+
+## Visual verification (screenshots before merge)
+
+Seed fake data, run locally without Google sign-in, and screenshot every
+screen at phone size:
+
+```bash
+CHROME_PATH=/path/to/chrome tools/screenshots/run.sh
+```
+
+See [docs/verification.md](docs/verification.md) for details and the
+review checklist. Dev login is loopback-only and impossible to enable
+in production (guarded by env checks + tests).

@@ -181,6 +181,9 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("POST /api/auth/google", s.handleGoogleAuth)
 	s.mux.HandleFunc("POST /api/auth/claim", s.handleClaimAccount)
 	s.mux.HandleFunc("GET /api/auth/me", s.handleAuthMe)
+	// Local visual-verification harness only; 404 unless dev mode's
+	// guards all pass (see dev_mode.go). Never usable in production.
+	s.mux.HandleFunc("POST /api/dev/login", s.handleDevLogin)
 
 	// Player endpoints
 	s.mux.HandleFunc("GET /api/players", s.handleGetPlayers)
