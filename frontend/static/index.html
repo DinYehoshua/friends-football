@@ -1424,7 +1424,7 @@
             return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
         }
 
-        function historyTeamHtml(players, label, side) {
+        function historyTeamHtml(players, side) {
             const items = players.map(p => {
                 const filled = p.goals !== null && p.goals !== undefined;
                 const me = myPlayerId && p.player_id === myPlayerId;
@@ -1435,8 +1435,9 @@
                             <span class="history-dot history-dot-${side}" aria-hidden="true"></span><span class="name">${escapeHtml(p.name)}</span>${goalsPill}
                         </li>`;
             }).join('');
+            // No WHITES/BLUES column header: team identity is in the
+            // score line and the dot beside each name (Din, 2026-12-27).
             return `<div>
-                        <div class="history-team-label ${side === 'blue' ? 'text-accent-blue' : 'text-text-primary'}"><span class="team-dot team-dot-${side}"></span>${label}</div>
                         <ul>${items || '<li class="text-text-secondary">—</li>'}</ul>
                     </div>`;
         }
@@ -1494,8 +1495,8 @@
                             <span class="history-team-name"><span class="team-dot team-dot-blue"></span> Blues</span>
                         </div>
                         <div class="history-teams">
-                            ${historyTeamHtml(m.white, 'WHITES', 'white')}
-                            ${historyTeamHtml(m.blue, 'BLUES', 'blue')}
+                            ${historyTeamHtml(m.white, 'white')}
+                            ${historyTeamHtml(m.blue, 'blue')}
                         </div>
                         <div class="history-actions">
                             <button class="history-action-btn" onclick="toggleHistoryPanel('${m.match_date}', 'result')"><svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>Edit result</button>

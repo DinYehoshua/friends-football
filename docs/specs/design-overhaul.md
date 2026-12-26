@@ -87,6 +87,7 @@ API, or algorithm changes.
 | D25 | History team dot left of every name, uniform indent, goals pill only for scorers; dot+name left edges align ≤2px | assertion | pass | QA column-alignment (dots + names) pass; History screenshot |
 | D26 | Generate check circle solid plum + white check, clean empty ring; rows compressed (48px) | screenshot | pass | generate-below-12 screenshot |
 | D27 | Swap meter update shows loading state during /api/teams/balance round-trip (meters are server shares, not instant); stale shares dim/pulse, aria-busy, latest request wins | flow | pass | QA tap-tap swap flow pass; loading class in refreshTeamsBalance |
+| D28 | History match cards have no WHITES/BLUES column headers above names (redundant with score line + dots beside names); dots, alignment, goals pills kept | screenshot | pass | History screenshot (Din voice note 2026-12-27); QA 281/281 |
 
 ### Generic QA layer
 
