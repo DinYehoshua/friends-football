@@ -1042,6 +1042,12 @@
             </div>
         </div>
 
+        <!-- Generate entry: shown until the draft decides selection vs
+             saved teams, so selection never flashes before Your Teams -->
+        <div id="view-generate-loading" class="view hidden">
+            <div class="state-block" role="status"><span class="state-spinner" aria-hidden="true"></span>Loading…</div>
+        </div>
+
         <!-- View D: Generate — Who's playing (one shared screen) -->
         <div id="view-manual-selection" class="view hidden flex flex-col overflow-hidden">
             <div id="manual-selection-header" class="flex-shrink-0">
@@ -1357,8 +1363,10 @@
                 document.getElementById('tab-history').setAttribute('aria-current', 'page');
                 loadHistory();
             } else if (view === 'admin') {
-                // Show the manual selection view as the default for Generate Kohot
-                document.getElementById('view-manual-selection').classList.remove('hidden');
+                // Do not paint selection before the draft loads: if
+                // teams already exist it would flash for a second
+                // before jumping to Your Teams (Din, 2026-12-27).
+                document.getElementById('view-generate-loading').classList.remove('hidden');
                 navTabs.classList.remove('hidden');
                 document.getElementById('tab-admin').classList.add('active');
                 document.getElementById('tab-admin').setAttribute('aria-current', 'page');
@@ -2726,6 +2734,7 @@
             if (draftDirty || draftSaveInFlight) {
                 renderPlayerSelectionList();
                 updateSelectionCounter();
+                showSelectionView();
                 return;
             }
             let savedDraft = null;
@@ -2761,8 +2770,17 @@
                 if (savedNames.length === selectedNames.length &&
                     savedNames.every((n, i) => n === selectedNames[i])) {
                     showSavedTeams(savedDraft.blue_team, savedDraft.white_team);
+                    return;
                 }
             }
+            showSelectionView();
+        }
+
+        function showSelectionView() {
+            document.getElementById('view-generate-loading').classList.add('hidden');
+            document.getElementById('view-admin').classList.add('hidden');
+            document.getElementById('admin-step-teams').classList.add('hidden');
+            document.getElementById('view-manual-selection').classList.remove('hidden');
         }
 
         // Grouped selection list (PR12): ONE list, ONE scroll.
@@ -3481,6 +3499,7 @@
         let teamsBalance = null;
 
         function showTeamsView() {
+            document.getElementById('view-generate-loading').classList.add('hidden');
             document.getElementById('view-manual-selection').classList.add('hidden');
             document.getElementById('view-admin').classList.remove('hidden');
             document.getElementById('admin-step-teams').classList.remove('hidden');
@@ -3496,6 +3515,7 @@
         }
 
         function goBackToSelection() {
+            document.getElementById('view-generate-loading').classList.add('hidden');
             document.getElementById('view-admin').classList.add('hidden');
             document.getElementById('admin-step-teams').classList.add('hidden');
             document.getElementById('view-manual-selection').classList.remove('hidden');
@@ -3683,6 +3703,11 @@
             }
             const regenerateBtn = document.getElementById('regenerate-btn');
             regenerateBtn.disabled = true;
+            regenerateBtn.setAttribute('aria-busy', 'true');
+            // Server round-trip takes ~1s: dim/pulse the Skill and
+            // Fitness meters like a swap, so something visibly moves.
+            const meters = document.querySelector('.balance-meters');
+            if (meters) { meters.classList.add('loading'); meters.setAttribute('aria-busy', 'true'); }
             try {
                 const res = await fetch('/api/admin/generate-teams', {
                     method: 'POST',
@@ -3708,6 +3733,8 @@
                 showToast('Connection error');
             } finally {
                 regenerateBtn.disabled = false;
+                regenerateBtn.removeAttribute('aria-busy');
+                if (meters) { meters.classList.remove('loading'); meters.removeAttribute('aria-busy'); }
             }
         }
 

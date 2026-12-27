@@ -462,12 +462,47 @@ for (const vp of VIEWPORTS) {
     await visible(page, '#admin-step-teams');
     const before = await teamsText();
     await page.click('#tab-history'); await visible(page, '#history-list > *');
-    await page.click('#tab-admin'); await visible(page, '#admin-step-teams');
+    // No selection flash: with the draft response delayed, the
+    // first painted Generate screen must be loading, not selection.
+    await page.route('**/api/draft/current', async (route) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    await page.click('#tab-admin');
+    await page.waitForTimeout(300);
+    const flash = await page.evaluate(() => ({
+      selection: !document.getElementById('view-manual-selection').classList.contains('hidden'),
+      loading: !document.getElementById('view-generate-loading').classList.contains('hidden'),
+    }));
+    if (flash.selection || !flash.loading) throw new Error(`selection flash on Generate entry: ${JSON.stringify(flash)}`);
+    await visible(page, '#admin-step-teams');
+    await page.unroute('**/api/draft/current');
     if ((await teamsText()) !== before) throw new Error('teams changed after History round-trip');
     await page.reload({ waitUntil: 'networkidle' });
     await visible(page, '#admin-step-teams');
     if ((await teamsText()) !== before) throw new Error('teams changed after reload');
-    return 'saved teams shown on return and after reload, unchanged';
+    return 'saved teams shown on return and after reload, unchanged, no selection flash';
+  });
+
+  await flow('regenerate-loading-state', async () => {
+    await visible(page, '#admin-step-teams');
+    await page.route('**/api/admin/generate-teams', async (route) => {
+      await new Promise((r) => setTimeout(r, 1200));
+      await route.continue();
+    });
+    await page.click('#regenerate-btn');
+    await page.waitForTimeout(300);
+    const st = await page.evaluate(() => ({
+      metersLoading: document.querySelector('.balance-meters').classList.contains('loading'),
+      metersBusy: document.querySelector('.balance-meters').getAttribute('aria-busy'),
+      btnDisabled: document.getElementById('regenerate-btn').disabled,
+    }));
+    if (!st.metersLoading || st.metersBusy !== 'true' || !st.btnDisabled) {
+      throw new Error(`regenerate loading not visible: ${JSON.stringify(st)}`);
+    }
+    await page.waitForFunction(() => !document.getElementById('regenerate-btn').disabled);
+    await page.unroute('**/api/admin/generate-teams');
+    return 'meters dim/pulse + button disabled during regenerate';
   });
 
   await context.close();
