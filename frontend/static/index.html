@@ -684,9 +684,11 @@
             padding: 0 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom));
         }
         .teams-back {
-            width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-            border-radius: 50%; border: 1px solid var(--border);
+            min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px;
+            padding: 0 16px;
+            border-radius: 999px; border: 1px solid var(--border);
             background: var(--surface); color: var(--plum); flex-shrink: 0;
+            font-size: 15px; font-weight: 700;
         }
         .balance-meters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
         /* Meters update via API after a swap: dim + pulse while the
@@ -976,8 +978,9 @@
             <div id="admin-step-teams" class="hidden">
                 <div class="teams-wrap">
                     <div class="flex items-center gap-3 pt-3 pb-3">
-                        <button onclick="goBackToSelection()" class="teams-back" aria-label="Go back">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+                        <button onclick="goBackToSelection()" class="teams-back" aria-label="Edit players">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                            Players
                         </button>
                         <h2 class="screen-title">Your Teams</h2>
                     </div>

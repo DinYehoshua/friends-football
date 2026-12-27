@@ -95,6 +95,7 @@ API, or algorithm changes.
 
 | D31 | Entering Generate with existing teams never paints player selection first: loading state shown until draft decides selection vs Your Teams | flow | pass | QA generate-return flow with delayed /api/draft/current asserts selection hidden + loading visible (Din 2026-12-27) |
 | D32 | Regenerate shows loading: Skill/Fitness meters dim/pulse aria-busy + button disabled during server round-trip | flow | pass | QA regenerate-loading-state flow with delayed generate-teams response |
+| D33 | Your Teams back control is a labeled pill (pencil icon + "Players", >=44px tall), not chevron-only, so users landing directly on teams can find player selection when lineup changed | screenshot | pass | Your Teams screenshot 390x844 (Din 2026-12-27); QA 283/283 |
 
 ### Generic QA layer
 
