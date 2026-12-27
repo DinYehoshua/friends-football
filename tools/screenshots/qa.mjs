@@ -255,6 +255,9 @@ for (const vp of VIEWPORTS) {
   await page.evaluate(() => window.scrollTo(0, 0));
 
   await page.click('#tab-admin');
+  // Saved teams for the seeded 12: Generate opens on Your Teams.
+  await visible(page, '#admin-step-teams');
+  await page.click('.teams-back');
   await visible(page, '#manual-selection-content');
   await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '12', { timeout: 10000 }).catch(() => {});
   await audit(page, vp, 'generate-12');
@@ -357,7 +360,8 @@ for (const vp of VIEWPORTS) {
 
   await flow('navigate-tabs', async () => {
     await page.click('#tab-history'); await visible(page, '#history-list > *');
-    await page.click('#tab-admin'); await visible(page, '#manual-selection-content');
+    await page.click('#tab-admin');
+    await page.waitForSelector('#admin-step-teams, #manual-selection-content', { state: 'visible', timeout: 10000 });
     await page.click('#tab-rate'); await visible(page, '#players-list .roster-row');
     return 'ratings/history/generate reachable';
   });
@@ -377,7 +381,10 @@ for (const vp of VIEWPORTS) {
   });
 
   await flow('generate-11-12-crossing', async () => {
-    await page.click('#tab-admin'); await visible(page, '#manual-selection-content');
+    await page.click('#tab-admin');
+    await page.waitForSelector('#admin-step-teams, #manual-selection-content', { state: 'visible', timeout: 10000 });
+    if (await page.locator('#admin-step-teams').isVisible()) await page.click('.teams-back');
+    await visible(page, '#manual-selection-content');
     await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '12', { timeout: 10000 });
     await page.locator('.player-select-card.selected').first().click();
     await page.waitForFunction(() => document.getElementById('selection-count')?.textContent === '11', { timeout: 10000 });
@@ -446,6 +453,21 @@ for (const vp of VIEWPORTS) {
     });
     await writeFile(path.join(outDir, 'share-poster.png'), Buffer.from(poster, 'base64'));
     return `swapped "${whiteBefore.trim()}" <-> "${blueBefore.trim()}"; share poster captured`;
+  });
+
+  await flow('generate-return-shows-saved-teams', async () => {
+    // Regression (Din 2026-12-27): leaving Generate and returning
+    // must show the existing teams, not selection; same after reload.
+    const teamsText = async () => (await page.locator('#white-team').innerText()) + '|' + (await page.locator('#blue-team').innerText());
+    await visible(page, '#admin-step-teams');
+    const before = await teamsText();
+    await page.click('#tab-history'); await visible(page, '#history-list > *');
+    await page.click('#tab-admin'); await visible(page, '#admin-step-teams');
+    if ((await teamsText()) !== before) throw new Error('teams changed after History round-trip');
+    await page.reload({ waitUntil: 'networkidle' });
+    await visible(page, '#admin-step-teams');
+    if ((await teamsText()) !== before) throw new Error('teams changed after reload');
+    return 'saved teams shown on return and after reload, unchanged';
   });
 
   await context.close();
