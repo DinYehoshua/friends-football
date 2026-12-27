@@ -111,8 +111,10 @@ function layoutAudit() {
       problems.push({ check: 'tap-target>=40px', detail: `${label(el)} is ${Math.round(r.width)}x${Math.round(r.height)}px` });
   });
 
-  // Contrast: text color vs effective background (nearest opaque ancestor;
-  // gradient/image backgrounds approximated by body background).
+  // Contrast: text color vs effective background (nearest opaque ancestor).
+  // Gradient backgrounds: worst-case ratio across every gradient stop
+  // (Din 2026-12-27: white nav label on bright cyan was 1.42:1 and the
+  // old check read only the opaque background-color fallback, missing it).
   const parse = (c) => { const m = c.match(/[\d.]+/g); return m ? m.slice(0, 3).map(Number) : null; };
   const lum = ([r, g, b]) => {
     const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -136,7 +138,24 @@ function layoutAudit() {
     if (size >= 18 || (size >= 14 && +s.fontWeight >= 700)) return; // large text: 3:1 rule, skip
     const fg = parse(s.color), bg = effBg(el);
     if (!fg || !bg) return;
-    const ratio = (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05);
+    let ratio = (Math.max(lum(fg), lum(bg)) + 0.05) / (Math.min(lum(fg), lum(bg)) + 0.05);
+    // Gradient-aware: if element/ancestor paints a linear-gradient, the
+    // text must pass against EVERY stop, not just background-color.
+    let gn = el;
+    while (gn) {
+      const img = getComputedStyle(gn).backgroundImage || '';
+      if (img.includes('linear-gradient')) {
+        const stops = [...img.matchAll(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/g)]
+          .filter(m => m[4] === undefined || +m[4] > 0.85)
+          .map(m => [+m[1], +m[2], +m[3]]);
+        for (const stop of stops) {
+          const r2 = (Math.max(lum(fg), lum(stop)) + 0.05) / (Math.min(lum(fg), lum(stop)) + 0.05);
+          if (r2 < ratio) ratio = r2;
+        }
+        break;
+      }
+      gn = gn.parentElement;
+    }
     const key = s.color + '|' + bg.join(',');
     if (ratio < 4.5 && !seen.has(key)) {
       seen.add(key);
