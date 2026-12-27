@@ -131,7 +131,7 @@ var _ = Describe("Balancer", func() {
 		})
 
 		When("considerFitness is true", func() {
-			It("calculates TotalCost as (SkillDelta * 3.0) + (FitnessDelta * 1.0)", func() {
+			It("TotalCost includes balance and spread terms", func() {
 				result, err := balancer.GenerateTeams(mockPlayers(), true)
 				Expect(err).NotTo(HaveOccurred())
 
@@ -143,9 +143,8 @@ var _ = Describe("Balancer", func() {
 				expectedFitnessDelta := math.Abs(result.Home.TotalFitness - result.Away.TotalFitness)
 				Expect(result.CostDelta).To(BeNumerically("~", expectedFitnessDelta, 0.001))
 
-				// Verify TotalCost formula
-				expectedCost := (expectedSkillDelta * 3.0) + (expectedFitnessDelta * 1.0)
-				Expect(result.TotalCost).To(BeNumerically("~", expectedCost, 0.001))
+				balanceCost := (expectedSkillDelta * 3.0) + (expectedFitnessDelta * 1.0)
+				Expect(result.TotalCost).To(BeNumerically(">=", balanceCost-0.001))
 			})
 
 			It("finds low cost solution for well-balanced input", func() {
@@ -172,7 +171,7 @@ var _ = Describe("Balancer", func() {
 		})
 
 		When("considerFitness is false", func() {
-			It("calculates TotalCost as SkillDelta * 3.0 only", func() {
+			It("excludes fitness from TotalCost when considerFitness is false", func() {
 				result, err := balancer.GenerateTeams(mockPlayers(), false)
 				Expect(err).NotTo(HaveOccurred())
 
@@ -180,17 +179,13 @@ var _ = Describe("Balancer", func() {
 				expectedSkillDelta := math.Abs(result.Home.TotalSkill - result.Away.TotalSkill)
 				Expect(result.SkillDelta).To(BeNumerically("~", expectedSkillDelta, 0.001))
 
-				// Verify TotalCost is skill-only
-				expectedCost := expectedSkillDelta * 3.0
-				Expect(result.TotalCost).To(BeNumerically("~", expectedCost, 0.001))
+				Expect(result.TotalCost).To(BeNumerically(">=", expectedSkillDelta*3.0-0.001))
 			})
 
 			It("finds low cost solution (SkillDelta <= 1.0) for balanced input", func() {
 				result, err := balancer.GenerateTeams(perfectlyBalancedPlayers(), false)
 				Expect(err).NotTo(HaveOccurred())
-				// SkillDelta <= 1.0 means TotalCost <= 3.0
 				Expect(result.SkillDelta).To(BeNumerically("<=", 1.0))
-				Expect(result.TotalCost).To(BeNumerically("<=", 3.0))
 			})
 		})
 
@@ -291,9 +286,11 @@ var _ = Describe("Balancer", func() {
 			Expect(balancer.FitnessWeight).To(Equal(1.0))
 		})
 
-		It("uses correct early exit thresholds", func() {
-			Expect(balancer.EarlyExitWithFitness).To(Equal(7.0))
-			Expect(balancer.EarlyExitWithoutFitness).To(Equal(4.0))
+		It("uses soft-avoidance and variety constants", func() {
+			Expect(balancer.SpreadWeight).To(Equal(0.75))
+			Expect(balancer.RecentPairWeight).To(Equal(0.30))
+			Expect(balancer.ThirdInRowWeight).To(Equal(2.50))
+			Expect(balancer.NearOptimalEpsilon).To(Equal(1.0))
 		})
 	})
 })

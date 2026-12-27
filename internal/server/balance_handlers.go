@@ -45,11 +45,20 @@ func effectiveBalancerPlayers(dbPlayers []database.Player) ([]balancer.Player, e
 			return nil, err
 		}
 	}
+	// Rating-confidence shrinkage (m=1): a player with very few
+	// ratings (typically a new guest with the adder's single rating)
+	// is pulled mildly toward the squad prior instead of being taken
+	// at face value. Prior = mean of today's well-rated players
+	// (n>=3); fallback mean of all rated, then 6.0/3.0. Players with
+	// no ratings keep their base rating untouched.
+	priorSkill, priorFitness := ratingPrior(avgRatings)
 	players := make([]balancer.Player, len(dbPlayers))
 	for i, p := range dbPlayers {
 		skill, fitness := p.BaseSkillRating, p.BaseFitnessRating
-		if avg, ok := avgRatings[p.ID]; ok {
-			skill, fitness = avg.AvgSkillRating, avg.AvgFitnessRating
+		if avg, ok := avgRatings[p.ID]; ok && avg.RatingCount > 0 {
+			n := float64(avg.RatingCount)
+			skill = (n*avg.AvgSkillRating + priorSkill) / (n + 1)
+			fitness = (n*avg.AvgFitnessRating + priorFitness) / (n + 1)
 		}
 		players[i] = balancer.Player{
 			ID:            p.ID,
@@ -59,6 +68,24 @@ func effectiveBalancerPlayers(dbPlayers []database.Player) ([]balancer.Player, e
 		}
 	}
 	return players, nil
+}
+
+func ratingPrior(avgRatings map[int]database.PlayerRatingAvg) (float64, float64) {
+	for _, minCount := range []int{3, 1} {
+		var skill, fitness float64
+		var count int
+		for _, avg := range avgRatings {
+			if avg.RatingCount >= minCount {
+				skill += avg.AvgSkillRating
+				fitness += avg.AvgFitnessRating
+				count++
+			}
+		}
+		if count > 0 {
+			return skill / float64(count), fitness / float64(count)
+		}
+	}
+	return 6.0, 3.0
 }
 
 func sharePercent(white, blue float64) int {
@@ -120,15 +147,12 @@ func (s *Server) handleTeamsBalance(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	white, err := effectiveBalancerPlayers(whiteDB)
+	// Resolve both teams together so the shrinkage prior is the
+	// whole squad's, identical to generation.
+	combined, err := effectiveBalancerPlayers(append(whiteDB, blueDB...))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to compute ratings")
 		return
 	}
-	blue, err := effectiveBalancerPlayers(blueDB)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to compute ratings")
-		return
-	}
-	writeJSON(w, http.StatusOK, teamsBalance(white, blue))
+	writeJSON(w, http.StatusOK, teamsBalance(combined[:len(whiteDB)], combined[len(whiteDB):]))
 }

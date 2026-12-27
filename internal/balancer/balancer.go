@@ -4,73 +4,236 @@ import (
 	"errors"
 	"math"
 	"math/rand"
+	"sort"
 )
 
-// Cost weights for the balancing algorithm.
+// Cost weights (docs/specs/balancing-algorithm.md). Balance terms
+// dominate; the pair terms are a soft avoidance preference among
+// near-equally-balanced splits, never a claim that a team is worse
+// because two players have played together before.
 const (
-	SkillWeight   = 3.0
-	FitnessWeight = 1.0
+	SkillWeight        = 3.0
+	FitnessWeight      = 1.0
+	SpreadWeight       = 0.75
+	RecentPairWeight   = 0.30
+	ThirdInRowWeight   = 2.50
+	NearOptimalEpsilon = 1.0
+	HistoryMatches     = 4
 )
 
-// Early exit thresholds for TotalCost.
-const (
-	EarlyExitWithFitness    = 7.0 // Exit if TotalCost <= 7.0 when considering fitness
-	EarlyExitWithoutFitness = 4.0 // Exit if TotalCost <= 4.0
-)
+var recentDecay = [HistoryMatches]float64{1, 0.5, 0.25, 0.12}
 
-// Player represents a player with their ratings for team balancing.
+// Player is a player with effective ratings for team balancing.
 type Player struct {
 	ID            int
 	Name          string
-	SkillRating   float64 // 1.0 to 10.0
-	FitnessRating float64 // 1.0 to 5.0 (Low=1, Poor=2, Average=3, Good=4, Excellent=5)
+	SkillRating   float64
+	FitnessRating float64
 }
 
-// Team represents a team of players with aggregate stats.
+// Team is one side of a split. Totals are server-internal only and
+// must never be serialised (ratings secrecy).
 type Team struct {
 	Players      []Player
 	TotalSkill   float64
 	TotalFitness float64
 }
 
-// TeamResult holds the optimal team split with metadata.
+// TeamResult is the chosen split. Cost fields are server-internal.
 type TeamResult struct {
 	Home       Team
 	Away       Team
-	SkillDelta float64 // Absolute difference in skill between teams
-	CostDelta  float64 // Absolute difference in fitness between teams (when considerFitness=true)
-	TotalCost  float64 // (SkillDelta * 3.0) + (FitnessDelta * 1.0)
+	SkillDelta float64
+	CostDelta  float64 // fitness delta (legacy name)
+	TotalCost  float64
 }
 
-var (
-	ErrInvalidPlayerCount = errors.New("exactly 12 players are required")
-)
+// MatchTeams is one past match's final teams, by player ID.
+// History slices are newest first.
+type MatchTeams struct {
+	WhiteIDs []int
+	BlueIDs  []int
+}
 
-// GenerateTeams splits 12 players into two balanced teams of 6.
-// It shuffles the input slice to ensure different results on repeated runs,
-// then evaluates combinations to find the optimal split using cost minimization.
-//
-// Parameters:
-//   - players: exactly 12 players to split
-//   - considerFitness: if true, TotalCost = (SkillDelta * 3.0) + (FitnessDelta * 1.0)
-//     if false, TotalCost = SkillDelta * 3.0
-//
-// Returns the single best team combination found (lowest TotalCost).
+var ErrInvalidPlayerCount = errors.New("exactly 12 players are required")
+
+// GenerateTeams splits 12 players into two balanced teams of 6,
+// scoring every one of the 462 distinct splits and choosing
+// uniformly at random among those within NearOptimalEpsilon of the
+// best cost, so Regenerate varies without showing mediocre splits.
 func GenerateTeams(players []Player, considerFitness bool) (*TeamResult, error) {
+	return GenerateTeamsWithHistory(players, considerFitness, nil, nil)
+}
+
+// GenerateTeamsWithHistory additionally soft-avoids repeating recent
+// teammate pairings (history newest first, at most HistoryMatches
+// used). rng may be nil; tests inject a seeded one.
+func GenerateTeamsWithHistory(players []Player, considerFitness bool, history []MatchTeams, rng *rand.Rand) (*TeamResult, error) {
 	if len(players) != 12 {
 		return nil, ErrInvalidPlayerCount
 	}
+	if rng == nil {
+		rng = rand.New(rand.NewSource(rand.Int63()))
+	}
+	pairCost := pairCosts(players, history)
 
-	// Create a copy to avoid mutating the original slice
-	shuffled := make([]Player, len(players))
-	copy(shuffled, players)
+	type candidate struct {
+		homeIdx []int
+		cost    float64
+	}
+	var pool []candidate
+	best := math.MaxFloat64
+	// Canonical enumeration: player 0 fixed in Home, choose 5 of the
+	// other 11 -> 462 splits, no mirror duplicates.
+	indices := []int{1, 2, 3, 4, 5}
+	for {
+		homeIdx := append([]int{0}, indices...)
+		cost := splitCost(players, homeIdx, considerFitness, pairCost)
+		if cost < best {
+			best = cost
+			pool = pool[:0]
+		}
+		if cost <= best+NearOptimalEpsilon {
+			pool = append(pool, candidate{append([]int(nil), homeIdx...), cost})
+		}
+		if !NextCombination(indices, 12) {
+			break
+		}
+		if indices[0] == 0 {
+			break
+		}
+	}
+	// The pool above may retain candidates that were within epsilon
+	// of an earlier, higher best; filter against the final best.
+	filtered := pool[:0]
+	for _, c := range pool {
+		if c.cost <= best+NearOptimalEpsilon {
+			filtered = append(filtered, c)
+		}
+	}
+	chosen := filtered[rng.Intn(len(filtered))]
+	inHome := make([]bool, 12)
+	for _, i := range chosen.homeIdx {
+		inHome[i] = true
+	}
+	var home, away []Player
+	for i, p := range players {
+		if inHome[i] {
+			home = append(home, p)
+		} else {
+			away = append(away, p)
+		}
+	}
+	if rng.Intn(2) == 0 {
+		home, away = away, home
+	}
+	hs, hf := sumRatings(home)
+	as, af := sumRatings(away)
+	return &TeamResult{
+		Home:       Team{Players: home, TotalSkill: hs, TotalFitness: hf},
+		Away:       Team{Players: away, TotalSkill: as, TotalFitness: af},
+		SkillDelta: math.Abs(hs - as),
+		CostDelta:  math.Abs(hf - af),
+		TotalCost:  chosen.cost,
+	}, nil
+}
 
-	// Shuffle to ensure different results on repeated runs
-	rand.Shuffle(len(shuffled), func(i, j int) {
-		shuffled[i], shuffled[j] = shuffled[j], shuffled[i]
-	})
+func splitCost(players []Player, homeIdx []int, considerFitness bool, pairCost map[[2]int]float64) float64 {
+	inHome := make([]bool, 12)
+	for _, i := range homeIdx {
+		inHome[i] = true
+	}
+	var home, away []Player
+	for i, p := range players {
+		if inHome[i] {
+			home = append(home, p)
+		} else {
+			away = append(away, p)
+		}
+	}
+	hs, hf := sumRatings(home)
+	as, af := sumRatings(away)
+	cost := SkillWeight * math.Abs(hs-as)
+	if considerFitness {
+		cost += FitnessWeight * math.Abs(hf-af)
+	}
+	cost += SpreadWeight * spreadMismatch(home, away)
+	for _, team := range [][]Player{home, away} {
+		for i := 0; i < len(team); i++ {
+			for j := i + 1; j < len(team); j++ {
+				cost += pairCost[pairKey(team[i].ID, team[j].ID)]
+			}
+		}
+	}
+	return cost
+}
 
-	return findOptimalSplit(shuffled, considerFitness), nil
+// spreadMismatch compares the teams rank by rank (best vs best, ...,
+// weakest vs weakest) so stars, or the weakest players, are not
+// stacked on one side even when the sums balance.
+func spreadMismatch(home, away []Player) float64 {
+	skills := func(team []Player) []float64 {
+		out := make([]float64, len(team))
+		for i, p := range team {
+			out[i] = p.SkillRating
+		}
+		sort.Sort(sort.Reverse(sort.Float64Slice(out)))
+		return out
+	}
+	h, a := skills(home), skills(away)
+	total := 0.0
+	for i := range h {
+		total += math.Abs(h[i] - a[i])
+	}
+	return total
+}
+
+func pairKey(a, b int) [2]int {
+	if a > b {
+		a, b = b, a
+	}
+	return [2]int{a, b}
+}
+
+// pairCosts precomputes the soft-avoidance cost of every pair among
+// today's 12: decayed recent-teammate repeats over the last
+// HistoryMatches due matches, plus a stronger term when today would
+// be their third consecutive Saturday as teammates (teammates in
+// both of the last two due matches; a missed Saturday resets it
+// because they were not teammates that week).
+func pairCosts(players []Player, history []MatchTeams) map[[2]int]float64 {
+	costs := map[[2]int]float64{}
+	if len(history) > HistoryMatches {
+		history = history[:HistoryMatches]
+	}
+	present := make(map[int]bool, len(players))
+	for _, p := range players {
+		present[p.ID] = true
+	}
+	teammates := make([]map[[2]int]bool, len(history))
+	for m, match := range history {
+		teammates[m] = map[[2]int]bool{}
+		for _, side := range [][]int{match.WhiteIDs, match.BlueIDs} {
+			for i := 0; i < len(side); i++ {
+				for j := i + 1; j < len(side); j++ {
+					if present[side[i]] && present[side[j]] {
+						teammates[m][pairKey(side[i], side[j])] = true
+					}
+				}
+			}
+		}
+		for pair := range teammates[m] {
+			costs[pair] += RecentPairWeight * recentDecay[m]
+		}
+	}
+	if len(history) >= 2 {
+		for pair := range teammates[0] {
+			if teammates[1][pair] {
+				costs[pair] += ThirdInRowWeight
+			}
+		}
+	}
+	return costs
 }
 
 // PlayerScore calculates the score for a player based on the rating criteria.
@@ -81,92 +244,6 @@ func PlayerScore(p Player, considerFitness bool) float64 {
 	return p.SkillRating
 }
 
-// calculateCost computes the TotalCost for a given split.
-func calculateCost(skillDelta, fitnessDelta float64, considerFitness bool) float64 {
-	if considerFitness {
-		return (skillDelta * SkillWeight) + (fitnessDelta * FitnessWeight)
-	}
-	return skillDelta * SkillWeight
-}
-
-// findOptimalSplit evaluates combinations (C(12,6) = 924) and returns the one with lowest TotalCost.
-// Uses dynamic early exit based on considerFitness flag.
-func findOptimalSplit(players []Player, considerFitness bool) *TeamResult {
-	var bestResult *TeamResult
-	bestCost := math.MaxFloat64
-
-	// Determine early exit threshold
-	earlyExitThreshold := EarlyExitWithoutFitness
-	if considerFitness {
-		earlyExitThreshold = EarlyExitWithFitness
-	}
-
-	// Generate all combinations of choosing 6 players from 12
-	indices := make([]int, 6)
-	for i := range indices {
-		indices[i] = i
-	}
-
-	for {
-		// Build teams from current combination
-		home := make([]Player, 6)
-		awayMap := make(map[int]bool)
-
-		for i, idx := range indices {
-			home[i] = players[idx]
-			awayMap[idx] = true
-		}
-
-		away := make([]Player, 0, 6)
-		for i := 0; i < 12; i++ {
-			if !awayMap[i] {
-				away = append(away, players[i])
-			}
-		}
-
-		// Calculate team stats in a single pass
-		homeSkill, homeFitness := sumRatings(home)
-		awaySkill, awayFitness := sumRatings(away)
-
-		skillDelta := math.Abs(homeSkill - awaySkill)
-		fitnessDelta := math.Abs(homeFitness - awayFitness)
-		totalCost := calculateCost(skillDelta, fitnessDelta, considerFitness)
-
-		// Track the best result (lowest cost)
-		if totalCost < bestCost {
-			bestCost = totalCost
-			bestResult = &TeamResult{
-				Home: Team{
-					Players:      home,
-					TotalSkill:   homeSkill,
-					TotalFitness: homeFitness,
-				},
-				Away: Team{
-					Players:      away,
-					TotalSkill:   awaySkill,
-					TotalFitness: awayFitness,
-				},
-				SkillDelta: skillDelta,
-				CostDelta:  fitnessDelta,
-				TotalCost:  totalCost,
-			}
-
-			// Dynamic early exit based on considerFitness
-			if totalCost <= earlyExitThreshold {
-				break
-			}
-		}
-
-		// Generate next combination
-		if !NextCombination(indices, 12) {
-			break
-		}
-	}
-
-	return bestResult
-}
-
-// sumRatings calculates total skill and fitness for a team in one pass.
 func sumRatings(players []Player) (skill, fitness float64) {
 	for _, p := range players {
 		skill += p.SkillRating
@@ -179,22 +256,16 @@ func sumRatings(players []Player) (skill, fitness float64) {
 // Returns false when all combinations have been exhausted.
 func NextCombination(indices []int, n int) bool {
 	k := len(indices)
-
-	// Find rightmost element that can be incremented
 	i := k - 1
 	for i >= 0 && indices[i] == n-k+i {
 		i--
 	}
-
 	if i < 0 {
 		return false
 	}
-
-	// Increment and reset subsequent elements
 	indices[i]++
 	for j := i + 1; j < k; j++ {
 		indices[j] = indices[j-1] + 1
 	}
-
 	return true
 }

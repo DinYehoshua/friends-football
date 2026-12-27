@@ -82,3 +82,54 @@ var _ = Describe("POST /api/teams/balance", func() {
 		Expect(body).NotTo(ContainSubstring("fitness_rating"))
 	})
 })
+
+var _ = Describe("balancing algorithm secrecy and shrinkage", func() {
+	It("generate-teams response has exactly the pre-algorithm key set", func() {
+		req := makeJSONRequest("POST", "/api/admin/generate-teams", map[string]interface{}{
+			"players": makePlayerInputs(12, true),
+		})
+		req.AddCookie(loginAsPlayer("+972509090909"))
+		w := httptest.NewRecorder()
+		testServer.ServeHTTP(w, req)
+		Expect(w.Code).To(Equal(http.StatusOK))
+		var resp map[string]interface{}
+		Expect(json.Unmarshal(w.Body.Bytes(), &resp)).To(Succeed())
+		keys := []string{}
+		for k := range resp {
+			keys = append(keys, k)
+		}
+		Expect(keys).To(ConsistOf("home", "away", "balance"))
+		balance := resp["balance"].(map[string]interface{})
+		bkeys := []string{}
+		for k := range balance {
+			bkeys = append(bkeys, k)
+		}
+		Expect(bkeys).To(ConsistOf("skill", "fitness"))
+		for _, banned := range []string{"cost", "pool", "pair", "prior", "total", "avg", "rating"} {
+			Expect(strings.Contains(w.Body.String(), banned)).To(BeFalse(), "leaks %q", banned)
+		}
+	})
+
+	It("shrinks a single-rating player toward the squad prior", func() {
+		rate := func(voter, target, skill, fitness int) {
+			_, err := database.DB.Exec(
+				`INSERT INTO anonymous_ratings (voter_id, target_id, skill_rating, fitness_rating) VALUES (?, ?, ?, ?)`,
+				voter, target, skill, fitness)
+			Expect(err).NotTo(HaveOccurred())
+		}
+		// Well-rated prior squad: targets 5,6,7 average skill 6.
+		for _, target := range []int{5, 6, 7} {
+			for _, voter := range []int{1, 2, 3} {
+				rate(voter, target, 6, 3)
+			}
+		}
+		rate(1, 12, 8, 5) // guest-like: one rating
+		players, err := effectiveBalancerPlayers([]database.Player{
+			{ID: 5, Name: "Amit"}, {ID: 6, Name: "Roi"},
+			{ID: 7, Name: "Gal"}, {ID: 12, Name: "Shai"},
+		})
+		Expect(err).NotTo(HaveOccurred())
+		// (1*8 + 6) / 2 = 7, not the face-value 8.
+		Expect(players[3].SkillRating).To(BeNumerically("~", 7.0, 0.001))
+	})
+})
