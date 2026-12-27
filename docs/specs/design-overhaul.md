@@ -93,9 +93,12 @@ API, or algorithm changes.
 
 | D30 | Returning to Generate with teams already generated for the current 12 shows Your Teams with the same saved teams (not selection); only explicit Regenerate or changing the 12 creates new teams; holds after navigating to History and after page reload | flow | pass | QA flow generate-return-shows-saved-teams (Din bug report 2026-12-27) |
 
+| D31 | Entering Generate with existing teams never paints player selection first: loading state shown until draft decides selection vs Your Teams | flow | pass | QA generate-return flow with delayed /api/draft/current asserts selection hidden + loading visible (Din 2026-12-27) |
+| D32 | Regenerate shows loading: Skill/Fitness meters dim/pulse aria-busy + button disabled during server round-trip | flow | pass | QA regenerate-loading-state flow with delayed generate-teams response |
+
 ### Generic QA layer
 
-- QA summary line from `tools/screenshots/run.sh`: **282/282 passed, 0 failed** (generate-return-shows-saved-teams regression flow added after Din bug report 2026-12-27)
+- QA summary line from `tools/screenshots/run.sh`: **283/283 passed, 0 failed** (generate-return-shows-saved-teams regression flow added after Din bug report 2026-12-27)
 - Remaining generic failures: none
 - Screenshots: Ratings/History/Generate/Your Teams/sheets at 390×844 (+360/430), share poster; in PR description
 
