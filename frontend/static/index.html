@@ -162,6 +162,24 @@
         .-translate-y-1\/2 { transform: translateY(-50%); }
         .-translate-x-1\/2 { transform: translateX(-50%); }
         .z-50 { z-index: 50; }
+        /* Every modal/sheet overlay sits ABOVE the bottom nav (z 60).
+           Recurring bug (Din 2026-12-27): remove-players modal was
+           z-50, so the nav painted over its Close button when the
+           archived list grew long. Sheets already used 80. */
+        #claim-modal, #add-player-modal, #remove-players-modal,
+        #guest-sheet, #who-sheet, #make-regular-sheet { z-index: 80; }
+        /* Din 2026-12-27 clarification: the modal/sheet window itself
+           must not collide with the bottom-nav area at all — reserve
+           the nav height (+ safe area) below every overlay, and cap
+           card height to the space above the nav. */
+        #claim-modal, #add-player-modal,
+        #guest-sheet, #who-sheet, #make-regular-sheet {
+            padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px);
+        }
+        #claim-modal > div, #add-player-modal > div, #remove-players-modal > div,
+        #guest-sheet > div, #who-sheet > div, #make-regular-sheet > div {
+            max-height: calc(100dvh - var(--nav-h) - env(safe-area-inset-bottom) - 32px);
+        }
         .overflow-hidden { overflow: hidden; }
         .overflow-y-auto { overflow-y: auto; }
         .overscroll-contain { overscroll-behavior: contain; }
@@ -1149,17 +1167,19 @@
 
     <!-- Remove players modal (admin only): archive, never delete.
          History stays; restore from the Archived section below. -->
-    <div id="remove-players-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-sm p-4" style="padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(16px + env(safe-area-inset-bottom));" onclick="if (event.target === this) closeRemovePlayersModal()">
-        <div class="w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl history-card border border-white/15 p-4 shadow-2xl" style="max-height: calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom));" role="dialog" aria-modal="true" aria-labelledby="remove-players-title">
-            <h3 id="remove-players-title" class="text-lg font-semibold mb-1">Remove players</h3>
-            <p class="text-sm text-text-secondary mb-4">Removed players disappear from Ratings and Generate, but their match history stays. You can restore them anytime.</p>
-            <div id="remove-players-list" class="space-y-1"></div>
-            <div id="archived-players-section" class="mt-5 hidden">
-                <h4 class="text-sm font-semibold mb-2">Archived</h4>
-                <div id="archived-players-list" class="space-y-1"></div>
+    <div id="remove-players-modal" class="fixed inset-0 z-50 hidden items-start justify-center overflow-y-auto overscroll-contain bg-black/80 backdrop-blur-sm p-4" style="padding-top: calc(16px + env(safe-area-inset-top)); padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px);" onclick="if (event.target === this) closeRemovePlayersModal()">
+        <div class="w-full max-w-sm flex flex-col overflow-hidden rounded-xl history-card border border-white/15 p-4 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="remove-players-title">
+            <h3 id="remove-players-title" class="text-lg font-semibold mb-1 flex-shrink-0">Remove players</h3>
+            <p class="text-sm text-text-secondary mb-4 flex-shrink-0">Removed players disappear from Ratings and Generate, but their match history stays. You can restore them anytime.</p>
+            <div class="overflow-y-auto overscroll-contain" style="min-height: 0;">
+                <div id="remove-players-list" class="space-y-1"></div>
+                <div id="archived-players-section" class="mt-5 hidden">
+                    <h4 class="text-sm font-semibold mb-2">Archived</h4>
+                    <div id="archived-players-list" class="space-y-1"></div>
+                </div>
             </div>
-            <p id="remove-players-error" class="text-red-500 text-sm mt-3 hidden"></p>
-            <button class="w-full border border-white/15 rounded-lg py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors mt-4 sticky bottom-0" style="background: #FFFFFF;" onclick="closeRemovePlayersModal()">Close</button>
+            <p id="remove-players-error" class="text-red-500 text-sm mt-3 hidden flex-shrink-0"></p>
+            <button class="w-full border border-white/15 rounded-lg py-2.5 text-sm text-text-secondary hover:text-text-primary transition-colors mt-4 flex-shrink-0" style="background: #FFFFFF; min-height: 48px;" onclick="closeRemovePlayersModal()">Close</button>
         </div>
     </div>
 

@@ -97,6 +97,8 @@ API, or algorithm changes.
 | D32 | Regenerate shows loading: Skill/Fitness meters dim/pulse aria-busy + button disabled during server round-trip | flow | pass | QA regenerate-loading-state flow with delayed generate-teams response |
 | D33 | Your Teams back control is a labeled pill (pencil icon + "Players", >=44px tall), not chevron-only, so users landing directly on teams can find player selection when lineup changed | screenshot | pass | Your Teams screenshot 390x844 (Din 2026-12-27); QA 283/283 |
 
+| D34 | Modal/sheet windows never collide with the bottom-nav area: card box ends above nav (nav height + safe area reserved below every overlay, card height capped), no control under nav; remove-players modal with long archived list keeps Close fully visible (flex column, internal list scroll, pinned footer) at 360/390/430 widths | QA assertion | pass | Generic QA checks modal-box-not-over-nav (card vs nav bounding boxes) + modal-controls-not-under-nav (hit-test + footer-in-viewport) on every audited screen; remove-players-long audit with 30 archived rows at 3 viewports (Din screenshot + clarification 2026-12-27) |
+
 ### Generic QA layer
 
 - QA summary line from `tools/screenshots/run.sh`: **283/283 passed, 0 failed** (generate-return-shows-saved-teams regression flow added after Din bug report 2026-12-27)
