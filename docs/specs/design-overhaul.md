@@ -74,7 +74,7 @@ API, or algorithm changes.
 | D12 | All interaction flows pass, zero console errors | flow | pass | QA flows pass, zero console errors |
 | D13 | Ratings page does not scroll; inner list only; guests after regulars; "You can't rate yourself" present | flow | pass | QA flows + Ratings screenshot |
 | D14 | Ratings secrecy unchanged (meters percent-only, no rating fields in history) | unit | pass | go test ./... green (existing secrecy tests) |
-| D15 | Share poster = Din mockup 2026-12-26: portrait stadium night, floodlights, slightly smaller metallic SATURDAY LINEUP title (Din 2026-12-27), DD.MM.YYYY date pill, glass panels + generic clean shield crests (white shirt left, blue shirt right; no stars/stripes/letters, Din 2026-12-27), Bring Both Colors pill, World Cup 2026 tri-color (red/blue/green) ball, footer "Friends Football ⚽🤝" matching group name in English (Din 2026-12-27); classic behind internal toggle | screenshot vs Din mockup | pass | share-poster.png rendered from dev seed vs Din mockup; template image derived from mockup (names/date removed), code overlays only date+names; hand-drawn version rejected by Din 23:48 and replaced; date text sized/centered to pill per Din 2026-12-27 |
+| D15 | Share poster = Din mockup 2026-12-26: portrait stadium night, floodlights, slightly smaller metallic SATURDAY LINEUP title (Din 2026-12-27), DD.MM.YYYY date pill, glass panels + generic clean shield crests (white shirt left, blue shirt right; no stars/stripes/letters, Din 2026-12-27), Bring Both Colors pill, World Cup 2026 tri-color (red/blue/green) ball, footer "Friends Football ⚽👨🏽‍🤝‍👨🏻" matching group name in English (Din 2026-12-27); classic behind internal toggle | screenshot vs Din mockup | pass | share-poster.png rendered from dev seed vs Din mockup; template image derived from mockup (names/date removed), code overlays only date+names; hand-drawn version rejected by Din 23:48 and replaced; date text sized/centered to pill per Din 2026-12-27 |
 | D16 | go vet + go test ./... green; node --check clean | unit | pass | go vet clean, go test green, node --check clean |
 | D17 | Sheets/modals white, 24px top radius, plum primary pill | screenshot | pass | Add-guest + Who-is + New-player sheet screenshots |
 | D18 | Ratings controls proportionate: stepper visual 34px in 44px hit area, fitness pill 40px; visual/row ratio 0.30–0.68, consistent sizes | assertion | pass | QA control-proportion pass all viewports (Din review 2026-12-26) |
@@ -89,11 +89,13 @@ API, or algorithm changes.
 | D27 | Swap meter update shows loading state during /api/teams/balance round-trip (meters are server shares, not instant); stale shares dim/pulse, aria-busy, latest request wins | flow | pass | QA tap-tap swap flow pass; loading class in refreshTeamsBalance |
 | D28 | History match cards have no WHITES/BLUES column headers above names (redundant with score line + dots beside names); dots, alignment, goals pills kept | screenshot | pass | History screenshot (Din voice note 2026-12-27); QA 281/281 |
 
-| D29 | WhatsApp/social link preview: og:title "Friends Football ⚽🤝", og:description, og:type/url, og:image 1200×630 absolute production URL served 200 image/jpeg at /og-image.jpg, twitter summary_large_image, theme-color plum | curl | pass | Served HTML contains all tags; GET /og-image.jpg 200 image/jpeg (dev server verified); QA 281/281. WhatsApp caches previews, so first share after deploy may lag |
+| D29 | WhatsApp/social link preview: og:title "Friends Football ⚽👨🏽‍🤝‍👨🏻", og:description, og:type/url, og:image 1200×630 absolute production URL served 200 image/jpeg at /og-image.jpg, twitter summary_large_image, theme-color plum | curl | pass | Served HTML contains all tags; GET /og-image.jpg 200 image/jpeg (dev server verified); QA 281/281. WhatsApp caches previews, so first share after deploy may lag |
+
+| D30 | Returning to Generate with teams already generated for the current 12 shows Your Teams with the same saved teams (not selection); only explicit Regenerate or changing the 12 creates new teams; holds after navigating to History and after page reload | flow | pass | QA flow generate-return-shows-saved-teams (Din bug report 2026-12-27) |
 
 ### Generic QA layer
 
-- QA summary line from `tools/screenshots/run.sh`: **281/281 passed, 0 failed** (was 112/168 on old design; control-proportion + column-alignment assertions, below-12/Add-player screens, and unrated/guest-state screens added after Din's reviews 2026-12-26)
+- QA summary line from `tools/screenshots/run.sh`: **282/282 passed, 0 failed** (generate-return-shows-saved-teams regression flow added after Din bug report 2026-12-27)
 - Remaining generic failures: none
 - Screenshots: Ratings/History/Generate/Your Teams/sheets at 390×844 (+360/430), share poster; in PR description
 

@@ -9,7 +9,7 @@
     <!-- WhatsApp / social link preview -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Friends Football">
-    <meta property="og:title" content="Friends Football ⚽🤝">
+    <meta property="og:title" content="Friends Football ⚽👨🏽‍🤝‍👨🏻">
     <meta property="og:description" content="Saturday lineup, ratings and match history for our group.">
     <meta property="og:url" content="https://friends-football.onrender.com/">
     <meta property="og:image" content="https://friends-football.onrender.com/og-image.jpg">
@@ -17,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Friends Football ⚽🤝">
+    <meta name="twitter:title" content="Friends Football ⚽👨🏽‍🤝‍👨🏻">
     <meta name="twitter:description" content="Saturday lineup, ratings and match history for our group.">
     <meta name="twitter:image" content="https://friends-football.onrender.com/og-image.jpg">
     <!-- Favicon: FF logo (two leaning F-people, cyan dot ball) -->
@@ -2728,10 +2728,12 @@
                 updateSelectionCounter();
                 return;
             }
+            let savedDraft = null;
             try {
                 const res = await fetch('/api/draft/current');
                 if (res.ok) {
                     const draft = await res.json();
+                    savedDraft = draft;
                     let ids = [...new Set(draft.player_ids || [])];
                     if (allPlayers.length > 0) {
                         const knownIds = new Set(allPlayers.map(pl => pl.id));
@@ -2747,6 +2749,20 @@
             }
             renderPlayerSelectionList();
             updateSelectionCounter();
+            // Teams already generated for this exact 12: returning to
+            // Generate shows Your Teams, not selection. Only explicit
+            // Regenerate (or changing the 12) creates new teams.
+            if (savedDraft && selectedPlayers.size === 12 &&
+                savedDraft.blue_team?.length && savedDraft.white_team?.length) {
+                const selectedNames = [...selectedPlayers]
+                    .map(id => (allPlayers.find(pl => pl.id === id) || {}).name)
+                    .filter(Boolean).sort();
+                const savedNames = [...savedDraft.blue_team, ...savedDraft.white_team].sort();
+                if (savedNames.length === selectedNames.length &&
+                    savedNames.every((n, i) => n === selectedNames[i])) {
+                    showSavedTeams(savedDraft.blue_team, savedDraft.white_team);
+                }
+            }
         }
 
         // Grouped selection list (PR12): ONE list, ONE scroll.
