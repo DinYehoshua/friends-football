@@ -1,8 +1,10 @@
 package server
 
 import (
+	"log"
 	"math"
 	"net/http"
+	"time"
 
 	"friends-football/internal/balancer"
 	"friends-football/internal/database"
@@ -153,6 +155,18 @@ func (s *Server) handleTeamsBalance(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to compute ratings")
 		return
+	}
+	// Same attendance fitness adjustment generation applies, so the
+	// meters describe the numbers the algorithm saw. A history read
+	// failure degrades to unadjusted, never an error.
+	if recent, herr := database.RecentDueMatchTeams(balancer.HistoryMatches, time.Now()); herr != nil {
+		log.Printf("[Balance] attendance history unavailable, meters unadjusted: %v", herr)
+	} else {
+		history := make([]balancer.MatchTeams, 0, len(recent))
+		for _, m := range recent {
+			history = append(history, balancer.MatchTeams{WhiteIDs: m.WhiteIDs, BlueIDs: m.BlueIDs})
+		}
+		combined = balancer.AdjustFitnessForAttendance(combined, history)
 	}
 	writeJSON(w, http.StatusOK, teamsBalance(combined[:len(whiteDB)], combined[len(whiteDB):]))
 }

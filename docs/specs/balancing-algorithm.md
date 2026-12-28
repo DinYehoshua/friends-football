@@ -22,6 +22,7 @@ The simulation script that produced every number below is
 | B8 | Ratings secrecy: response key set unchanged | PASS | server balance_test.go exact key-set spec |
 | B9 | No migration; history-fetch failure never blocks generation | PASS | code review; handler logs and continues |
 | B10 | QA harness green, no UI change | PASS | tools/screenshots/run.sh (see PR) |
+| B11 | Attendance fitness adjustment graded/capped, fitness only | PASS | TestAttendanceFitnessAdjustment; meters share adjustment; simulation below |
 
 
 ## TL;DR — the recommendation
@@ -41,6 +42,16 @@ cost(split) =
         0.30 × recent(pair)         teammates in recent Saturdays, decayed
       + 2.50 × third-in-a-row(pair) teammates both of the last 2 Saturdays
 ```
+
+Plus an attendance input change (Din, 2026-12-28): peer fitness
+ratings describe routine fitness, so effective fitness is scaled by
+attendance over the last 4 due Saturdays — 4/4 **+5%**, 3/4 **+2.5%**,
+2/4 **0%**, 1/4 **-5%**, 0/4 **-10%** — fitness only, never skill,
+applied identically in generation and the balance meters, never
+exposed per-player. Simulation (3,900 matches): skill gap
+0.223 -> 0.225, third-in-a-row 0.445 -> 0.429/match; fitness gap on
+unadjusted ratings 0.638 -> 0.680 (expected: the optimiser now
+balances adjusted fitness, which is the point).
 
 Plus one input change: a player with very few ratings (typically a
 new guest with the adder's single rating) is pulled mildly toward the

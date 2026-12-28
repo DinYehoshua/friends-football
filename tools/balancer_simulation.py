@@ -96,9 +96,14 @@ def pair_penalties(players, history):
 
 
 def new_generate(rng, players, history, *, w_skill=3.0, w_fit=1.0, w_spread=0.75,
-                 lam_recent=0.30, lam_streak=2.5, epsilon=1.0):
+                 lam_recent=0.30, lam_streak=2.5, epsilon=1.0, attendance=False):
     skill = np.array([p["skill"] for p in players])
     fit = np.array([p["fit"] for p in players])
+    if attendance and history:
+        hist = history[:4]
+        for i, p in enumerate(players):
+            f = sum(p["id"] in m for m in hist) / len(hist)
+            fit[i] *= 1 + (0.10 if f >= 0.5 else 0.20) * (f - 0.5)
     cost = (w_skill * np.abs(2 * MASK @ skill - skill.sum())
             + w_fit * np.abs(2 * MASK @ fit - fit.sum()))
     if w_spread:

@@ -19,6 +19,13 @@ const (
 	ThirdInRowWeight   = 2.50
 	NearOptimalEpsilon = 1.0
 	HistoryMatches     = 4
+	// Attendance fitness adjustment (Din, 2026-12-28): peer fitness
+	// ratings describe routine fitness. Recent attendance preserves
+	// or slightly strengthens it; a month away reduces it. Applied
+	// as a capped percentage of effective fitness only, never skill:
+	// attended 4/4 +5%, 3/4 +2.5%, 2/4 0%, 1/4 -5%, 0/4 -10%.
+	AttendanceFitnessBonusMax   = 0.05
+	AttendanceFitnessPenaltyMax = 0.10
 )
 
 var recentDecay = [HistoryMatches]float64{1, 0.5, 0.25, 0.12}
@@ -75,6 +82,7 @@ func GenerateTeamsWithHistory(players []Player, considerFitness bool, history []
 	if rng == nil {
 		rng = rand.New(rand.NewSource(rand.Int63()))
 	}
+	players = AdjustFitnessForAttendance(players, history)
 	pairCost := pairCosts(players, history)
 
 	type candidate struct {
@@ -136,6 +144,46 @@ func GenerateTeamsWithHistory(players []Player, considerFitness bool, history []
 		CostDelta:  math.Abs(hf - af),
 		TotalCost:  chosen.cost,
 	}, nil
+}
+
+// AdjustFitnessForAttendance returns a copy of players with
+// effective fitness scaled by recent attendance over the last
+// HistoryMatches due matches in history (newest first). Attendance
+// fraction f: f>=1/2 scales by 1+2*BonusMax*(f-1/2) (max +5% at
+// 4/4), f<1/2 by 1+2*PenaltyMax*(f-1/2) (max -10% at 0/4). Skill
+// is untouched. No history means no adjustment. Server-internal:
+// adjusted values must never be serialised (ratings secrecy).
+func AdjustFitnessForAttendance(players []Player, history []MatchTeams) []Player {
+	out := append([]Player(nil), players...)
+	if len(history) > HistoryMatches {
+		history = history[:HistoryMatches]
+	}
+	if len(history) == 0 {
+		return out
+	}
+	attended := make(map[int]int, len(players))
+	for _, match := range history {
+		seen := map[int]bool{}
+		for _, side := range [][]int{match.WhiteIDs, match.BlueIDs} {
+			for _, id := range side {
+				if !seen[id] {
+					seen[id] = true
+					attended[id]++
+				}
+			}
+		}
+	}
+	for i := range out {
+		f := float64(attended[out[i].ID]) / float64(len(history))
+		scale := 1.0
+		if f >= 0.5 {
+			scale += 2 * AttendanceFitnessBonusMax * (f - 0.5)
+		} else {
+			scale += 2 * AttendanceFitnessPenaltyMax * (f - 0.5)
+		}
+		out[i].FitnessRating *= scale
+	}
+	return out
 }
 
 func splitCost(players []Player, homeIdx []int, considerFitness bool, pairCost map[[2]int]float64) float64 {

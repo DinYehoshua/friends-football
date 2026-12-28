@@ -117,3 +117,41 @@ func TestChosenSplitNearOptimalAndVaried(t *testing.T) {
 		t.Fatalf("epsilon pool produced no variety: %d distinct", len(seen))
 	}
 }
+
+// Attendance fitness adjustment: graded capped percentages on
+// fitness only (4/4 +5%, 3/4 +2.5%, 2/4 0%, 1/4 -5%, 0/4 -10%),
+// skill untouched, input not mutated, no history = no change.
+func TestAttendanceFitnessAdjustment(t *testing.T) {
+	players := []balancer.Player{
+		{ID: 1, SkillRating: 7, FitnessRating: 4},
+		{ID: 2, SkillRating: 7, FitnessRating: 4},
+		{ID: 3, SkillRating: 7, FitnessRating: 4},
+		{ID: 4, SkillRating: 7, FitnessRating: 4},
+		{ID: 5, SkillRating: 7, FitnessRating: 4},
+	}
+	history := []balancer.MatchTeams{
+		{WhiteIDs: []int{1, 2, 3, 4}},
+		{WhiteIDs: []int{1, 2, 3}},
+		{WhiteIDs: []int{1, 2}},
+		{WhiteIDs: []int{1}},
+	}
+	want := []float64{4.20, 4.10, 4.00, 3.80, 3.60}
+	got := balancer.AdjustFitnessForAttendance(players, history)
+	for i := range want {
+		if diff := got[i].FitnessRating - want[i]; diff > 1e-9 || diff < -1e-9 {
+			t.Fatalf("player %d fitness %v, want %v", got[i].ID, got[i].FitnessRating, want[i])
+		}
+		if got[i].SkillRating != 7 {
+			t.Fatalf("player %d skill changed to %v", got[i].ID, got[i].SkillRating)
+		}
+		if players[i].FitnessRating != 4 {
+			t.Fatalf("input mutated for player %d", players[i].ID)
+		}
+	}
+	none := balancer.AdjustFitnessForAttendance(players, nil)
+	for i := range none {
+		if none[i].FitnessRating != 4 {
+			t.Fatalf("no history changed fitness for player %d", none[i].ID)
+		}
+	}
+}
