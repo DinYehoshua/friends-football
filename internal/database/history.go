@@ -1128,3 +1128,78 @@ func LatestMatchPlayerIDsAt(now time.Time) (map[int]bool, error) {
 	}
 	return ids, rows.Err()
 }
+
+// RecentMatchTeams is one due match's final teams by linked player ID.
+type RecentMatchTeams struct {
+	MatchDate string
+	WhiteIDs  []int
+	BlueIDs   []int
+}
+
+// RecentDueMatchTeams returns the last limit due matches (newest
+// first) with their final saved teams, linked players only. Due
+// means on/before LatestDueSaturday, so the upcoming Saturday's own
+// saved draft is never included: Regenerate must not avoid the
+// teams currently on screen. Name-only guest entries have no
+// player_id and are excluded.
+func RecentDueMatchTeams(limit int, now time.Time) ([]RecentMatchTeams, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	query := fmt.Sprintf(`SELECT id, match_date FROM matches
+		WHERE match_date <= %s ORDER BY match_date DESC LIMIT %s`,
+		Placeholder(1), Placeholder(2))
+	rows, err := DB.Query(query, LatestDueSaturday(now), limit)
+	if err != nil {
+		return nil, err
+	}
+	var matches []RecentMatchTeams
+	var ids []int
+	for rows.Next() {
+		var id int
+		var m RecentMatchTeams
+		if err := rows.Scan(&id, &m.MatchDate); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		ids = append(ids, id)
+		matches = append(matches, m)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+	if len(ids) == 0 {
+		return matches, nil
+	}
+	placeholders, args := BuildInClause(ids)
+	pq := fmt.Sprintf(`SELECT match_id, player_id, team FROM match_players
+		WHERE player_id IS NOT NULL AND match_id IN (%s)`, placeholders)
+	prows, err := DB.Query(pq, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer prows.Close()
+	byID := make(map[int]*RecentMatchTeams, len(ids))
+	for i, id := range ids {
+		byID[id] = &matches[i]
+	}
+	for prows.Next() {
+		var matchID, playerID int
+		var team string
+		if err := prows.Scan(&matchID, &playerID, &team); err != nil {
+			return nil, err
+		}
+		m := byID[matchID]
+		if m == nil {
+			continue
+		}
+		if team == "white" {
+			m.WhiteIDs = append(m.WhiteIDs, playerID)
+		} else if team == "blue" {
+			m.BlueIDs = append(m.BlueIDs, playerID)
+		}
+	}
+	return matches, prows.Err()
+}

@@ -301,7 +301,19 @@ func (s *Server) handleGenerateTeams(w http.ResponseWriter, r *http.Request) {
 
 	// Step 4: Generate balanced teams. Fitness always counts, whatever
 	// the (legacy) consider_fitness flag says.
-	result, err := balancer.GenerateTeams(players, true)
+	// Pair history: final teams of the last due matches, for soft
+	// avoidance of repeat pairings. A history read failure must
+	// never block generation; log the error only (no cost/pair data
+	// in logs, ratings secrecy).
+	var history []balancer.MatchTeams
+	if recent, herr := database.RecentDueMatchTeams(balancer.HistoryMatches, time.Now()); herr != nil {
+		log.Printf("[Generate] pair history unavailable, generating without it: %v", herr)
+	} else {
+		for _, m := range recent {
+			history = append(history, balancer.MatchTeams{WhiteIDs: m.WhiteIDs, BlueIDs: m.BlueIDs})
+		}
+	}
+	result, err := balancer.GenerateTeamsWithHistory(players, true, history, nil)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to generate teams: "+err.Error())
 		return
