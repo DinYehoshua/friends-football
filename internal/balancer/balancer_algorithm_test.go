@@ -135,7 +135,7 @@ func TestAttendanceFitnessAdjustment(t *testing.T) {
 		{WhiteIDs: []int{1, 2}},
 		{WhiteIDs: []int{1}},
 	}
-	want := []float64{4.20, 4.10, 4.00, 3.80, 3.60}
+	want := []float64{4.20, 4.10, 4.00, 3.60, 3.20}
 	got := balancer.AdjustFitnessForAttendance(players, history)
 	for i := range want {
 		if diff := got[i].FitnessRating - want[i]; diff > 1e-9 || diff < -1e-9 {

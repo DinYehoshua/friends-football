@@ -23,9 +23,11 @@ const (
 	// ratings describe routine fitness. Recent attendance preserves
 	// or slightly strengthens it; a month away reduces it. Applied
 	// as a capped percentage of effective fitness only, never skill:
-	// attended 4/4 +5%, 3/4 +2.5%, 2/4 0%, 1/4 -5%, 0/4 -10%.
+	// attended 4/4 +5%, 3/4 +2.5%, 2/4 0%, 1/4 -10%, 0/4 -20%
+	// (declines sharpened per Din: a month out is very visible;
+	// guests with no attendance record keep the -20%).
 	AttendanceFitnessBonusMax   = 0.05
-	AttendanceFitnessPenaltyMax = 0.10
+	AttendanceFitnessPenaltyMax = 0.20
 )
 
 var recentDecay = [HistoryMatches]float64{1, 0.5, 0.25, 0.12}

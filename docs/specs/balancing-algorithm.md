@@ -46,11 +46,13 @@ cost(split) =
 Plus an attendance input change (Din, 2026-12-28): peer fitness
 ratings describe routine fitness, so effective fitness is scaled by
 attendance over the last 4 due Saturdays — 4/4 **+5%**, 3/4 **+2.5%**,
-2/4 **0%**, 1/4 **-5%**, 0/4 **-10%** — fitness only, never skill,
+2/4 **0%**, 1/4 **-10%**, 0/4 **-20%** (declines sharpened
+per Din — returning after a month out is very visible; guests with
+no attendance record keep the -20%, as guests are usually less fit) — fitness only, never skill,
 applied identically in generation and the balance meters, never
-exposed per-player. Simulation (3,900 matches): skill gap
-0.223 -> 0.225, third-in-a-row 0.445 -> 0.429/match; fitness gap on
-unadjusted ratings 0.638 -> 0.680 (expected: the optimiser now
+exposed per-player. Simulation (3,900 matches, proposal + attendance variant): skill gap
+0.22 -> 0.22, third-in-a-row 0.44 -> 0.44/match; fitness gap on
+unadjusted ratings 0.64 -> 0.72 (expected: the optimiser now
 balances adjusted fitness, which is the point).
 
 Plus one input change: a player with very few ratings (typically a
