@@ -74,6 +74,44 @@ function layoutAudit() {
     });
   }
 
+  // Modal/sheet controls must never sit UNDER the bottom nav
+  // (Din 2026-12-27, recurring: remove-players Close hidden behind
+  // nav with a long archived list; modal was z-50, nav z-60, and
+  // the nav-overlap check above exempted modals). Hit-test every
+  // visible control inside an open overlay that intersects the nav:
+  // the topmost element at its center must not be the nav. Footer
+  // controls (Close/Cancel/Save/...) must also be fully in viewport.
+  {
+    const navEl = document.getElementById('nav-tabs');
+    const nr = navEl && vis(navEl) ? navEl.getBoundingClientRect() : null;
+    document.querySelectorAll('#claim-modal, #add-player-modal, #remove-players-modal, #guest-sheet, #who-sheet, #make-regular-sheet').forEach((overlay) => {
+      if (!vis(overlay)) return;
+      // The window itself must not collide with the nav area at all
+      // (Din clarification 2026-12-27): card box vs nav box.
+      const card = overlay.firstElementChild;
+      if (nr && card && vis(card)) {
+        const cr = card.getBoundingClientRect();
+        const ix = Math.min(cr.right, nr.right) - Math.max(cr.left, nr.left);
+        const iy = Math.min(cr.bottom, nr.bottom) - Math.max(cr.top, nr.top);
+        if (ix > 4 && iy > 4)
+          problems.push({ check: 'modal-box-not-over-nav', detail: `#${overlay.id} window overlaps bottom nav by ${Math.round(ix)}x${Math.round(iy)}px (card bottom=${Math.round(cr.bottom)}, nav top=${Math.round(nr.top)})` });
+      }
+      overlay.querySelectorAll('button, select, input').forEach((el) => {
+        if (!vis(el)) return;
+        const r = el.getBoundingClientRect();
+        if (nr && Math.min(r.right, nr.right) - Math.max(r.left, nr.left) > 4 &&
+            Math.min(r.bottom, nr.bottom) - Math.max(r.top, nr.top) > 4) {
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (hit && navEl.contains(hit))
+            problems.push({ check: 'modal-controls-not-under-nav', detail: `${label(el)} in #${overlay.id} is under bottom nav (el bottom=${Math.round(r.bottom)}, nav top=${Math.round(nr.top)}, hit=${label(hit)})` });
+        }
+        if (/^(close|cancel|save|confirm|add|skip|done|make regular)/i.test(el.textContent.trim()) &&
+            (r.bottom > window.innerHeight + 1 || r.top < -1))
+          problems.push({ check: 'modal-controls-not-under-nav', detail: `footer ${label(el)} in #${overlay.id} outside viewport (top=${Math.round(r.top)}, bottom=${Math.round(r.bottom)}, viewport=${window.innerHeight})` });
+      });
+    });
+  }
+
   // Text truncation/overflow in player rows and names.
   document.querySelectorAll('.roster-row .min-w-0 span, .player-name-text, .team-row, .history-card, .player-select-card').forEach((el) => {
     if (!vis(el)) return;
@@ -229,7 +267,7 @@ async function audit(page, vp, screen) {
   const problems = await page.evaluate(layoutAudit);
   const byCheck = {};
   for (const p of problems) (byCheck[p.check] ||= []).push(p.detail);
-  for (const check of ['no-horizontal-scroll', 'no-nav-overlap', 'no-text-truncation', 'no-text-overflow', 'no-ellipsis-truncation', 'sticky-header-opaque', 'tap-target>=40px', 'contrast>=4.5', 'control-proportion', 'column-alignment']) {
+  for (const check of ['no-horizontal-scroll', 'no-nav-overlap', 'modal-controls-not-under-nav', 'modal-box-not-over-nav', 'no-text-truncation', 'no-text-overflow', 'no-ellipsis-truncation', 'sticky-header-opaque', 'tap-target>=40px', 'contrast>=4.5', 'control-proportion', 'column-alignment']) {
     const list = byCheck[check] || [];
     record(vp.name, screen, check, list.length === 0, list.slice(0, 6).join(' ;; ') + (list.length > 6 ? ` ;; +${list.length - 6} more` : ''));
   }
@@ -270,6 +308,22 @@ for (const vp of VIEWPORTS) {
   await page.click('#generate-teams-btn').catch(() => {});
   await visible(page, '#admin-step-teams').catch(() => {});
   await audit(page, vp, 'your-teams');
+
+  // Remove-players modal with a LONG archived list (Din 2026-12-27):
+  // Close must stay visible above the bottom nav at every viewport.
+  await page.click('#tab-rate');
+  await visible(page, '#players-list .roster-row');
+  await page.evaluate(() => openRemovePlayersModal());
+  await visible(page, '#remove-players-modal');
+  await page.evaluate(() => {
+    const section = document.getElementById('archived-players-section');
+    section.classList.remove('hidden');
+    document.getElementById('archived-players-list').innerHTML =
+      Array.from({ length: 30 }, (_, i) =>
+        `<div class="flex items-center justify-between gap-2 py-1"><span class="text-sm">Archived Guest ${i + 1}</span><button class="counter-btn" aria-label="Restore">+</button></div>`).join('');
+  });
+  await audit(page, vp, 'remove-players-long');
+  await page.evaluate(() => closeRemovePlayersModal());
   await context.close();
 }
 
