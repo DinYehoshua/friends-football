@@ -270,6 +270,40 @@ func (s *Server) setArchived(w http.ResponseWriter, r *http.Request, archive boo
 		writeError(w, http.StatusBadRequest, "you cannot remove yourself")
 		return
 	}
+	if !archive && r.URL.Query().Get("force") != "1" {
+		// Duplicate guard (2026-12-27): creation paths check exact
+		// name/alias against active players only, so a record archived
+		// while its namesake was created could be restored straight
+		// into an active duplicate (the two-Hirsh case). Warn first;
+		// force=1 restores anyway — same-name different people are
+		// legitimate (the two Omers).
+		var name string
+		var aliasesJSON sql.NullString
+		query := fmt.Sprintf(`SELECT name, nickname_aliases FROM players WHERE id = %s`,
+			database.Placeholder(1))
+		err := database.DB.QueryRow(query, id).Scan(&name, &aliasesJSON)
+		if err == sql.ErrNoRows {
+			writeError(w, http.StatusNotFound, "player not found or already in that state")
+			return
+		}
+		if err != nil {
+			log.Printf("[RestorePlayer] load failed: %v", err)
+			writeError(w, http.StatusInternalServerError, "failed to restore player")
+			return
+		}
+		names := append([]string{name}, parseAliases(aliasesJSON)...)
+		candidates, _, err := exactPlayerMatches(names, "", id)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to check for duplicates")
+			return
+		}
+		if len(candidates) > 0 {
+			writeGuestConflict(w, fmt.Sprintf(
+				"%q is already active in the group — restoring creates a second record with that name",
+				candidates[0].Name), candidates)
+			return
+		}
+	}
 	var query string
 	if archive {
 		query = fmt.Sprintf(`UPDATE players SET archived_at = CURRENT_TIMESTAMP

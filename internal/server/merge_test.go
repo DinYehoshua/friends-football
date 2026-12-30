@@ -14,7 +14,7 @@ import (
 )
 
 // Seed IDs (seedTestPlayers): Omer=1, Dan=2, Niv=3, Admin=13.
-var _ = Describe("Merge guests (PR12)", func() {
+var _ = Describe("Merge guests (PR12, guest-into-regular 2026-12-27)", func() {
 	var adminCookie, danCookie *http.Cookie
 
 	BeforeEach(func() {
@@ -89,13 +89,12 @@ var _ = Describe("Merge guests (PR12)", func() {
 		Expect(merge(danCookie, s, m).Code).To(Equal(http.StatusForbidden))
 	})
 
-	It("guards self-merge, regulars, archived and missing guests", func() {
+	It("guards self-merge, regular merged away, archived and missing records", func() {
 		s := insertGuest("Survivor Guest", "", `[]`)
 		m := insertGuest("Merged Guest", "", `[]`)
 		Expect(merge(adminCookie, s, s).Code).To(Equal(http.StatusBadRequest))
-		// Dan (2) is a regular player, not a guest.
+		// Dan (2) is a regular player: never merged away.
 		Expect(merge(adminCookie, s, 2).Code).To(Equal(http.StatusBadRequest))
-		Expect(merge(adminCookie, 2, m).Code).To(Equal(http.StatusBadRequest))
 		Expect(merge(adminCookie, s, 99999).Code).To(Equal(http.StatusNotFound))
 		Expect(merge(adminCookie, 99999, m).Code).To(Equal(http.StatusNotFound))
 
@@ -103,6 +102,82 @@ var _ = Describe("Merge guests (PR12)", func() {
 			`UPDATE players SET archived_at = CURRENT_TIMESTAMP WHERE id = ?`, m)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(merge(adminCookie, s, m).Code).To(Equal(http.StatusBadRequest))
+		Expect(merge(adminCookie, 2, m).Code).To(Equal(http.StatusBadRequest))
+	})
+
+	It("merges a guest into a regular survivor (the two-Hirsh case)", func() {
+		// Dan (2) is the regular survivor; the guest shares his name.
+		var danPhone string
+		var danTier int
+		var danAdmin bool
+		Expect(database.DB.QueryRow(
+			`SELECT COALESCE(phone, ''), tier, is_admin FROM players WHERE id = 2`).
+			Scan(&danPhone, &danTier, &danAdmin)).To(Succeed())
+		guest := insertGuest("Dan", "0529999999", `["Danny"]`)
+
+		// Omer rated both: the regular survivor's rating wins.
+		insertRating(1, 2, 7, 4)
+		insertRating(1, guest, 3, 2)
+		// Niv rated only the guest: his rating moves to Dan.
+		insertRating(3, guest, 8, 5)
+		// Dan rated the guest: would become a self-rating, dropped.
+		insertRating(2, guest, 6, 3)
+
+		match := insertMatch("2026-12-19")
+		insertMatchPlayer(match, guest, "blue", 1)
+		_, err := database.DB.Exec(`
+			INSERT INTO weekly_drafts (match_date, player_ids, blue_team, white_team)
+			VALUES ('2026-12-26', ?, ?, ?)`,
+			"[1,"+strconv.Itoa(guest)+"]", `["Omer","Dan"]`, `["Niv"]`)
+		Expect(err).NotTo(HaveOccurred())
+
+		w := merge(adminCookie, 2, guest)
+		Expect(w.Code).To(Equal(http.StatusOK))
+		Expect(w.Body.String()).NotTo(ContainSubstring("skill"))
+		Expect(w.Body.String()).NotTo(ContainSubstring("fitness"))
+
+		// Survivor identity untouched: phone, tier, admin, not a guest.
+		var phone, aliases string
+		var tier int
+		var isAdmin, isGuest bool
+		Expect(database.DB.QueryRow(
+			`SELECT COALESCE(phone, ''), COALESCE(nickname_aliases, ''), tier, is_admin, is_guest
+			 FROM players WHERE id = 2`).
+			Scan(&phone, &aliases, &tier, &isAdmin, &isGuest)).To(Succeed())
+		Expect(phone).To(Equal(danPhone))
+		Expect(tier).To(Equal(danTier))
+		Expect(isAdmin).To(Equal(danAdmin))
+		Expect(isGuest).To(BeFalse())
+		// Guest alias unioned; the shared name needs no alias entry.
+		Expect(aliases).To(ContainSubstring("Danny"))
+		Expect(strings.Count(aliases, `"Dan"`)).To(Equal(0))
+
+		skill, fitness, found := ratingOf(1, 2)
+		Expect(found).To(BeTrue())
+		Expect(skill).To(Equal(7))
+		Expect(fitness).To(Equal(4))
+		skill, fitness, found = ratingOf(3, 2)
+		Expect(found).To(BeTrue())
+		Expect(skill).To(Equal(8))
+		Expect(fitness).To(Equal(5))
+		_, _, found = ratingOf(2, 2)
+		Expect(found).To(BeFalse())
+
+		var links int
+		Expect(database.DB.QueryRow(
+			`SELECT COUNT(*) FROM match_players WHERE match_id = ? AND player_id = 2`,
+			match).Scan(&links)).To(Succeed())
+		Expect(links).To(Equal(1))
+		var playerIDs string
+		Expect(database.DB.QueryRow(
+			`SELECT CAST(player_ids AS TEXT) FROM weekly_drafts WHERE match_date = '2026-12-26'`).
+			Scan(&playerIDs)).To(Succeed())
+		Expect(playerIDs).To(Equal("[1,2]"))
+
+		var count int
+		Expect(database.DB.QueryRow(
+			`SELECT COUNT(*) FROM players WHERE id = ?`, guest).Scan(&count)).To(Succeed())
+		Expect(count).To(Equal(0))
 	})
 
 	It("moves ratings, aliases, phone, history and draft to the survivor", func() {
