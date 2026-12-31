@@ -1125,8 +1125,8 @@
              Reachable only by typing the #/admin/merge hash; there is
              deliberately no button or link to it anywhere in the app. -->
         <div id="view-merge" class="view hidden p-4 max-w-2xl mx-auto safe-bottom">
-            <h2 class="screen-title">Merge guests</h2>
-            <p class="privacy-note mt-1 mb-4">Same person, two guest records? Pick both, choose which record stays, and confirm. Ratings, aliases, match history and the draft selection move to the record that stays; the other record is removed.</p>
+            <h2 class="screen-title">Merge guest</h2>
+            <p class="privacy-note mt-1 mb-4">Same person, two records? Pick the guest record to merge away, then the record that stays — a guest or a regular player. Ratings, aliases, match history and the draft selection move to the record that stays; the guest record is removed. A regular player is never merged away.</p>
             <div id="merge-body"></div>
         </div>
     </main>
@@ -2225,11 +2225,20 @@
             await setPlayerArchived(id, false);
         }
 
-        async function setPlayerArchived(id, archive) {
+        async function setPlayerArchived(id, archive, force) {
             const errorEl = document.getElementById('remove-players-error');
             try {
-                const res = await fetch(`/api/admin/players/${id}/${archive ? 'archive' : 'restore'}`, { method: 'POST' });
+                const suffix = !archive && force ? '?force=1' : '';
+                const res = await fetch(`/api/admin/players/${id}/${archive ? 'archive' : 'restore'}${suffix}`, { method: 'POST' });
                 const data = await res.json().catch(() => ({}));
+                if (!archive && res.status === 409 && Array.isArray(data.candidates)) {
+                    // Exact-name duplicate already active: warn, let the
+                    // admin decide (same-name different people exist).
+                    if (confirm(`${data.error}.\nRestore anyway?`)) {
+                        await setPlayerArchived(id, false, true);
+                    }
+                    return;
+                }
                 if (!res.ok) {
                     errorEl.textContent = data.error || 'Something went wrong';
                     errorEl.classList.remove('hidden');
@@ -4111,22 +4120,25 @@
         }
 
 
-        // ============ Merge guests (hidden admin tool) ============
+        // ============ Merge guest (hidden admin tool) ============
         // Reachable only via the #/admin/merge hash — no visible link.
         // The server enforces admin-only; this page just drives it.
+        // The merged-away record is always a guest; the survivor may
+        // be a guest or a regular player (2026-12-27, the two-Hirsh
+        // case: one regular, one guest, same name).
         let mergeState = null;
 
         async function loadMergePage() {
-            mergeState = { guests: [], first: null, second: null, survivor: null, confirming: false, message: '', error: '' };
+            mergeState = { players: [], merged: null, survivor: null, confirming: false, message: '', error: '' };
             renderMergePage();
             if (!isAdmin) return;
             try {
                 const res = await fetch('/api/players');
                 if (res.ok) {
                     allPlayers = await res.json();
-                    mergeState.guests = allPlayers.filter(pl => pl.is_guest);
+                    mergeState.players = allPlayers;
                 } else {
-                    mergeState.error = 'Could not load guests.';
+                    mergeState.error = 'Could not load players.';
                 }
             } catch (err) {
                 mergeState.error = 'Connection error. Try again.';
@@ -4134,20 +4146,19 @@
             renderMergePage();
         }
 
-        function mergeGuestName(id) {
-            const guest = (mergeState.guests || []).find(pl => pl.id === id);
-            return guest ? guest.name : '';
+        function mergePlayer(id) {
+            return (mergeState.players || []).find(pl => pl.id === id) || null;
         }
 
-        function pickMergeGuest(slot, id) {
-            mergeState[slot] = mergeState[slot] === id ? null : id;
-            if (mergeState.first && mergeState.second && mergeState.first !== mergeState.second) {
-                if (mergeState.survivor !== mergeState.first && mergeState.survivor !== mergeState.second) {
-                    mergeState.survivor = mergeState.first;
-                }
-            } else {
-                mergeState.survivor = null;
-            }
+        function mergePlayerLabel(pl) {
+            return escapeHtml(pl.name) + (pl.is_guest
+                ? ' <span class="guest-tag">Guest</span>'
+                : ' <span class="guest-tag">Regular</span>');
+        }
+
+        function pickMergeGuest(id) {
+            mergeState.merged = mergeState.merged === id ? null : id;
+            if (mergeState.survivor === mergeState.merged) mergeState.survivor = null;
             mergeState.confirming = false;
             mergeState.message = '';
             mergeState.error = '';
@@ -4155,7 +4166,10 @@
         }
 
         function pickMergeSurvivor(id) {
-            mergeState.survivor = id;
+            mergeState.survivor = mergeState.survivor === id ? null : id;
+            mergeState.confirming = false;
+            mergeState.message = '';
+            mergeState.error = '';
             renderMergePage();
         }
 
@@ -4170,16 +4184,18 @@
             const notice = `
                 ${st.message ? `<p class="text-sm mb-3" style="color: var(--neon-ink);">${escapeHtml(st.message)}</p>` : ''}
                 ${st.error ? `<p class="text-red-500 text-sm mb-3">${escapeHtml(st.error)}</p>` : ''}`;
-            if (st.guests.length < 2) {
-                body.innerHTML = notice + '<div class="state-block" role="status">Fewer than two guest records — nothing to merge.</div>';
+            const guests = st.players.filter(pl => pl.is_guest);
+            if (guests.length < 1 || st.players.length < 2) {
+                body.innerHTML = notice + '<div class="state-block" role="status">No guest records — nothing to merge.</div>';
                 return;
             }
-            if (st.confirming && st.survivor) {
-                const mergedId = st.survivor === st.first ? st.second : st.first;
+            if (st.confirming && st.merged && st.survivor) {
+                const merged = mergePlayer(st.merged);
+                const survivor = mergePlayer(st.survivor);
                 body.innerHTML = notice + `
                     <div class="glass-card p-4">
-                        <p class="text-sm">Merge <strong>${escapeHtml(mergeGuestName(mergedId))}</strong> into <strong>${escapeHtml(mergeGuestName(st.survivor))}</strong>?</p>
-                        <p class="privacy-note mt-2">Ratings, nickname aliases, match history and the draft selection move to ${escapeHtml(mergeGuestName(st.survivor))}. If someone rated both records, the rating of ${escapeHtml(mergeGuestName(st.survivor))} stays. The ${escapeHtml(mergeGuestName(mergedId))} record is then removed for good.</p>
+                        <p class="text-sm">Merge guest <strong>${escapeHtml(merged.name)}</strong> into <strong>${escapeHtml(survivor.name)}</strong>${survivor.is_guest ? '' : ' (regular player)'}?</p>
+                        <p class="privacy-note mt-2">Ratings, nickname aliases, match history and the draft selection move to ${escapeHtml(survivor.name)}. If someone rated both records, the rating of ${escapeHtml(survivor.name)} stays.${survivor.is_guest ? '' : ` ${escapeHtml(survivor.name)} keeps their phone, tier and sign-in.`} The guest record is then removed for good.</p>
                         <div class="flex gap-3 pt-4">
                             <button class="flex-1 border border-white/15 rounded-full py-2.5 text-sm text-text-secondary" onclick="mergeState.confirming = false; renderMergePage();">Back</button>
                             <button id="merge-confirm-btn" class="flex-1 btn-mint py-2.5 text-sm" onclick="submitMerge()">Merge</button>
@@ -4187,43 +4203,44 @@
                     </div>`;
                 return;
             }
-            const pickList = (slot, other) => st.guests.map(pl => `
-                <button class="candidate-btn merge-pick${st[slot] === pl.id ? ' selected' : ''}"
-                        ${other === pl.id ? 'disabled' : ''}
-                        onclick="pickMergeGuest('${slot}', ${pl.id})">
-                    <span class="player-name-text">${escapeHtml(pl.name)}</span>
+            const guestList = guests.map(pl => `
+                <button class="candidate-btn merge-pick${st.merged === pl.id ? ' selected' : ''}"
+                        onclick="pickMergeGuest(${pl.id})">
+                    <span class="player-name-text">${mergePlayerLabel(pl)}</span>
                 </button>`).join('');
-            const bothPicked = st.first && st.second && st.first !== st.second;
+            const survivorList = st.merged ? st.players
+                .filter(pl => pl.id !== st.merged)
+                .map(pl => `
+                <button class="candidate-btn merge-pick${st.survivor === pl.id ? ' selected' : ''}"
+                        onclick="pickMergeSurvivor(${pl.id})">
+                    <span class="player-name-text">${mergePlayerLabel(pl)}</span>
+                </button>`).join('') : '';
             body.innerHTML = notice + `
-                <div class="list-section-header">First guest</div>
-                <div class="space-y-1.5">${pickList('first', st.second)}</div>
-                <div class="list-section-header">Second guest</div>
-                <div class="space-y-1.5">${pickList('second', st.first)}</div>
-                ${bothPicked ? `
-                    <div class="list-section-header">Which record stays?</div>
-                    <div class="flex gap-2">
-                        <button class="candidate-btn merge-pick flex-1${st.survivor === st.first ? ' selected' : ''}" onclick="pickMergeSurvivor(${st.first})">Keep ${escapeHtml(mergeGuestName(st.first))}</button>
-                        <button class="candidate-btn merge-pick flex-1${st.survivor === st.second ? ' selected' : ''}" onclick="pickMergeSurvivor(${st.second})">Keep ${escapeHtml(mergeGuestName(st.second))}</button>
-                    </div>
+                <div class="list-section-header">Guest to merge away</div>
+                <div class="space-y-1.5">${guestList}</div>
+                ${st.merged ? `
+                    <div class="list-section-header">Record that stays</div>
+                    <div class="space-y-1.5">${survivorList}</div>
+                ` : ''}
+                ${st.merged && st.survivor ? `
                     <button class="btn-mint w-full py-2.5 text-sm mt-4" onclick="mergeState.confirming = true; renderMergePage();">Review merge</button>
                 ` : ''}`;
         }
 
         async function submitMerge() {
             const st = mergeState;
-            if (!st || !st.survivor) return;
-            const mergedId = st.survivor === st.first ? st.second : st.first;
+            if (!st || !st.merged || !st.survivor) return;
             const btn = document.getElementById('merge-confirm-btn');
             if (btn) btn.disabled = true;
             try {
                 const res = await fetch('/api/admin/players/merge', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ survivor_id: st.survivor, merged_id: mergedId })
+                    body: JSON.stringify({ survivor_id: st.survivor, merged_id: st.merged })
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
-                    st.error = data.error || 'Could not merge guests.';
+                    st.error = data.error || 'Could not merge.';
                     st.confirming = false;
                     renderMergePage();
                     return;

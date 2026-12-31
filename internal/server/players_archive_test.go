@@ -103,7 +103,7 @@ var _ = Describe("Archive players (admin only)", func() {
 		err := database.DB.QueryRow(`SELECT COUNT(*) FROM match_players WHERE player_id = ?`, danID).Scan(&count)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(count).To(Equal(1))
-		})
+	})
 
 	It("refuses self-archive and double-archive", func() {
 		var adminID int
@@ -114,5 +114,27 @@ var _ = Describe("Archive players (admin only)", func() {
 
 		Expect(archiveDan(adminCookie).Code).To(Equal(http.StatusOK))
 		Expect(archiveDan(adminCookie).Code).To(Equal(http.StatusNotFound))
+	})
+	It("warns before restoring into an active exact-name duplicate, force restores", func() {
+		// Archive Dan, then a guest Dan is created (creation checks
+		// active players only). Restoring Dan would make two active
+		// Dans: 409 first, force=1 restores anyway.
+		Expect(archiveDan(adminCookie).Code).To(Equal(http.StatusOK))
+		_, err := database.DB.Exec(`
+			INSERT INTO players (name, base_skill_rating, base_fitness_rating, is_admin, tier, is_guest)
+			VALUES ('Dan', 5.0, 2.0, 0, 3, 1)`)
+		Expect(err).NotTo(HaveOccurred())
+
+		w := do(adminCookie, "POST", fmt.Sprintf("/api/admin/players/%d/restore", danID), nil)
+		Expect(w.Code).To(Equal(http.StatusConflict))
+		Expect(w.Body.String()).To(ContainSubstring("already active"))
+		var archivedCount int
+		Expect(database.DB.QueryRow(
+			`SELECT COUNT(*) FROM players WHERE id = ? AND archived_at IS NOT NULL`, danID).
+			Scan(&archivedCount)).To(Succeed())
+		Expect(archivedCount).To(Equal(1))
+
+		w = do(adminCookie, "POST", fmt.Sprintf("/api/admin/players/%d/restore?force=1", danID), nil)
+		Expect(w.Code).To(Equal(http.StatusOK))
 	})
 })

@@ -11,8 +11,14 @@ import (
 	"friends-football/internal/database"
 )
 
-// Merge guests (PR12): the same person can end up as two guest records
-// (added under two names, or once from screenshots and once by hand).
+// Merge guests (PR12, extended 2026-12-27): the same person can end up
+// as two guest records (added under two names, or once from screenshots
+// and once by hand) — or as a guest record plus a regular player record
+// (added as a regular while the guest record already existed). The
+// merged-away record must be a guest; the survivor may be a guest or a
+// regular player. A regular is never merged away: it carries the phone,
+// sign-in identity, admin flag and tier, all of which the survivor keeps
+// untouched.
 // An admin merges them from the hidden #/admin/merge page; there is no
 // visible link to it anywhere. The endpoint is admin-only server-side
 // (requireAdmin) and returns no ratings — ratings secrecy is absolute,
@@ -82,7 +88,8 @@ func parseAliases(raw sql.NullString) []string {
 	return aliases
 }
 
-// handleMergeGuests merges one guest record into another (admin only).
+// handleMergeGuests merges a guest record into a guest or regular
+// survivor record (admin only).
 //
 //	POST /api/admin/players/merge
 //	Body: {"survivor_id": 21, "merged_id": 34}
@@ -99,7 +106,7 @@ func (s *Server) handleMergeGuests(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.SurvivorID == req.MergedID {
-		writeError(w, http.StatusBadRequest, "a guest cannot be merged into itself")
+		writeError(w, http.StatusBadRequest, "a record cannot be merged into itself")
 		return
 	}
 
@@ -112,7 +119,7 @@ func (s *Server) handleMergeGuests(w http.ResponseWriter, r *http.Request) {
 
 	survivor, err := loadMergePlayer(tx, req.SurvivorID)
 	if err == sql.ErrNoRows {
-		writeError(w, http.StatusNotFound, "survivor guest not found")
+		writeError(w, http.StatusNotFound, "survivor player not found")
 		return
 	}
 	if err != nil {
@@ -130,12 +137,12 @@ func (s *Server) handleMergeGuests(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to merge guests")
 		return
 	}
-	if !survivor.isGuest || !merged.isGuest {
-		writeError(w, http.StatusBadRequest, "only guest records can be merged")
+	if !merged.isGuest {
+		writeError(w, http.StatusBadRequest, "only a guest record can be merged away; a regular player stays")
 		return
 	}
 	if survivor.archivedAt.Valid || merged.archivedAt.Valid {
-		writeError(w, http.StatusBadRequest, "archived guests cannot be merged")
+		writeError(w, http.StatusBadRequest, "archived records cannot be merged")
 		return
 	}
 
